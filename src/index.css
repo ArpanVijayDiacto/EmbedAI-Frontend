@@ -1,0 +1,113 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+
+    /* Background Gradient for Buttons */
+    .bg-gradient-app {
+        background-image: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
+        transition: background-image 0.3s ease;
+        border-top-right-radius: 3px;
+        border-top-left-radius: 3px;
+    }
+
+    /* Define a distinctly different gradient for hover */
+    .hover-gradient-bg:hover {
+        background-image: linear-gradient(90deg, #9360ff 0%, #009Eff 100%) !important;
+        transition: background-image 0.3s ease;
+    }
+
+    /* Create a new class that can be directly applied */
+    .btn-with-hover-effect {
+        @apply hover:hover-gradient-bg;
+    }
+
+    /* New second hover gradient class with transparent shades */
+    .hover-gradient-alt:hover {
+        background: linear-gradient(90deg, rgba(0, 158, 255, 0.20) 0%, rgba(147, 96, 255, 0.20) 100%);
+    }
+
+    /* Apply directive for the second hover effect */
+    .btn-with-alt-hover-effect {
+        @apply hover:hover-gradient-alt;
+    }
+
+    /* Gradient Background for image */
+    .bg-gradient-image {
+        background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
+
+    }
+
+    /* Gradient Text for Headings */
+    .gradient-text {
+        background: linear-gradient(90deg, #009Eff 0%, #9360ff 50%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    /* Gradient Border Wrapper - Button style (fully rounded) */
+    .gradient-border {
+        display: inline-flex;
+        /* Use flex to easily manage inner content */
+        align-items: center;
+        justify-content: center;
+        padding: 2px;
+        border-radius: 9999px;
+        /* Fully rounded */
+        background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
+    }
+
+    .gradient-border-wrapper {
+        display: inline-block;
+        padding: 2px;
+        border-radius: 9999px;
+        /* Fully rounded */
+        background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
+    }
+
+    .gradient-border-inner {
+        border-radius: inherit;
+        background: white;
+        /* Or your desired inner background */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* NEW: Dropdown Gradient Border styles with smaller border radius */
+    .dropdown-gradient-wrapper {
+        display: inline-block;
+        padding: 1px;
+        border-radius: 6px;
+        /* Smaller radius for dropdowns */
+        background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
+    }
+
+    .dropdown-gradient-inner {
+        border-radius: 5px;
+        /* Slightly smaller to fit inside wrapper */
+        background: white;
+        display: flex;
+        width: 100%;
+    }
+
+    /* For dropdown menu with gradient border */
+    .dropdown-menu-gradient {
+        border-radius: 6px;
+        padding: 1px;
+        background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
+    }
+
+    .dropdown-menu-inner {
+        border-radius: 5px;
+        background: white;
+        width: 100%;
+    }
+}
+
+
+
+/* bg-gradient-to-r from-purple-500 to-orange-500 hover:from-purple-600 hover:to-orange-600 */
+/* bg-gradient-to-r from-purple-500 to-orange-500 */

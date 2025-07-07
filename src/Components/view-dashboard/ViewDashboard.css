@@ -1,0 +1,3 @@
+.powerbi-embed {
+    height: calc(100dvh - 60px);
+}

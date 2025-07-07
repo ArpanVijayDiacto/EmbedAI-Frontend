@@ -1,0 +1,53 @@
+
+.remove-column-badge{
+    background-color: #e6efff;
+    color: #067df5;
+}
+
+.remove-column-badge small{
+    font-size: .65rem;
+    font-weight: 500;
+}
+
+.remove-column-badge button{
+    background-color: #e6efff;
+    color: #067df5;
+    font-size: .65rem;
+    font-weight: 500;
+    color: #494949;
+    padding: 0.35em .6em;
+    border: none;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.remove-column-badge button:hover{
+    color: rgb(255, 23, 23);
+    background-color: rgb(255, 217, 217);
+}
+
+.bulk-multi-select{
+    font-size: .8rem;
+}
+
+.select__value-container{
+    height: 35px;
+   }
+  
+  .select__menu-list {
+    max-height: 220px !important;
+  }
+  
+  .select__value-container{
+    font-family: 'Poppins', sans-serif !important;
+    width: 100px !important;
+    /* height: 20px; */
+    padding: 0;
+    max-height: 100px !important;
+    /* height: 50px !important; */
+    overflow: auto;
+  }
+  
+  .select-label{
+    font-weight: 500;
+  }

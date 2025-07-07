@@ -1,0 +1,21 @@
+.blue-pills{
+    font-size: 0.65rem;
+    margin-right: 10px;
+    color: blue;
+}
+
+.crossButton{
+    text-align: right;
+    margin-top: 30px;
+}
+.cancelButton {
+    margin-left: 5px;
+    background-color:  grey;
+    color: black;
+    font-size: .65rem !important;
+}
+
+.form-wrapper{
+    max-height: 360px !important;
+    /* overflow: scroll; */
+}

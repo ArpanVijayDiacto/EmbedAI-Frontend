@@ -1,0 +1,216 @@
+
+
+@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@300&display=swap");
+@import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap');
+/* font-family: 'Open Sans', sans-serif;  */
+/* font-family: 'Poppins', sans-serif; */
+
+:root {
+  --white: #ffffff;
+  --black: #272d38;
+  --grey: #e2e2e2;
+  --gold: #ddcaa0;
+  --blue: #d1ba88;
+  --coral: #fd7166;
+  --pink: #ff877e;
+  --lightgray: #f7f7fb;
+}
+
+.custom-modal label{
+  font-size: .65rem;
+}
+
+.custom-modal .input-text{
+  font-size: .62rem;
+}
+
+
+.content-header {
+  min-height: 50px;
+  /* max-height: 65px; */
+  border-bottom: 1px solid rgb(225, 225, 225);
+}
+
+.content-header .header{
+  font-size: 1rem !important;
+  font-weight: 500;
+  font-family: 'Open Sans', sans-serif;  
+}
+
+.test{
+  max-height: 350px !important;
+  /* width: 500px; */
+  table-layout: fixed; 
+  z-index: 2;
+}
+
+.test thead th{
+  background-color: rgb(255, 255, 255) !important;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 12px 0px 12px 20px;
+}
+
+.test td{
+  padding: 4px 0px 4px 20px;
+}
+
+/* body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  font-family: "Roboto", "Arial", sans-serif;
+  color: var(--black);
+  background-color: var(--blue);
+} */
+
+.custom-nav {
+  position: relative;
+  width: 500px;
+  height: 35px;
+  border-radius: 10px;
+  background-color: var(--white);
+  box-shadow: 2px 4px 6px 0px rgba(0, 42, 50, 0.1);
+}
+
+.edit-group-nav{
+  position: relative;
+  width: 440px;
+  height: 35px;
+  border-radius: 10px;
+  background-color: var(--white);
+  box-shadow: 2px 4px 6px rgba(0, 42, 50, 0.1);
+}
+
+.edit-user-nav{
+  position: relative;
+  width: 400px;
+  height: 35px;
+  border-radius: 10px;
+  background-color: var(--white);
+  box-shadow: 2px 4px 6px rgba(0, 42, 50, 0.1);
+}
+
+.edit-group-nav .nav__slider-rect {
+  width: 33.333%;
+  height: 100%;
+  background-color: var(--blue);
+  border-radius: 8px;
+  transition: transform 0.4s;
+  box-shadow: 1px 1px 3px rgba(0, 42, 50, 0.15);
+}
+
+.edit-user-nav .nav__slider-rect-1 {
+  width: 50%;
+  height: 100%;
+  background-color: var(--blue);
+  border-radius: 8px;
+  transition: transform 0.4s;
+  box-shadow: 1px 1px 3px rgba(0, 42, 50, 0.15);
+}
+
+.nav_copy {
+  margin-top: 80px;
+}
+.nav__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  height: 100%;
+  z-index: 1;
+}
+.nav__item {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+.nav__link {
+  color: rgb(103, 103, 103) ;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  font-size: 12px;
+  justify-content: center;
+  height: 100%;
+  text-decoration: none;
+  transition: color 0.3s ease-in-out;
+  cursor: pointer;
+}
+.nav_copy .nav__link {
+  transition: color 0.3s ease-in-out;
+}
+
+.nav__link:hover {
+    color: rgb(37, 37, 37);
+  }
+  .nav__link_active{
+    color: var(--white) !important;
+  }
+
+
+.nav__link_active .nav__link{
+  color: var(--white) !important;
+}
+.nav__slider {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 3px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.nav_copy .nav__slider {
+  left: 3px;
+  right: 3px;
+  padding: 0;
+}
+.custom-nav .nav__slider-rect {
+  width: 25%;
+  height: 100%;
+  background-color: var(--blue);
+  border-radius: 8px;
+  transition: transform 0.4s;
+  box-shadow: 1px 1px 3px rgba(0, 42, 50, 0.15);
+}
+.nav_copy .nav__slider-rect {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  right: 66.6%;
+  bottom: 3px;
+  height: auto;
+  width: auto;
+  transition: all 0.3s cubic-bezier(1, 0.48, 0.71, 0.96);
+}
+
+.tab-wrapper{
+  border-radius: 8px;
+  /* max-height:360px !important; */
+  /* overflow: scroll; */
+}
+
+.tab {
+  cursor: pointer;
+  padding: 10px 15px;
+  /* border: 1px solid #ccc; */
+  border-radius: 5px;
+  text-align: center;
+  transition: background-color 0.3s, color 0.3s;
+}
+
+.tab.active {
+  background-color: #d1ba88;
+  color: white;
+}
