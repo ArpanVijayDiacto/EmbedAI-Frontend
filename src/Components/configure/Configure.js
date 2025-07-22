@@ -5,6 +5,8 @@ import tableau from '../../assets/tableau.png'
 import Domo from '../../assets/domo.png'
 import Snowflake from '../../assets/snowflake.png';
 import MySQL from '../../assets/mysqllogo3.png';
+import MsSQL from '../../assets/MsSql.png';
+
 import { FiEdit } from "react-icons/fi";
 import { GrConfigure } from "react-icons/gr";
 import ConfigureWrench from '../../assets/Configure.png'
@@ -17,6 +19,8 @@ import toast, { Toaster } from 'react-hot-toast';
 import { useTheme } from '../../ThemeContext.js'; // Import useTheme
 import { BiNetworkChart } from "react-icons/bi";
 import { TbDatabase } from 'react-icons/tb';
+
+
 
 
 const Configure = () => {
@@ -82,6 +86,19 @@ const Configure = () => {
     const [mysqlHostVisibility, setMysqlHostVisibility] = useState(false);
     /* ─── MYSQL-ONLY STATE END ────────────────────────── */
 
+    /* ─── MSSQL-ONLY STATE START ──────────────────────── */
+    const [saveMssqlUpdate, setSaveMssqlUpdate] = useState(false);
+    const [mssqlUsername, setMssqlUsername] = useState('');
+    const [mssqlPassword, setMssqlPassword] = useState('');
+    const [mssqlServer, setMssqlServer] = useState('');   // server_name
+    const [mssqlConfigId, setMssqlConfigId] = useState(null);
+
+    const [mssqlUsernameVisibility, setMssqlUsernameVisibility] = useState(false);
+    const [mssqlPasswordVisibility, setMssqlPasswordVisibility] = useState(false);
+    const [mssqlServerVisibility, setMssqlServerVisibility] = useState(false);
+    /* ─── MSSQL-ONLY STATE END ────────────────────────── */
+
+
 
 
     const [hasSnowflake, setHasSnowflake] = useState(false);
@@ -117,6 +134,7 @@ const Configure = () => {
         if (primaryActiveTab === 'Databases') {
             if (tabName === 'Snowflake') getSnowflakeConfig();
             else if (tabName === 'MySQL') getMysqlConfig();
+            else if (tabName === 'MSSQL') getMssqlConfig();
         }
     };
     const handlePrimaryTabClick = (tabName) => {
@@ -251,6 +269,15 @@ const Configure = () => {
     };
 
 
+    /* ─── MSSQL-ONLY ──────────────────────────────────── */
+    const handleMssqlChange = (e) => {
+        const { id, value } = e.target;
+        if (id === 'mssqlUsername') setMssqlUsername(value);
+        else if (id === 'mssqlPassword') setMssqlPassword(value);
+        else if (id === 'mssqlServer') setMssqlServer(value);
+    };
+
+
     /* ─── SNOWFLAKE-ONLY START ──────────────────────── */
     const getSnowflakeConfig = () => {
         const token = jwt_decode(cookies.auth);
@@ -361,7 +388,7 @@ const Configure = () => {
         setFormError({});
 
         const body = {
-           
+
             username: mysqlUsername,
             password: mysqlPassword,
             host: mysqlHost,
@@ -388,6 +415,74 @@ const Configure = () => {
             .catch((error) => {
                 if (error.response?.status === 409) {
                     setFormError({ duplicateMysqlData: error.response.data.error });
+                } else toast.error('Something went wrong, please try again later');
+            });
+    };
+
+
+    const getMssqlConfig = () => {
+        const token = jwt_decode(cookies.auth);
+        axios.get(`${baseURL}/getMssqlConfigById`, {
+            data: { userDetails: { adminId: token.adminId } },
+        })
+            .then((res) => {
+                if (!res.data.mssqlConfig?.length) {
+                    setSaveMssqlUpdate(true);
+                } else {
+                    const cfg = res.data.mssqlConfig[0];
+                    setMssqlUsername(cfg.username);
+                    setMssqlPassword(cfg.password);
+                    setMssqlServer(cfg.server_name);
+                    setMssqlConfigId(cfg.id);
+                }
+            })
+            .catch((err) => {
+                if (err.response?.status === 404) setSaveMssqlUpdate(true);
+                else console.error(err);
+            });
+    };
+
+    const saveMssqlCredentials = () => {
+        if (!mssqlUsername || !mssqlPassword || !mssqlServer) {
+            const err = {};
+            if (!mssqlUsername) err.mssqlUsername = 'Username is mandatory';
+            if (!mssqlPassword) err.mssqlPassword = 'Password is mandatory';
+            if (!mssqlServer) err.mssqlServer = 'Server name is mandatory';
+            setFormError(err);
+            return;
+        }
+
+        setFormError({});
+        const token = jwt_decode(cookies.auth);
+
+        const body = {
+            userDetails: { adminId: token.adminId, organisationId: token.organisationId },
+            username: mssqlUsername,
+            password: mssqlPassword,
+            serverName: mssqlServer,
+            configId: mssqlConfigId,
+        };
+
+        const isNew = saveMssqlUpdate || isConfiguring;
+        const request = isNew
+            ? axios.post(`${baseURL}/saveMssqlConfiguration`, body)
+            : axios.put(`${baseURL}/updateMssqlConfiguration`, body);
+
+        request
+            .then(() => {
+                toast.success(isNew ? 'Credentials Added Successfully'
+                    : 'Credentials Updated Successfully');
+                setEditMode(false);
+                setIsConfiguring(false);
+                setSaveMssqlUpdate(false);
+                setMssqlUsernameVisibility(false);
+                setMssqlPasswordVisibility(false);
+                setMssqlServerVisibility(false);
+                getMssqlConfig();
+            })
+            .catch((error) => {
+                if (error.response?.status === 409) {
+                    setFormError({ duplicateMssqlData: error.response.data.error });
                 } else toast.error('Something went wrong, please try again later');
             });
     };
@@ -712,6 +807,13 @@ const Configure = () => {
             case 'mysqlHost':
                 setMysqlHostVisibility(v => !v);
                 break;
+            case 'mssqlUsername':
+                setMssqlUsernameVisibility(v => !v); break;
+            case 'mssqlPassword':
+                setMssqlPasswordVisibility(v => !v); break;
+            case 'mssqlServer':
+                setMssqlServerVisibility(v => !v); break;
+
 
         }
 
@@ -849,6 +951,16 @@ const Configure = () => {
                                 {/* use your own MySQL icon here */}
                                 <img src={MySQL} alt="MySQL" className="w-4 h-4 mx-1 sm:w-6 sm:h-6" />
                                 <span className="mx-1 text-sm sm:text-base font-medium">MySQL</span>
+                            </button>
+                            <button
+                                className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === 'MSSQL'
+                                    ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
+                                    : 'text-gray-700 border-b-2 border-transparent'
+                                    } bg-transparent sm:px-6 whitespace-nowrap focus:outline-none hover:border-gray-400`}
+                                onClick={() => handleTabClick('MSSQL')}
+                            >
+                                <img src={MsSQL} alt="MSSQL" className="w-4 h-4 mx-1 sm:w-6 sm:h-6" />
+                                <span className="mx-1 text-sm sm:text-base font-medium">MsSQL</span>
                             </button>
 
                         </div>
@@ -1744,6 +1856,183 @@ const Configure = () => {
                         )}
                     </div>
                 )}
+                {/* ---------- MSSQL CREDENTIAL CARD ------------- */}
+                {activeTab === 'MSSQL' && (
+                    <div className="mt-8">
+                        {(editMode || isConfiguring || (mssqlUsername && mssqlPassword && mssqlServer)) ? (
+                            /* -------------- FORM CARD -------------- */
+                            <div className="bg-white rounded-2xl shadow-lg p-6">
+                                <form className="space-y-10">
+                                    {/* Username */}
+                                    <div className="flex items-center space-x-10">
+                                        <label htmlFor="mssqlUsername" className="w-36 text-sm font-medium text-gray-700">
+                                            Username <span className="text-red-600">*</span>
+                                        </label>
+                                        <div className="flex-grow relative">
+                                            <input
+                                                type={editMode || isConfiguring ? "text" : (mssqlUsernameVisibility ? "text" : "password")}
+                                                id="mssqlUsername"
+                                                readOnly={!editMode && !isConfiguring}
+                                                value={mssqlUsername}
+                                                onChange={handleMssqlChange}
+                                                className={
+                                                    editMode || isConfiguring
+                                                        ? `block mt-2 w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-5 py-2.5 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`
+                                                        : `shadow-sm focus:ring-${selectedColor}-500 focus:border-${selectedColor}-500 block w-full pr-10 sm:text-sm border-gray-300 rounded-md`
+                                                }
+                                            />
+                                            {!editMode && !isConfiguring && (
+                                                <button
+                                                    type="button"
+                                                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                                                    onClick={handleToggleVisibility}
+                                                    data-visibility-type="mssqlUsername"
+                                                >
+                                                    {mssqlUsernameVisibility ? (
+                                                        <HiOutlineEyeOff className="h-5 w-5 text-gray-400" />
+                                                    ) : (
+                                                        <HiOutlineEye className="h-5 w-5 text-gray-400" />
+                                                    )}
+                                                </button>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 text-sm text-red-600">{formError.mssqlUsername}</p>
+                                    </div>
+
+                                    {/* Password */}
+                                    <div className="flex items-center space-x-10">
+                                        <label htmlFor="mssqlPassword" className="w-36 text-sm font-medium text-gray-700">
+                                            Password <span className="text-red-600">*</span>
+                                        </label>
+                                        <div className="flex-grow relative">
+                                            <input
+                                                type={editMode || isConfiguring ? "text" : (mssqlPasswordVisibility ? "text" : "password")}
+                                                id="mssqlPassword"
+                                                readOnly={!editMode && !isConfiguring}
+                                                value={mssqlPassword}
+                                                onChange={handleMssqlChange}
+                                                className={
+                                                    editMode || isConfiguring
+                                                        ? `block mt-2 w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-5 py-2.5 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`
+                                                        : `shadow-sm focus:ring-${selectedColor}-500 focus:border-${selectedColor}-500 block w-full pr-10 sm:text-sm border-gray-300 rounded-md`
+                                                }
+                                            />
+                                            {!editMode && !isConfiguring && (
+                                                <button
+                                                    type="button"
+                                                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                                                    onClick={handleToggleVisibility}
+                                                    data-visibility-type="mssqlPassword"
+                                                >
+                                                    {mssqlPasswordVisibility ? (
+                                                        <HiOutlineEyeOff className="h-5 w-5 text-gray-400" />
+                                                    ) : (
+                                                        <HiOutlineEye className="h-5 w-5 text-gray-400" />
+                                                    )}
+                                                </button>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 text-sm text-red-600">{formError.mssqlPassword}</p>
+                                    </div>
+
+                                    {/* Server Name */}
+                                    <div className="flex items-center space-x-10">
+                                        <label htmlFor="mssqlServer" className="w-36 text-sm font-medium text-gray-700">
+                                            Server Name <span className="text-red-600">*</span>
+                                        </label>
+                                        <div className="flex-grow relative">
+                                            <input
+                                                type={editMode || isConfiguring ? "text" : (mssqlServerVisibility ? "text" : "password")}
+                                                id="mssqlServer"
+                                                readOnly={!editMode && !isConfiguring}
+                                                value={mssqlServer}
+                                                onChange={handleMssqlChange}
+                                                className={
+                                                    editMode || isConfiguring
+                                                        ? `block mt-2 w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-5 py-2.5 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`
+                                                        : `shadow-sm focus:ring-${selectedColor}-500 focus:border-${selectedColor}-500 block w-full pr-10 sm:text-sm border-gray-300 rounded-md`
+                                                }
+                                            />
+                                            {!editMode && !isConfiguring && (
+                                                <button
+                                                    type="button"
+                                                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                                                    onClick={handleToggleVisibility}
+                                                    data-visibility-type="mssqlServer"
+                                                >
+                                                    {mssqlServerVisibility ? (
+                                                        <HiOutlineEyeOff className="h-5 w-5 text-gray-400" />
+                                                    ) : (
+                                                        <HiOutlineEye className="h-5 w-5 text-gray-400" />
+                                                    )}
+                                                </button>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 text-sm text-red-600">{formError.mssqlServer}</p>
+                                    </div>
+
+                                    <p className="text-sm text-red-600">{formError.duplicateMssqlData}</p>
+
+                                    {(editMode || isConfiguring) && (
+                                        <div className="mt-4 flex justify-end space-x-3">
+                                            <button
+                                                type="button"
+                                                className="inline-flex justify-center items-center px-8 py-2 mb-1 leading-5 text-sm transition duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-600 cursor-pointer bg-white hover:bg-gray-100 text-gray-800 font-semibold border border-gray-400 rounded shadow"
+                                                onClick={() => {
+                                                    setEditMode(false);
+                                                    setIsConfiguring(false);
+                                                    setFormError({});
+                                                    getMssqlConfig();
+                                                }}
+                                            >
+                                                Cancel
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
+                                                onClick={saveMssqlCredentials}
+                                            >
+                                                Save
+                                            </button>
+                                        </div>
+                                    )}
+                                </form>
+                            </div>
+                        ) : (
+                            /* -------------- EMPTY-STATE CARD -------------- */
+                            <div className="bg-white rounded-2xl shadow-lg py-6 px-8">
+                                <div>
+                                    <img src={ConfigureWrench} alt="wrench" className="w-16 h-16" />
+                                </div>
+                                <h2 className="mt-5 text-lg text-gray-900 capitalize font-medium">
+                                    Configure MSSQL credentials to get started
+                                </h2>
+                                <div className="flex flex-row justify-between mt-3">
+                                    <div className="flex flex-col text-gray-600 text-sm gap-2">
+                                        <p>Get started by configuring the tool.</p>
+                                        <p>This will allow you to fully utilize all the features of the dashboard.</p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className={`inline-flex truncate justify-center items-center rounded-md bg-${selectedColor}-500 px-3 py-2 mb-1 text-xs font-semibold text-white shadow-sm hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
+                                        onClick={() => {
+                                            setEditMode(true);
+                                            setIsConfiguring(true);
+                                            setMssqlUsername('');
+                                            setMssqlPassword('');
+                                            setMssqlServer('');
+                                        }}
+                                    >
+                                        <GrConfigure className="w-4 h-4 mr-2" />
+                                        <span className="text-sm">Configure</span>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+
 
             </div>
         </div>

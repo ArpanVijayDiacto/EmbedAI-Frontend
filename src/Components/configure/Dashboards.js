@@ -884,70 +884,7 @@ const Dashboards = () => {
     }
 
     /* ──────────────────────────────  PAYLOAD UTIL  ─────────────────────────── */
-    // function buildDbPayload() {
 
-    //     if (!isAiEnabled) return {};
-
-
-    //     /* ─── ❶  “Select from configured”  ───────────────────────────────────── */
-    //     if (datasetMode === 'existing' && selectedDataset) {
-    //         const selected = Array.isArray(selectedDataset)
-    //             ? selectedDataset
-    //             : [selectedDataset];
-
-    //         /*  tolerate either .data.asset_id  or  .value.asset_id  */
-    //         const assetIds = selected
-    //             .map(o =>
-    //                 o?.data?.asset_id ??
-    //                 o?.value?.asset_id ??
-    //                 o?.asset_id ??
-    //                 null
-    //             )
-    //             .filter(Boolean);                       // remove any nulls
-
-    //         return {
-    //             databasePlatform:
-    //                 selectedDbPlatform ||
-    //                 (selectedDataSource === 'Documents' ? 'Excel' : ''),
-    //             assetIds                                   /* backend key */
-    //         };
-    //     }
-
-    //     /* ─── ❷  New Excel / PDF upload ─────────────────────────────────────── */
-    //     if (isExcelDocument()) {
-    //         return { databasePlatform: 'Excel' };
-    //     }
-
-    //     /* ─── ❸  New Snowflake dataset ──────────────────────────────────────── */
-    //     if (selectedDbPlatform === 'Snowflake') {
-    //         return {
-    //             databasePlatform: 'Snowflake',
-    //             accountId: acctId,
-    //             warehouse: selectedWarehouse?.value,
-    //             database: selectedDatabase?.value,
-    //             schema: selectedSchema?.value,
-    //             tables: selectedTables.map(t => ({
-    //                 tableName: t.value,
-    //                 tableDescription: tableDescriptions[t.value] || ''
-    //             }))
-    //         };
-    //     }
-
-    //     /* ─── ❹  New MySQL dataset ──────────────────────────────────────────── */
-    //     if (selectedDbPlatform === 'MySQL') {
-    //         return {
-    //             databasePlatform: 'MySQL',
-    //             mysqlConfigId: selectedMysqlHost?.value?.id,
-    //             mysqlDatabase: selectedMysqlDatabase?.value,
-    //             tables: selectedMysqlTables.map(t => ({
-    //                 tableName: t.value,
-    //                 tableDescription: tableDescriptions[t.value] || ''
-    //             }))
-    //         };
-    //     }
-
-    //     return {};
-    // }
 
     function buildDbPayload() {
         /* 0. AI disabled → no DB payload */
@@ -1210,80 +1147,110 @@ const Dashboards = () => {
         }
     };
 
+
     /* ──────────────────────────────  TABLEAU CRUD  ─────────────────────────── */
     const saveTableauDashboardInfo = () => {
+        /* ─────────── Excel fast-path (Documents) ─────────── */
+        const excelSelected =
+            selectedDataSource === 'Documents' && docFileType === 'Excel';
+
+        if (excelSelected) {
+            const err = {};
+            if (!tableauDashboardName) err.tableauDashboardName = 'Dashboard Name is mandatory';
+            if (!tableauDashboardEmbedLink) err.tableauDashboardEmbedLink = 'Dashboard Embed Link is mandatory';
+            if (!excel) err.FileNotFound = 'Please select an Excel file.';
+            if (Object.keys(err).length) { setFormError(err); return; }
+
+            const fd = new FormData();
+            fd.append('excel', excel);
+            fd.append('dashboardName', tableauDashboardName);
+            fd.append('dashboardEmbedLink', tableauDashboardEmbedLink);
+            fd.append('databasePlatform', 'Excel');
+            fd.append('queryPrompt', queryPrompt ?? '');
+            fd.append('summaryPrompt', summaryPrompt ?? '');
+            fd.append('graphPrompt', graphPrompt ?? '');
+            fd.append('ai_is_enabled', isAiEnabled ? 1 : 0);
+
+            axios.post(`${baseURL}/saveTableauDashboardDetails`, fd)
+                .then(res => {
+                    if (res.data.message?.includes('already')) {
+                        alert('Dashboard with same Embed Id already exists.');
+                    } else {
+                        const insertId = res.data.insertId;
+                        axios.post(`${baseURL}/logAdminEvent`, {
+                            eventType: 'dashboard saved',
+                            info: `dashboardId = ${insertId}`,
+                        });
+                        setAction({ action: 'Dashboard Added', value: dashboardEmbedId });
+                        getDashboards();
+                        handleDashboardModalClose();
+                        setReRenderSidebar(v => !v);
+                    }
+                })
+                .catch(console.error);
+            return;           // Excel handled
+        }
+
+        /* ─────────── Attribute / Non-attribute paths ─────────── */
         if (isTableauTrustedChecked) {
-            if (
-                tableauDashboardName &&
-                tableauDashboardEmbedLink &&
-                tableauTrustedAttributeColumnName
-            ) {
+            if (tableauDashboardName && tableauDashboardEmbedLink && tableauTrustedAttributeColumnName) {
                 setFormError({});
-                axios
-                    .post(`${baseURL}/saveTableauDashboardDetailsWithAttributes`, {
-                        dashboardName: tableauDashboardName,
-                        dashboardEmbedLink: tableauDashboardEmbedLink,
-                        trustedAttributeColumnName: tableauTrustedAttributeColumnName,
-                        trustedAttributeValue: tableauTrustedAttributeValue || 'Email',
-                    })
-                    .then((response) => {
-                        if (response.data.message === 'Dashboard already exixts') {
-                            alert('Dashboard with same Embed Id already exists.');
-                        } else {
-                            const insertId = response.data.insertId;
-                            axios.post(`${baseURL}/logAdminEvent`, {
-                                eventType: 'dashboard saved',
-                                info: `dashboardId = ${insertId}`,
-                            });
-                            setAction({ action: 'Dashboard Added', value: dashboardEmbedId });
-                            getDashboards();
-                            handleDashboardModalClose();
-                            setReRenderSidebar((v) => !v);
-                        }
-                    })
-                    .catch(() => { });
+                axios.post(`${baseURL}/saveTableauDashboardDetailsWithAttributes`, {
+                    dashboardName: tableauDashboardName,
+                    dashboardEmbedLink: tableauDashboardEmbedLink,
+                    trustedAttributeColumnName: tableauTrustedAttributeColumnName,
+                    trustedAttributeValue: tableauTrustedAttributeValue || 'Email',
+                    queryPrompt,
+                    summaryPrompt,
+                    graphPrompt,
+                    ai_is_enabled: isAiEnabled ? 1 : 0,
+                    ...buildDbPayload(),
+                })
+                    .then(handleTableauSaveResponse)
+                    .catch(console.error);
             } else {
                 const err = {};
-                if (!tableauDashboardName)
-                    err.tableauDashboardName = 'Dashboard Name is mandatory';
-                if (!tableauDashboardEmbedLink)
-                    err.tableauDashboardEmbedLink = 'Dashboard Embed Link is mandatory';
-                if (!tableauTrustedAttributeColumnName)
-                    err.tableauTrustedAttributeColumnName =
-                        'Trusted Attribute Column Name is mandatory';
+                if (!tableauDashboardName) err.tableauDashboardName = 'Dashboard Name is mandatory';
+                if (!tableauDashboardEmbedLink) err.tableauDashboardEmbedLink = 'Dashboard Embed Link is mandatory';
+                if (!tableauTrustedAttributeColumnName) err.tableauTrustedAttributeColumnName = 'Trusted Attribute Column Name is mandatory';
                 setFormError(err);
             }
         } else {
             if (tableauDashboardName && tableauDashboardEmbedLink) {
                 setFormError({});
-                axios
-                    .post(`${baseURL}/saveTableauDashboardDetails`, {
-                        dashboardName: tableauDashboardName,
-                        dashboardEmbedLink: tableauDashboardEmbedLink,
-                    })
-                    .then((response) => {
-                        if (response.data.message === 'Dashboard already exixts') {
-                            alert('Dashboard with same Embed Id already exists.');
-                        } else {
-                            const insertId1 = response.data.insertId;
-                            axios.post(`${baseURL}/logAdminEvent`, {
-                                eventType: 'dashboard saved',
-                                info: `dashboardId = ${insertId1}`,
-                            });
-                            setAction({ action: 'Dashboard Added', value: dashboardEmbedId });
-                            getDashboards();
-                            handleDashboardModalClose();
-                        }
-                    })
-                    .catch(() => { });
+                axios.post(`${baseURL}/saveTableauDashboardDetails`, {
+                    dashboardName: tableauDashboardName,
+                    dashboardEmbedLink: tableauDashboardEmbedLink,
+                    queryPrompt,
+                    summaryPrompt,
+                    graphPrompt,
+                    ai_is_enabled: isAiEnabled ? 1 : 0,
+                    ...buildDbPayload(),
+                })
+                    .then(handleTableauSaveResponse)
+                    .catch(console.error);
             } else {
                 const err = {};
-                if (!tableauDashboardName)
-                    err.tableauDashboardName = 'Dashboard Name is mandatory';
-                if (!tableauDashboardEmbedLink)
-                    err.tableauDashboardEmbedLink = 'Dashboard Embed Link is mandatory';
+                if (!tableauDashboardName) err.tableauDashboardName = 'Dashboard Name is mandatory';
+                if (!tableauDashboardEmbedLink) err.tableauDashboardEmbedLink = 'Dashboard Embed Link is mandatory';
                 setFormError(err);
             }
+        }
+
+        /* helper */
+        function handleTableauSaveResponse(response) {
+            if (response.data.message === 'Dashboard already exixts') {
+                alert('Dashboard with same Embed Id already exists.');
+                return;
+            }
+            const insertId = response.data.insertId;
+            axios.post(`${baseURL}/logAdminEvent`, {
+                eventType: 'dashboard saved',
+                info: `dashboardId = ${insertId}`,
+            });
+            setAction({ action: 'Dashboard Added', value: dashboardEmbedId });
+            getDashboards();
+            handleDashboardModalClose();
         }
     };
 
@@ -1294,19 +1261,19 @@ const Dashboards = () => {
             (!isTableauTrustedChecked || tableauTrustedAttributeColumnName)
         ) {
             setFormError({});
-            axios
-                .put(`${baseURL}/editTableauDashboard/${dashboardEditId}`, {
-                    dashboardName: tableauDashboardName,
-                    dashboardEmbedLink: tableauDashboardEmbedLink,
-                    isTrustedChecked: isTableauTrustedChecked,
-                    trustedAttributeColumnName: isTableauTrustedChecked
-                        ? tableauTrustedAttributeColumnName
-                        : null,
-                    trustedAttributeValue: isTableauTrustedChecked
-                        ? tableauTrustedAttributeValue || 'Email'
-                        : null,
-                })
-                .then((res) => {
+            axios.put(`${baseURL}/editTableauDashboard/${dashboardEditId}`, {
+                dashboardName: tableauDashboardName,
+                dashboardEmbedLink: tableauDashboardEmbedLink,
+                isTrustedChecked: isTableauTrustedChecked,
+                trustedAttributeColumnName: isTableauTrustedChecked ? tableauTrustedAttributeColumnName : null,
+                trustedAttributeValue: isTableauTrustedChecked ? (tableauTrustedAttributeValue || 'Email') : null,
+                queryPrompt,
+                summaryPrompt,
+                graphPrompt,
+                ai_is_enabled: isAiEnabled ? 1 : 0,
+                ...buildDbPayload(),
+            })
+                .then(res => {
                     if (res.data.message === 'Dashboard already exists') {
                         alert('Dashboard with same Embed Id already exists.');
                     } else {
@@ -1321,24 +1288,19 @@ const Dashboards = () => {
                 });
         } else {
             const err = {};
-            if (!tableauDashboardName)
-                err.tableauDashboardName = 'Dashboard Name is mandatory';
-            if (!tableauDashboardEmbedLink)
-                err.tableauDashboardEmbedLink = 'Dashboard Embed Link is mandatory';
+            if (!tableauDashboardName) err.tableauDashboardName = 'Dashboard Name is mandatory';
+            if (!tableauDashboardEmbedLink) err.tableauDashboardEmbedLink = 'Dashboard Embed Link is mandatory';
             if (!tableauTrustedAttributeColumnName)
-                err.tableauTrustedAttributeColumnName =
-                    'Trusted Attribute Column Name is mandatory';
+                err.tableauTrustedAttributeColumnName = 'Trusted Attribute Column Name is mandatory';
             setFormError(err);
         }
-    };
+    }
 
     /* ──────────────────────────────  POWER BI CRUD  ────────────────────────── */
     function savePowerbiDashboardInfo() {
-        if (!reportType) {
-            setFormError({ groupType: 'Type Selection is mandatory' });
-            return;
-        }
+        if (!reportType) { setFormError({ groupType: 'Type Selection is mandatory' }); return; }
 
+        /* ---------- CLOSED-GROUP (single role) ---------- */
         if (reportType === 'ClosedGroup') {
             if (powerbiDashboardName && reportId && workspaceId && dashboardRole) {
                 setFormError({});
@@ -1346,12 +1308,9 @@ const Dashboards = () => {
                 const excelSelected =
                     selectedDataSource === 'Documents' && docFileType === 'Excel';
 
-                /* -------- Excel branch -------- */
+                /* ---- Excel branch ---- */
                 if (excelSelected) {
-                    if (!excel) {
-                        setFormError({ FileNotFound: 'Please select a file.' });
-                        return;
-                    }
+                    if (!excel) { setFormError({ FileNotFound: 'Please select a file.' }); return; }
 
                     const fd = new FormData();
                     fd.append('excel', excel);
@@ -1363,62 +1322,32 @@ const Dashboards = () => {
                     fd.append('queryPrompt', queryPrompt ?? '');
                     fd.append('summaryPrompt', summaryPrompt ?? '');
                     fd.append('graphPrompt', graphPrompt ?? '');
+                    fd.append('ai_is_enabled', isAiEnabled ? 1 : 0);
 
-                    axios
-                        .post(`${baseURL}/savePowerbiDashboardDetailsWithSingleRole`, fd)
-                        .then((response) => {
-                            if (response.data.message === 'Dashboard already exixts') {
-                                alert('Dashboard with same Embed Id already exists.');
-                            } else {
-                                const insertId = response.data.insertId;
-                                axios.post(`${baseURL}/logAdminEvent`, {
-                                    eventType: 'dashboard saved',
-                                    info: `dashboardId = ${insertId}`,
-                                });
-                                setAction({ action: 'Dashboard Added', value: dashboardEmbedId });
-                                getDashboards();
-                                handleDashboardModalClose();
-                                setReRenderSidebar((v) => !v);
-                            }
-                        })
+                    axios.post(`${baseURL}/savePowerbiDashboardDetailsWithSingleRole`, fd)
+                        .then(handlePbSave)
                         .catch(console.error);
-
-                    return; // Excel path done
+                    return;
                 }
 
-                /* -------- original JSON branch (Snowflake / MySQL) -------- */
-                axios
-                    .post(`${baseURL}/savePowerbiDashboardDetailsWithSingleRole`, {
-                        dashboardName: powerbiDashboardName,
-                        reportId,
-                        workspaceId,
-                        dashboardRole,
-                        databasePlatform: selectedDbPlatform,
-                        queryPrompt,
-                        summaryPrompt,
-                        graphPrompt,
-                        ...buildDbPayload(),
-                    })
-                    .then((response) => {
-                        if (response.data.message === 'Dashboard already exixts') {
-                            alert('Dashboard with same Embed Id already exists.');
-                        } else {
-                            const insertId = response.data.insertId;
-                            axios.post(`${baseURL}/logAdminEvent`, {
-                                eventType: 'dashboard saved',
-                                info: `dashboardId = ${insertId}`,
-                            });
-                            setAction({ action: 'Dashboard Added', value: dashboardEmbedId });
-                            getDashboards();
-                            handleDashboardModalClose();
-                            setReRenderSidebar((v) => !v);
-                        }
-                    })
+                /* ---- JSON branch (Snowflake / MySQL) ---- */
+                axios.post(`${baseURL}/savePowerbiDashboardDetailsWithSingleRole`, {
+                    dashboardName: powerbiDashboardName,
+                    reportId,
+                    workspaceId,
+                    dashboardRole,
+                    queryPrompt,
+                    summaryPrompt,
+                    graphPrompt,
+                    ai_is_enabled: isAiEnabled ? 1 : 0,
+                    ...buildDbPayload(),
+                })
+                    .then(handlePbSave)
                     .catch(console.error);
+
             } else {
                 const err = {};
-                if (!powerbiDashboardName)
-                    err.powerbiDashboardName = 'Dashboard Name is mandatory';
+                if (!powerbiDashboardName) err.powerbiDashboardName = 'Dashboard Name is mandatory';
                 if (!reportId) err.reportId = 'Report Id is mandatory';
                 if (!workspaceId) err.workspaceId = 'Workspace Id is mandatory';
                 if (!dashboardRole) err.dashboardRole = 'Role is mandatory';
@@ -1426,118 +1355,16 @@ const Dashboards = () => {
             }
         }
 
+        /* ---------- DYNAMIC-GROUP ---------- */
         else if (reportType === 'DynamicGroup') {
             if (powerbiDashboardName && reportId && workspaceId) {
                 setFormError({});
-                if (importedData.length) {
-                    const objProperties = importedData.map((obj) =>
-                        Object.getOwnPropertyNames(obj)
-                    );
-                    const nullColumns = objProperties.map((x) =>
-                        requiredFields.filter((k) => !x.includes(k))
-                    );
-                    const result = nullColumns.flat();
-                    setMissingColumns(result);
 
-                    if (!result.length) {
-                        const formData = new FormData();
-                        formData.append('excel', excel);
-                        const jsonData = {
-                            dashboardName: powerbiDashboardName,
-                            reportId,
-                            workspaceId,
-                            queryPrompt,
-                            summaryPrompt,
-                            graphPrompt,
-                            ...buildDbPayload(),
-                        };
-                        formData.append('jsonData', JSON.stringify(jsonData));
+                if (!excel) { setFormError({ FileNotFound: 'Please select a file.' }); return; }
+                if (importedData.length && missingColumns.length) { setFormError({ InvalidData: 'Invalid Data' }); return; }
 
-                        axios
-                            .post(
-                                `${baseURL}/savePowerbiDashboardDetailsWithDynamicRole`,
-                                formData,
-                                {}
-                            )
-                            .then(() => {
-                                getDashboards();
-                                handleDashboardModalClose();
-                                setImportedData([]);
-                                setExcel('');
-                            });
-                    } else {
-                        setFormError({ InvalidData: 'Invalid Data' });
-                    }
-                } else {
-                    setFormError({ FileNotFound: 'Please select a file.' });
-                }
-            } else {
-                const err = {};
-                if (!powerbiDashboardName)
-                    err.powerbiDashboardName = 'Dashboard Name is mandatory';
-                if (!reportId) err.reportId = 'Report Id is mandatory';
-                if (!workspaceId) err.workspaceId = 'Workspace Id is mandatory';
-                setFormError(err);
-            }
-        }
-    }
-
-    const updatePowerbiDashboard = () => {
-        if (isClosedGroup) {
-            if (powerbiDashboardName && reportId && workspaceId && dashboardRole) {
-                setFormError({});
-                axios
-                    .put(`${baseURL}/editPowerbiDashboard/${dashboardEditId}`, {
-                        powerbiDashboardName,
-                        reportId,
-                        workspaceId,
-                        dashboardRole,
-                        databasePlatform: selectedDbPlatform,
-                        queryPrompt,
-                        summaryPrompt,
-                        graphPrompt,
-                        ...buildDbPayload(),
-                    })
-                    .then((res) => {
-                        if (res.data.message === 'Dashboard already exists') {
-                            alert('Dashboard with same Embed Id already exists.');
-                        } else {
-                            handleDashboardModalClose();
-                            getDashboards();
-                            axios.post(`${baseURL}/logAdminEvent`, {
-                                eventType: 'dashboard updated',
-                                info: `dashboardId = ${dashboardEditId}`,
-                            });
-                            setAction({ action: 'Dashboard Edited', value: dashboardEmbedId });
-                        }
-                    });
-            } else {
-                const err = {};
-                if (!powerbiDashboardName)
-                    err.powerbiDashboardName = 'Dashboard Name is mandatory';
-                if (!reportId) err.reportId = 'Report Id is mandatory';
-                if (!workspaceId) err.workspaceId = 'Workspace Id is mandatory';
-                if (!dashboardRole) err.dashboardRole = 'Role is mandatory';
-                setFormError(err);
-            }
-        } else if (isDynamicGroup) {
-            if (powerbiDashboardName && reportId && workspaceId) {
-                setFormError({});
                 const formData = new FormData();
-                if (importedData.length) {
-                    const objProperties = importedData.map((obj) =>
-                        Object.getOwnPropertyNames(obj)
-                    );
-                    const nullColumns = objProperties.map((x) =>
-                        requiredFields.filter((k) => !x.includes(k))
-                    );
-                    const result = nullColumns.flat();
-                    setMissingColumns(result);
-
-                    if (!result.length) {
-                        formData.append('excel', excel);
-                    }
-                }
+                formData.append('excel', excel);
                 const jsonData = {
                     dashboardName: powerbiDashboardName,
                     reportId,
@@ -1545,55 +1372,148 @@ const Dashboards = () => {
                     queryPrompt,
                     summaryPrompt,
                     graphPrompt,
+                    ai_is_enabled: isAiEnabled ? 1 : 0,
                     ...buildDbPayload(),
                 };
                 formData.append('jsonData', JSON.stringify(jsonData));
 
-                axios
-                    .put(
-                        `${baseURL}/updatePowerbiDashboardDetailsWithDynamicRole/${dashboardEditId}`,
-                        formData,
-                        {}
-                    )
+                axios.post(`${baseURL}/savePowerbiDashboardDetailsWithDynamicRole`, formData, {})
                     .then(() => {
                         getDashboards();
                         handleDashboardModalClose();
-                        setImportedData([]);
-                        setExcel('');
+                        setImportedData([]); setExcel('');
                     });
             } else {
                 const err = {};
-                if (!powerbiDashboardName)
-                    err.powerbiDashboardName = 'Dashboard Name is mandatory';
+                if (!powerbiDashboardName) err.powerbiDashboardName = 'Dashboard Name is mandatory';
                 if (!reportId) err.reportId = 'Report Id is mandatory';
                 if (!workspaceId) err.workspaceId = 'Workspace Id is mandatory';
                 setFormError(err);
             }
         }
+
+        /* helper */
+        function handlePbSave(response) {
+            if (response.data.message === 'Dashboard already exixts') {
+                alert('Dashboard with same Embed Id already exists.');
+                return;
+            }
+            const insertId = response.data.insertId;
+            axios.post(`${baseURL}/logAdminEvent`, {
+                eventType: 'dashboard saved',
+                info: `dashboardId = ${insertId}`,
+            });
+            setAction({ action: 'Dashboard Added', value: dashboardEmbedId });
+            getDashboards();
+            handleDashboardModalClose();
+            setReRenderSidebar(v => !v);
+        }
+    }
+
+    const updatePowerbiDashboard = () => {
+        /* ---------- CLOSED-GROUP ---------- */
+        if (isClosedGroup) {
+            if (powerbiDashboardName && reportId && workspaceId && dashboardRole) {
+                setFormError({});
+                axios.put(`${baseURL}/editPowerbiDashboard/${dashboardEditId}`, {
+                    powerbiDashboardName,
+                    reportId,
+                    workspaceId,
+                    dashboardRole,
+                    queryPrompt,
+                    summaryPrompt,
+                    graphPrompt,
+                    ai_is_enabled: isAiEnabled ? 1 : 0,
+                    ...buildDbPayload(),
+                })
+                    .then(handlePbUpdate);
+            } else {
+                const err = {};
+                if (!powerbiDashboardName) err.powerbiDashboardName = 'Dashboard Name is mandatory';
+                if (!reportId) err.reportId = 'Report Id is mandatory';
+                if (!workspaceId) err.workspaceId = 'Workspace Id is mandatory';
+                if (!dashboardRole) err.dashboardRole = 'Role is mandatory';
+                setFormError(err);
+            }
+        }
+
+        /* ---------- DYNAMIC-GROUP ---------- */
+        else if (isDynamicGroup) {
+            if (powerbiDashboardName && reportId && workspaceId) {
+                setFormError({});
+                const formData = new FormData();
+
+                if (importedData.length && !missingColumns.length) formData.append('excel', excel);
+
+                const jsonData = {
+                    dashboardName: powerbiDashboardName,
+                    reportId,
+                    workspaceId,
+                    queryPrompt,
+                    summaryPrompt,
+                    graphPrompt,
+                    ai_is_enabled: isAiEnabled ? 1 : 0,
+                    ...buildDbPayload(),
+                };
+                formData.append('jsonData', JSON.stringify(jsonData));
+
+                axios.put(
+                    `${baseURL}/updatePowerbiDashboardDetailsWithDynamicRole/${dashboardEditId}`,
+                    formData, {}
+                )
+                    .then(() => {
+                        getDashboards();
+                        handleDashboardModalClose();
+                        setImportedData([]); setExcel('');
+                    });
+            } else {
+                const err = {};
+                if (!powerbiDashboardName) err.powerbiDashboardName = 'Dashboard Name is mandatory';
+                if (!reportId) err.reportId = 'Report Id is mandatory';
+                if (!workspaceId) err.workspaceId = 'Workspace Id is mandatory';
+                setFormError(err);
+            }
+        }
+
+        /* helper */
+        function handlePbUpdate(res) {
+            if (res.data.message === 'Dashboard already exists') {
+                alert('Dashboard with same Embed Id already exists.');
+                return;
+            }
+            handleDashboardModalClose();
+            getDashboards();
+            axios.post(`${baseURL}/logAdminEvent`, {
+                eventType: 'dashboard updated',
+                info: `dashboardId = ${dashboardEditId}`,
+            });
+            setAction({ action: 'Dashboard Edited', value: dashboardEmbedId });
+        }
     };
+
 
     /* ──────────────────────────────  EDIT DASHBOARD  ───────────────────────────────── */
 
 
-
     // const editDashboard = async (dashboard) => {
+    //     /* ─────────── 1. hard reset ─────────── */
+    //     setSelectedDataSource('');
+    //     setSelectedDbPlatform('');
+    //     setIsDbPlatformLocked(false);
 
-    //     /* fresh-start: wipe any leftovers from a previous modal */
-    //     setSelectedDataSource('');       // no default
-    //     setSelectedDbPlatform('');       // no default
-    //     setIsDbPlatformLocked(false);    // unlock platform picker
-
-    //     /* 0.  pull the dataset (table / file) metadata */
+    //     /* ─────────── 2. fetch dataset meta ─────────── */
     //     const { data } = await axios.get(
     //         `${baseURL}/getDatasetInfoById/${dashboard.id}`
     //     );
     //     const rows = data.dataset || [];
     //     const ds = rows[0] || {};
 
-    //     const aiFlag = Boolean(ds.is_ai_enabled);
-    //     setIsAiEnabled(aiFlag);
+    //     /* ─────────── 3. AI flag (tinyint → bool) ─────────── */
+    //     const aiFlag = Boolean(ds.is_ai_enabled);          // 🆕
+    //     setIsAiEnabled(aiFlag);                            // 🆕
+    //     /* NOTE: all AI hydration happens further down **inside** aiFlag checks */
 
-    //     /* helper – hydrate multi-table state (chips + description map) */
+    //     /* helper to inflate table chips + description map */
     //     function hydrateMultiTableState(r, tableSetter, descSetter) {
     //         if (!Array.isArray(r) || !r.length) return;
     //         const opts = r.map(x => ({ label: x.table_name, value: x.table_name }));
@@ -1607,22 +1527,22 @@ const Dashboards = () => {
     //         );
     //     }
 
-    //     /* common state toggles */
+    //     /* common toggles */
     //     setIsDashboardEdit(true);
     //     setDashboardEditId(dashboard.id);
 
-    //     /* helper: file-based assets (Excel / PDF) */
+    //     /* helper – Excel/PDF */
     //     const handleDocumentAsset = (fileType) => {
-    //         setSelectedDataSource('Documents');        // lock the pill
-    //         setDocFileType(fileType);                  // Excel | PDF
+    //         setSelectedDataSource('Documents');
+    //         setDocFileType(fileType);
     //         setExcel({ name: ds.table_name || ds.file_name || 'document' });
-    //         setSelectedDbPlatform('');                 // hide platform picker
+    //         setSelectedDbPlatform('');
     //         setIsDbPlatformLocked(true);
     //     };
 
     //     /* ───────────────────────────── DOMO ─────────────────────────── */
     //     if (dashboard.dashboard_platform_flag === 0) {
-    //         /* 1. trusted-attribute */
+    //         /* Trusted-attribute block – independent of AI */
     //         if (dashboard.trusted_attribute === 1) {
     //             const res = await axios.get(
     //                 `${baseURL}/getDashboardInfoById/${dashboard.id}`
@@ -1635,96 +1555,98 @@ const Dashboards = () => {
     //             setExcludeUsers(res.data.exclude_users ?? []);
     //         }
 
-    //         /* 2. prompts */
-    //         setQueryPrompt(ds.query_prompt ?? '');
-    //         setSummaryPrompt(ds.summary_prompt ?? '');
-    //         setGraphPrompt(ds.graph_prompt ?? '');
+    //         /* =================  AI-specific hydration  ================= */
+    //         if (aiFlag) {                                   // 🆕 guard
+    //             /* 1. prompts */
+    //             setQueryPrompt(ds.query_prompt ?? '');
+    //             setSummaryPrompt(ds.summary_prompt ?? '');
+    //             setGraphPrompt(ds.graph_prompt ?? '');
 
-    //         /* 3. figure out platform */
-    //         const dbPlatform = detectDbPlatform(ds);
+    //             /* 2. detect DB platform (or Excel/PDF) */
+    //             const dbPlatform = detectDbPlatform(ds);
 
-    //         /* 🔹 When NOTHING is configured, leave pickers blank & unlocked */
-    //         if (!dbPlatform) {
-    //             setSelectedDataSource('');
-    //             setSelectedDbPlatform('');
-    //             setIsDbPlatformLocked(false);
-    //         } else {
-    //             /* 🔹 Pre-select Documents vs Datasets according to platform */
-    //             setSelectedDataSource(
-    //                 dbPlatform === 'Excel' || dbPlatform === 'PDF' ? 'Documents' : 'Datasets'
-    //             );
-    //         }
-
-    //         /* 4. **Documents** – Excel / PDF */
-    //         if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
-    //             handleDocumentAsset(dbPlatform);
-    //         }
-
-    //         /* 5. **MySQL** */
-    //         else if (dbPlatform === 'MySQL') {
-    //             if (!mysqlHosts.length) await fetchMysqlHosts();
-    //             const hostOpt = mysqlHosts.find((h) => h.value.id === ds.mysql_config_id);
-    //             setSelectedMysqlHost(hostOpt ?? null);
-
-    //             if (ds.mysql_database) {
-    //                 const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
-    //                 setSelectedMysqlDatabase(dbOpt);
-    //                 fetchMysqlTables(hostOpt?.value, ds.mysql_database);
+    //             if (!dbPlatform) {
+    //                 setSelectedDataSource('');
+    //                 setSelectedDbPlatform('');
+    //                 setIsDbPlatformLocked(false);
+    //             } else {
+    //                 setSelectedDataSource(
+    //                     dbPlatform === 'Excel' || dbPlatform === 'PDF'
+    //                         ? 'Documents'
+    //                         : 'Datasets'
+    //                 );
     //             }
 
-    //             /* multi-table hydrate */
-    //             hydrateMultiTableState(rows, setSelectedMysqlTables, setTableDescriptions);
+    //             /* 3-A. Documents (Excel / PDF) */
+    //             if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
+    //                 handleDocumentAsset(dbPlatform);
+    //             }
+    //             /* 3-B. MySQL */
+    //             else if (dbPlatform === 'MySQL') {
+    //                 if (!mysqlHosts.length) await fetchMysqlHosts();
+    //                 const hostOpt = mysqlHosts.find(h => h.value.id === ds.mysql_config_id);
+    //                 setSelectedMysqlHost(hostOpt ?? null);
 
-    //             /* clear Snowflake UI */
-    //             setSelectedAccount(null);
-    //             setSelectedWarehouse(null);
-    //             setSelectedDatabase(null);
-    //             setSelectedSchema(null);
-    //             setSelectedTable(null);
-    //             setSnowflakeWarehouses([]);
-    //             setSnowflakeDatabases([]);
-    //             setSnowflakeSchemas([]);
-    //             setSnowflakeTables([]);
+    //                 if (ds.mysql_database) {
+    //                     const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
+    //                     setSelectedMysqlDatabase(dbOpt);
+    //                     fetchMysqlTables(hostOpt?.value, ds.mysql_database);
+    //                 }
 
-    //             setSelectedDbPlatform('MySQL');
-    //             setIsDbPlatformLocked(true);
-    //         }
+    //                 hydrateMultiTableState(rows, setSelectedMysqlTables, setTableDescriptions);
 
-    //         /* 6. **Snowflake** */
-    //         else if (dbPlatform === 'Snowflake') {
-    //             setSelectedAccount(
-    //                 ds.accountId
-    //                     ? {
-    //                         label: ds.accountId,
-    //                         value: { accountId: ds.accountId, username: ds.sf_username },
-    //                     }
-    //                     : null
-    //             );
-    //             setSelectedWarehouse(
-    //                 ds.warehouse_name
-    //                     ? { label: ds.warehouse_name, value: ds.warehouse_name }
-    //                     : null
-    //             );
-    //             setSelectedDatabase(
-    //                 ds.dataset ? { label: ds.dataset, value: ds.dataset } : null
-    //             );
-    //             setSelectedSchema(
-    //                 ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null
-    //             );
+    //                 /* clear Snowflake UI */
+    //                 setSelectedAccount(null);
+    //                 setSelectedWarehouse(null);
+    //                 setSelectedDatabase(null);
+    //                 setSelectedSchema(null);
+    //                 setSelectedTable(null);
+    //                 setSnowflakeWarehouses([]);
+    //                 setSnowflakeDatabases([]);
+    //                 setSnowflakeSchemas([]);
+    //                 setSnowflakeTables([]);
 
-    //             /* multi-table hydrate */
-    //             hydrateMultiTableState(rows, setSelectedTables, setTableDescriptions);
+    //                 setSelectedDbPlatform('MySQL');
+    //                 setIsDbPlatformLocked(true);
+    //             }
+    //             /* 3-C. Snowflake */
+    //             else if (dbPlatform === 'Snowflake') {
+    //                 setSelectedAccount(
+    //                     ds.accountId
+    //                         ? {
+    //                             label: ds.accountId,
+    //                             value: { accountId: ds.accountId, username: ds.sf_username }
+    //                         }
+    //                         : null
+    //                 );
+    //                 setSelectedWarehouse(
+    //                     ds.warehouse_name
+    //                         ? { label: ds.warehouse_name, value: ds.warehouse_name }
+    //                         : null
+    //                 );
+    //                 setSelectedDatabase(
+    //                     ds.dataset ? { label: ds.dataset, value: ds.dataset } : null
+    //                 );
+    //                 setSelectedSchema(
+    //                     ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null
+    //                 );
 
-    //             setSelectedDbPlatform('Snowflake');
-    //             setIsDbPlatformLocked(true);
-    //         }
+    //                 hydrateMultiTableState(rows, setSelectedTables, setTableDescriptions);
 
-    //         /* 7. core dash fields */
+    //                 setSelectedDbPlatform('Snowflake');
+    //                 setIsDbPlatformLocked(true);
+    //             }
+    //         } // end aiFlag guard
+
+    //         /* 4. core fields (always) */
     //         setDashboardName(dashboard.dashboard_name);
     //         setDashboardEmbedId(dashboard.dashboard_embed_id);
     //         setIsTrustedChecked(dashboard.trusted_attribute === 1);
     //         setSelectedPlatform('DOMO');
     //     }
+
+    //     /* ───────────────────── Power BI & Tableau (unchanged) ───────────────────── */
+    //     /* (AI toggle not wired there yet, but you can replicate the same pattern.)   */
 
     //     /* ─────────────────────────── Power BI ───────────────────────── */
     //     else if (dashboard.dashboard_platform_flag === 1) {
@@ -1841,282 +1763,587 @@ const Dashboards = () => {
     //         setSelectedPlatform('Tableau');
     //     }
 
-    //     /* finally show the modal */
+    //     /* ─────────── 8. reveal modal ─────────── */
+    //     handleShow();
+    // };
+
+    /**
+ * Edit-modal pre-population
+ * ––– now IDENTICAL across **DOMO / Power BI / Tableau**
+ * ––– AI-aware, multi-table, multi-platform
+ */
+    // const editDashboard = async (dashboard) => {
+    //     /* ─────────── 1. HARD RESET ─────────── */
+    //     setSelectedDataSource('');
+    //     setSelectedDbPlatform('');
+    //     setIsDbPlatformLocked(false);
+
+    //     /* ─────────── 2.  FETCH DATASET META ─────────── */
+    //     const { data } = await axios.get(`${baseURL}/getDatasetInfoById/${dashboard.id}`);
+    //     const rows = data.dataset || [];
+    //     const ds = rows[0] || {};
+
+    //     /* ─────────── 3. AI FLAG ─────────── */
+    //     const aiFlag = Boolean(ds.is_ai_enabled);          // tinyint → bool
+    //     setIsAiEnabled(aiFlag);                            // drives ⬆ UI toggle
+
+    //     /* helper → inflate table chips + description map */
+    //     function hydrateMultiTableState(r, tableSetter, descSetter) {
+    //         if (!Array.isArray(r) || !r.length) return;
+    //         const opts = r.map(x => ({ label: x.table_name, value: x.table_name }));
+    //         const descs = Object.fromEntries(r.map(x => [x.table_name, x.table_description || '']));
+    //         tableSetter(opts);
+    //         descSetter(descs);
+    //         setSelectedTableForDescription(
+    //             opts.length ? { label: opts[0].label, value: opts[0].value } : null
+    //         );
+    //     }
+
+    //     /* common toggles */
+    //     setIsDashboardEdit(true);
+    //     setDashboardEditId(dashboard.id);
+
+    //     /* helper – Excel / PDF */
+    //     const handleDocumentAsset = (fileType) => {
+    //         setSelectedDataSource('Documents');
+    //         setDocFileType(fileType);
+    //         setExcel({ name: ds.table_name || ds.file_name || 'document' });
+    //         setSelectedDbPlatform('');
+    //         setIsDbPlatformLocked(true);
+    //     };
+
+    //     /* ─────────────────────────────  DOMO  ───────────────────────────── */
+    //     if (dashboard.dashboard_platform_flag === 0) {
+    //         /* Trusted-attribute block */
+    //         if (dashboard.trusted_attribute === 1) {
+    //             const res = await axios.get(`${baseURL}/getDashboardInfoById/${dashboard.id}`);
+    //             const filter = JSON.parse(res.data.dashboard[0].filter_info || '[]');
+    //             if (filter.length) {
+    //                 setTrustedAttributeColumnName(filter[0].column);
+    //                 setTrustedAttributeValue(filter[0].values[0]);
+    //             }
+    //             setExcludeUsers(res.data.exclude_users ?? []);
+    //         }
+
+    //         /* ==========  AI-specific hydration  ========== */
+    //         if (aiFlag) {
+    //             /* prompts */
+    //             setQueryPrompt(ds.query_prompt ?? '');
+    //             setSummaryPrompt(ds.summary_prompt ?? '');
+    //             setGraphPrompt(ds.graph_prompt ?? '');
+
+    //             /* detect platform */
+    //             const dbPlatform = detectDbPlatform(ds);
+
+    //             if (!dbPlatform) {
+    //                 setSelectedDataSource('');
+    //                 setSelectedDbPlatform('');
+    //                 setIsDbPlatformLocked(false);
+    //             } else {
+    //                 setSelectedDataSource(
+    //                     dbPlatform === 'Excel' || dbPlatform === 'PDF' ? 'Documents' : 'Datasets'
+    //                 );
+    //             }
+
+    //             /*  Documents  */
+    //             if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
+    //                 handleDocumentAsset(dbPlatform);
+    //             }
+    //             /*  MySQL  */
+    //             else if (dbPlatform === 'MySQL') {
+    //                 if (!mysqlHosts.length) await fetchMysqlHosts();
+    //                 const hostOpt = mysqlHosts.find(h => h.value.id === ds.mysql_config_id);
+    //                 setSelectedMysqlHost(hostOpt ?? null);
+
+    //                 if (hostOpt) await fetchMysqlDatabases(hostOpt.value);                       // ⬅ new
+    //                 if (ds.mysql_database) {
+    //                     const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
+    //                     setSelectedMysqlDatabase(dbOpt);
+    //                     await fetchMysqlTables(hostOpt?.value, ds.mysql_database);               // ⬅ new
+    //                 }
+
+    //                 hydrateMultiTableState(rows, setSelectedMysqlTables, setTableDescriptions);
+
+    //                 /* clear Snowflake UI */
+    //                 setSelectedAccount(null);
+    //                 setSelectedWarehouse(null);
+    //                 setSelectedDatabase(null);
+    //                 setSelectedSchema(null);
+    //                 setSelectedTable(null);
+    //                 setSnowflakeWarehouses([]);
+    //                 setSnowflakeDatabases([]);
+    //                 setSnowflakeSchemas([]);
+    //                 setSnowflakeTables([]);
+
+    //                 setSelectedDbPlatform('MySQL');
+    //                 setIsDbPlatformLocked(true);
+    //             }
+    //             /*  Snowflake  */
+    //             else if (dbPlatform === 'Snowflake') {
+    //                 const account = ds.accountId ? { label: ds.accountId, value: { accountId: ds.accountId, username: ds.sf_username } } : null;
+    //                 const warehouse = ds.warehouse_name ? { label: ds.warehouse_name, value: ds.warehouse_name } : null;
+    //                 const database = ds.dataset ? { label: ds.dataset, value: ds.dataset } : null;
+    //                 const schema = ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null;
+
+    //                 setSelectedAccount(account);
+    //                 setSelectedWarehouse(warehouse);
+    //                 setSelectedDatabase(database);
+    //                 setSelectedSchema(schema);
+
+    //                 /* auto-load option lists while selects are disabled */
+    //                 if (account) await fetchWarehouses(account.value);
+    //                 if (warehouse) await fetchDatabases(warehouse.value);
+    //                 if (database) await fetchSchemas(warehouse.value, database.value);
+    //                 if (schema) await fetchTables(warehouse.value, database.value, schema.value);
+
+    //                 hydrateMultiTableState(rows, setSelectedTables, setTableDescriptions);
+
+    //                 setSelectedDbPlatform('Snowflake');
+    //                 setIsDbPlatformLocked(true);
+    //             }
+    //         } /* end aiFlag guard */
+
+    //         /* core DOMO fields */
+    //         setDashboardName(dashboard.dashboard_name);
+    //         setDashboardEmbedId(dashboard.dashboard_embed_id);
+    //         setIsTrustedChecked(dashboard.trusted_attribute === 1);
+    //         setSelectedPlatform('DOMO');
+    //     }
+
+    //     /* ───────────────────────────  POWER BI  ────────────────────────── */
+    //     else if (dashboard.dashboard_platform_flag === 1) {
+    //         /* ===== AI-specific block ===== */
+    //         if (aiFlag) {
+    //             /* prompts */
+    //             setQueryPrompt(ds.query_prompt ?? '');
+    //             setSummaryPrompt(ds.summary_prompt ?? '');
+    //             setGraphPrompt(ds.graph_prompt ?? '');
+
+    //             const dbPlatform = detectDbPlatform(ds);
+
+    //             if (!dbPlatform) {
+    //                 setSelectedDataSource('');
+    //                 setSelectedDbPlatform('');
+    //                 setIsDbPlatformLocked(false);
+    //             } else {
+    //                 setSelectedDataSource(
+    //                     dbPlatform === 'Excel' || dbPlatform === 'PDF' ? 'Documents' : 'Datasets'
+    //                 );
+    //             }
+
+    //             if (!dbPlatform) {
+    //                 setSelectedDataSource('');
+    //                 setSelectedDbPlatform('');
+    //                 setIsDbPlatformLocked(false);
+    //             } else if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
+    //                 handleDocumentAsset(dbPlatform);
+    //             }
+    //             else if (dbPlatform === 'MySQL') {
+    //                 // if (!mysqlHosts.length) await fetchMysqlHosts();
+    //                 const hostOpt = mysqlHosts.find(h => h.value.id === ds.mysql_config_id);
+    //                 setSelectedMysqlHost(hostOpt ?? null);
+
+    //                 if (hostOpt) await fetchMysqlDatabases(hostOpt.value);                       // ⬅ new
+    //                 if (ds.mysql_database) {
+    //                     const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
+    //                     setSelectedMysqlDatabase(dbOpt);
+    //                     await fetchMysqlTables(hostOpt?.value, ds.mysql_database);               // ⬅ new
+    //                 }
+
+    //                 hydrateMultiTableState(rows, setSelectedMysqlTables, setTableDescriptions);
+
+    //                 /* clear Snowflake UI */
+    //                 setSelectedAccount(null);
+    //                 setSelectedWarehouse(null);
+    //                 setSelectedDatabase(null);
+    //                 setSelectedSchema(null);
+    //                 setSelectedTable(null);
+    //                 setSnowflakeWarehouses([]);
+    //                 setSnowflakeDatabases([]);
+    //                 setSnowflakeSchemas([]);
+    //                 setSnowflakeTables([]);
+
+    //                 setSelectedDbPlatform('MySQL');
+    //                 setIsDbPlatformLocked(true);
+    //             }
+    //             else {  /* Snowflake */
+    //                 const account = ds.accountId ? { label: ds.accountId, value: { accountId: ds.accountId, username: ds.sf_username } } : null;
+    //                 const warehouse = ds.warehouse_name ? { label: ds.warehouse_name, value: ds.warehouse_name } : null;
+    //                 const database = ds.dataset ? { label: ds.dataset, value: ds.dataset } : null;
+    //                 const schema = ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null;
+
+    //                 setSelectedAccount(account);
+    //                 setSelectedWarehouse(warehouse);
+    //                 setSelectedDatabase(database);
+    //                 setSelectedSchema(schema);
+
+    //                 if (account) await fetchWarehouses(account.value);              // ⬅ new
+    //                 if (warehouse) await fetchDatabases(warehouse.value);             // ⬅ new
+    //                 if (database) await fetchSchemas(warehouse.value, database.value); // ⬅ new
+    //                 if (schema) await fetchTables(warehouse.value, database.value, schema.value); // ⬅ new
+
+    //                 hydrateMultiTableState(rows, setSelectedTables, setTableDescriptions);
+
+    //                 setSelectedDbPlatform('Snowflake');
+    //                 setIsDbPlatformLocked(true);
+    //             }
+    //         } else {
+    //             /* AI disabled → unlock data-source section */
+    //             setSelectedDataSource('');
+    //             setSelectedDbPlatform('');
+    //             setIsDbPlatformLocked(false);
+    //             setQueryPrompt('');
+    //             setSummaryPrompt('');
+    //             setGraphPrompt('');
+    //         }
+
+    //         /* closed- / dynamic-role flags */
+    //         if (dashboard.trusted_attribute === 1) {
+    //             setIsDynamicGroup(true);
+    //             setIsClosedGroup(false);
+    //         } else {
+    //             setIsClosedGroup(true);
+    //             setIsDynamicGroup(false);
+    //             setDashboardRole(dashboard.single_role);
+    //         }
+
+    //         /* core PBI fields */
+    //         setPowerbiDashboardName(dashboard.dashboard_name);
+    //         setReportId(dashboard.dashboard_embed_id);
+    //         setWorkspaceId(dashboard.workspace_id);
+    //         setSelectedPlatform('PowerBi');
+    //     }
+
+    //     /* ───────────────────────────  TABLEAU  ─────────────────────────── */
+    //     else if (dashboard.dashboard_platform_flag === 2) {
+    //         /* Trusted-attribute section */
+    //         if (dashboard.trusted_attribute === 1) {
+    //             const res = await axios.get(`${baseURL}/getTableauDashboardInfoById/${dashboard.id}`);
+    //             const fi = JSON.parse(res.data.dashboard[0].filter_info || '[]');
+    //             if (fi.length) {
+    //                 setTableauTrustedAttributeColumnName(fi[0].column);
+    //                 setTableauTrustedAttributeValue(fi[0].values[0]);
+    //             }
+    //             setExcludeUsers(res.data.exclude_users ?? []);
+    //         }
+
+    //         /* ===== AI-specific block ===== */
+    //         if (aiFlag) {
+    //             setQueryPrompt(ds.query_prompt ?? '');
+    //             setSummaryPrompt(ds.summary_prompt ?? '');
+    //             setGraphPrompt(ds.graph_prompt ?? '');
+
+    //             const dbPlatform = detectDbPlatform(ds);
+
+    //             if (!dbPlatform) {
+    //                 setSelectedDataSource('');
+    //                 setSelectedDbPlatform('');
+    //                 setIsDbPlatformLocked(false);
+    //             } else {
+    //                 setSelectedDataSource(
+    //                     dbPlatform === 'Excel' || dbPlatform === 'PDF' ? 'Documents' : 'Datasets'
+    //                 );
+    //             }
+
+    //             if (!dbPlatform) {
+    //                 setSelectedDataSource('');
+    //                 setSelectedDbPlatform('');
+    //                 setIsDbPlatformLocked(false);
+    //             } else if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
+    //                 handleDocumentAsset(dbPlatform);
+    //             }
+    //             else if (dbPlatform === 'MySQL') {
+    //                 if (!mysqlHosts.length) await fetchMysqlHosts();
+    //                 const hostOpt = mysqlHosts.find(h => h.value.id === ds.mysql_config_id);
+    //                 setSelectedMysqlHost(hostOpt ?? null);
+
+    //                 if (hostOpt) await fetchMysqlDatabases(hostOpt.value);                       // ⬅ new
+    //                 if (ds.mysql_database) {
+    //                     const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
+    //                     setSelectedMysqlDatabase(dbOpt);
+    //                     await fetchMysqlTables(hostOpt?.value, ds.mysql_database);               // ⬅ new
+    //                 }
+
+    //                 hydrateMultiTableState(rows, setSelectedMysqlTables, setTableDescriptions);
+
+    //                 /* clear Snowflake UI */
+    //                 setSelectedAccount(null);
+    //                 setSelectedWarehouse(null);
+    //                 setSelectedDatabase(null);
+    //                 setSelectedSchema(null);
+    //                 setSelectedTable(null);
+    //                 setSnowflakeWarehouses([]);
+    //                 setSnowflakeDatabases([]);
+    //                 setSnowflakeSchemas([]);
+    //                 setSnowflakeTables([]);
+
+    //                 setSelectedDbPlatform('MySQL');
+    //                 setIsDbPlatformLocked(true);
+    //             }
+    //             else {  /* Snowflake */
+    //                 const account = ds.accountId ? { label: ds.accountId, value: { accountId: ds.accountId, username: ds.sf_username } } : null;
+    //                 const warehouse = ds.warehouse_name ? { label: ds.warehouse_name, value: ds.warehouse_name } : null;
+    //                 const database = ds.dataset ? { label: ds.dataset, value: ds.dataset } : null;
+    //                 const schema = ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null;
+
+    //                 setSelectedAccount(account);
+    //                 setSelectedWarehouse(warehouse);
+    //                 setSelectedDatabase(database);
+    //                 setSelectedSchema(schema);
+
+    //                 if (account) await fetchWarehouses(account.value);              // ⬅ new
+    //                 if (warehouse) await fetchDatabases(warehouse.value);             // ⬅ new
+    //                 if (database) await fetchSchemas(warehouse.value, database.value); // ⬅ new
+    //                 if (schema) await fetchTables(warehouse.value, database.value, schema.value); // ⬅ new
+
+    //                 hydrateMultiTableState(rows, setSelectedTables, setTableDescriptions);
+
+    //                 setSelectedDbPlatform('Snowflake');
+    //                 setIsDbPlatformLocked(true);
+    //             }
+    //         } else {
+    //             /* AI disabled */
+    //             setSelectedDataSource('');
+    //             setSelectedDbPlatform('');
+    //             setIsDbPlatformLocked(false);
+    //             setQueryPrompt('');
+    //             setSummaryPrompt('');
+    //             setGraphPrompt('');
+    //         }
+
+    //         /* core Tableau fields */
+    //         setTableauDashboardName(dashboard.dashboard_name);
+    //         setTableauDashboardEmbedLink(dashboard.dashboard_embed_id);
+    //         setIsTableauTrustedChecked(dashboard.trusted_attribute === 1);
+    //         setSelectedPlatform('Tableau');
+    //     }
+
+    //     /* ───────────  REVEAL MODAL  ─────────── */
     //     handleShow();
     // };
 
 
     const editDashboard = async (dashboard) => {
-        /* ─────────── 1. hard reset ─────────── */
+        /* 1. RESET */
         setSelectedDataSource('');
         setSelectedDbPlatform('');
         setIsDbPlatformLocked(false);
 
-        /* ─────────── 2. fetch dataset meta ─────────── */
-        const { data } = await axios.get(
-            `${baseURL}/getDatasetInfoById/${dashboard.id}`
-        );
+        /* 2. META */
+        const { data } = await axios.get(`${baseURL}/getDatasetInfoById/${dashboard.id}`);
         const rows = data.dataset || [];
         const ds = rows[0] || {};
 
-        /* ─────────── 3. AI flag (tinyint → bool) ─────────── */
-        const aiFlag = Boolean(ds.is_ai_enabled);          // 🆕
-        setIsAiEnabled(aiFlag);                            // 🆕
-        /* NOTE: all AI hydration happens further down **inside** aiFlag checks */
+        /* 3. AI FLAG */
+        const aiFlag = !!ds.is_ai_enabled;
+        setIsAiEnabled(aiFlag);
 
-        /* helper to inflate table chips + description map */
-        function hydrateMultiTableState(r, tableSetter, descSetter) {
-            if (!Array.isArray(r) || !r.length) return;
+        /* helper → chips + desc map */
+        const hydrateMulti = (r, tableSetter, descSetter) => {
+            if (!r?.length) return;
             const opts = r.map(x => ({ label: x.table_name, value: x.table_name }));
-            const descs = Object.fromEntries(
-                r.map(x => [x.table_name, x.table_description || ''])
-            );
+            const descs = Object.fromEntries(r.map(x => [x.table_name, x.table_description || '']));
             tableSetter(opts);
             descSetter(descs);
-            setSelectedTableForDescription(
-                opts.length ? { label: opts[0].label, value: opts[0].value } : null
-            );
-        }
+            setSelectedTableForDescription(opts[0] ?? null);
+        };
 
         /* common toggles */
         setIsDashboardEdit(true);
         setDashboardEditId(dashboard.id);
 
-        /* helper – Excel/PDF */
-        const handleDocumentAsset = (fileType) => {
+        /* helper – Excel / PDF */
+        const handleDoc = (type) => {
             setSelectedDataSource('Documents');
-            setDocFileType(fileType);
+            setDocFileType(type);
             setExcel({ name: ds.table_name || ds.file_name || 'document' });
             setSelectedDbPlatform('');
             setIsDbPlatformLocked(true);
         };
 
-        /* ───────────────────────────── DOMO ─────────────────────────── */
+        /* ───────── DOMO ───────── */
         if (dashboard.dashboard_platform_flag === 0) {
-            /* Trusted-attribute block – independent of AI */
+            /* trusted-attribute */
             if (dashboard.trusted_attribute === 1) {
-                const res = await axios.get(
-                    `${baseURL}/getDashboardInfoById/${dashboard.id}`
-                );
-                const filter = JSON.parse(res.data.dashboard[0].filter_info || '[]');
-                if (filter.length) {
+                const res = await axios.get(`${baseURL}/getDashboardInfoById/${dashboard.id}`);
+                const filter = JSON.parse(res.data.dashboard[0]?.filter_info || '[]');
+                if (filter[0]) {
                     setTrustedAttributeColumnName(filter[0].column);
                     setTrustedAttributeValue(filter[0].values[0]);
                 }
                 setExcludeUsers(res.data.exclude_users ?? []);
             }
 
-            /* =================  AI-specific hydration  ================= */
-            if (aiFlag) {                                   // 🆕 guard
-                /* 1. prompts */
+            /* AI */
+            if (aiFlag) {
                 setQueryPrompt(ds.query_prompt ?? '');
                 setSummaryPrompt(ds.summary_prompt ?? '');
                 setGraphPrompt(ds.graph_prompt ?? '');
 
-                /* 2. detect DB platform (or Excel/PDF) */
                 const dbPlatform = detectDbPlatform(ds);
+                setSelectedDataSource(
+                    dbPlatform === 'Excel' || dbPlatform === 'PDF' ? 'Documents' : 'Datasets'
+                );
 
-                if (!dbPlatform) {
-                    setSelectedDataSource('');
-                    setSelectedDbPlatform('');
-                    setIsDbPlatformLocked(false);
-                } else {
-                    setSelectedDataSource(
-                        dbPlatform === 'Excel' || dbPlatform === 'PDF'
-                            ? 'Documents'
-                            : 'Datasets'
-                    );
-                }
-
-                /* 3-A. Documents (Excel / PDF) */
                 if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
-                    handleDocumentAsset(dbPlatform);
-                }
-                /* 3-B. MySQL */
-                else if (dbPlatform === 'MySQL') {
-                    if (!mysqlHosts.length) await fetchMysqlHosts();
-                    const hostOpt = mysqlHosts.find(h => h.value.id === ds.mysql_config_id);
-                    setSelectedMysqlHost(hostOpt ?? null);
-
-                    if (ds.mysql_database) {
-                        const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
-                        setSelectedMysqlDatabase(dbOpt);
-                        fetchMysqlTables(hostOpt?.value, ds.mysql_database);
-                    }
-
-                    hydrateMultiTableState(rows, setSelectedMysqlTables, setTableDescriptions);
-
-                    /* clear Snowflake UI */
-                    setSelectedAccount(null);
-                    setSelectedWarehouse(null);
-                    setSelectedDatabase(null);
-                    setSelectedSchema(null);
-                    setSelectedTable(null);
-                    setSnowflakeWarehouses([]);
-                    setSnowflakeDatabases([]);
-                    setSnowflakeSchemas([]);
-                    setSnowflakeTables([]);
-
+                    handleDoc(dbPlatform);
+                } else if (dbPlatform === 'MySQL') {
+                    /* MySQL values only — no heavy fetch */
+                    setSelectedMysqlHost(mysqlHosts.find(h => h.value.id === ds.mysql_config_id) ?? null);
+                    if (ds.mysql_database) setSelectedMysqlDatabase({ label: ds.mysql_database, value: ds.mysql_database });
+                    hydrateMulti(rows, setSelectedMysqlTables, setTableDescriptions);
+                    clearSnowflake();
                     setSelectedDbPlatform('MySQL');
                     setIsDbPlatformLocked(true);
-                }
-                /* 3-C. Snowflake */
-                else if (dbPlatform === 'Snowflake') {
-                    setSelectedAccount(
-                        ds.accountId
-                            ? {
-                                label: ds.accountId,
-                                value: { accountId: ds.accountId, username: ds.sf_username }
-                            }
-                            : null
-                    );
-                    setSelectedWarehouse(
-                        ds.warehouse_name
-                            ? { label: ds.warehouse_name, value: ds.warehouse_name }
-                            : null
-                    );
-                    setSelectedDatabase(
-                        ds.dataset ? { label: ds.dataset, value: ds.dataset } : null
-                    );
-                    setSelectedSchema(
-                        ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null
-                    );
-
-                    hydrateMultiTableState(rows, setSelectedTables, setTableDescriptions);
-
+                } else if (dbPlatform === 'Snowflake') {
+                    setSelectedAccount(ds.accountId ? { label: ds.accountId, value: { accountId: ds.accountId, username: ds.sf_username } } : null);
+                    setSelectedWarehouse(ds.warehouse_name ? { label: ds.warehouse_name, value: ds.warehouse_name } : null);
+                    setSelectedDatabase(ds.dataset ? { label: ds.dataset, value: ds.dataset } : null);
+                    setSelectedSchema(ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null);
+                    hydrateMulti(rows, setSelectedTables, setTableDescriptions);
                     setSelectedDbPlatform('Snowflake');
                     setIsDbPlatformLocked(true);
                 }
-            } // end aiFlag guard
+            }
 
-            /* 4. core fields (always) */
+            /* core DOMO */
             setDashboardName(dashboard.dashboard_name);
             setDashboardEmbedId(dashboard.dashboard_embed_id);
             setIsTrustedChecked(dashboard.trusted_attribute === 1);
             setSelectedPlatform('DOMO');
         }
 
-        /* ───────────────────── Power BI & Tableau (unchanged) ───────────────────── */
-        /* (AI toggle not wired there yet, but you can replicate the same pattern.)   */
-
-        /* ─────────────────────────── Power BI ───────────────────────── */
+        /* ───────── POWER BI ───────── */
         else if (dashboard.dashboard_platform_flag === 1) {
-            /* prompts */
-            setQueryPrompt(ds.query_prompt ?? '');
-            setSummaryPrompt(ds.summary_prompt ?? '');
-            setGraphPrompt(ds.graph_prompt ?? '');
+            if (aiFlag) {
+                setQueryPrompt(ds.query_prompt ?? '');
+                setSummaryPrompt(ds.summary_prompt ?? '');
+                setGraphPrompt(ds.graph_prompt ?? '');
 
-            const dbPlatform = detectDbPlatform(ds);
+                const dbPlatform = detectDbPlatform(ds);
+                setSelectedDataSource(
+                    dbPlatform === 'Excel' || dbPlatform === 'PDF' ? 'Documents' : 'Datasets'
+                );
 
-            /* 0. nothing configured → unlock modal */
-            if (!dbPlatform) {
-                setSelectedDataSource('');
-                setSelectedDbPlatform('');
-                setIsDbPlatformLocked(false);
-            }
-            /* 1. **Documents** */
-            else if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
-                handleDocumentAsset(dbPlatform);
-            }
+                if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
+                    handleDoc(dbPlatform);
+                } else if (dbPlatform === 'MySQL') {
+                    setSelectedMysqlHost(mysqlHosts.find(h => h.value.id === ds.mysql_config_id) ?? null);
+                    if (ds.mysql_database) setSelectedMysqlDatabase({ label: ds.mysql_database, value: ds.mysql_database });
+                    hydrateMulti(rows, setSelectedMysqlTables, setTableDescriptions);
+                    clearSnowflake();
+                    setSelectedDbPlatform('MySQL');
+                    setIsDbPlatformLocked(true);
+                } else if (dbPlatform === 'Snowflake') {
+                    setSelectedAccount(ds.accountId ? { label: ds.accountId, value: { accountId: ds.accountId, username: ds.sf_username } } : null);
+                    setSelectedWarehouse(ds.warehouse_name ? { label: ds.warehouse_name, value: ds.warehouse_name } : null);
+                    setSelectedDatabase(ds.dataset ? { label: ds.dataset, value: ds.dataset } : null);
+                    setSelectedSchema(ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null);
 
-            /* 2. **MySQL** */
-            else if (dbPlatform === 'MySQL') {
-                if (!mysqlHosts.length) await fetchMysqlHosts();
-                const hostOpt = mysqlHosts.find((h) => h.value.id === ds.mysql_config_id);
-                setSelectedMysqlHost(hostOpt ?? null);
+                    hydrateMulti(rows,                             /* chips + descriptions */
+                        opts => {                                    /* ⬅ dropdown fix */
+                            setSelectedTables(opts);                   // multi
+                            setSelectedTable(opts[0] ?? null);         // single
+                        },
+                        setTableDescriptions
+                    );
 
-                if (ds.mysql_database) {
-                    const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
-                    setSelectedMysqlDatabase(dbOpt);
-                    fetchMysqlTables(hostOpt?.value, ds.mysql_database);
+                    setSelectedDbPlatform('Snowflake');
+                    setIsDbPlatformLocked(true);
                 }
-
-                /* multi-table hydrate */
-                hydrateMultiTableState(rows, setSelectedMysqlTables, setTableDescriptions);
-
-                /* clear Snowflake UI */
-                setSelectedAccount(null);
-                setSelectedWarehouse(null);
-                setSelectedDatabase(null);
-                setSelectedSchema(null);
-                setSelectedTable(null);
-                setSnowflakeWarehouses([]);
-                setSnowflakeDatabases([]);
-                setSnowflakeSchemas([]);
-                setSnowflakeTables([]);
-
-                setSelectedDbPlatform('MySQL');
-                setIsDbPlatformLocked(true);
-            }
-
-            /* 3. **Snowflake** (default) */
-            else {
-                setSelectedAccount(
-                    ds.accountId
-                        ? {
-                            label: ds.accountId,
-                            value: { accountId: ds.accountId, username: ds.sf_username },
-                        }
-                        : null
-                );
-                setSelectedWarehouse(
-                    ds.warehouse_name
-                        ? { label: ds.warehouse_name, value: ds.warehouse_name }
-                        : null
-                );
-                setSelectedDatabase(
-                    ds.dataset ? { label: ds.dataset, value: ds.dataset } : null
-                );
-                setSelectedSchema(
-                    ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null
-                );
-
-                /* multi-table hydrate */
-                hydrateMultiTableState(rows, setSelectedTables, setTableDescriptions);
-
-                setSelectedDbPlatform('Snowflake');
-                setIsDbPlatformLocked(true);
-            }
-
-            /* 4. closed- / dynamic-role flags */
-            if (dashboard.trusted_attribute === 1) {
-                setIsDynamicGroup(true);
-                setIsClosedGroup(false);
             } else {
-                setIsClosedGroup(true);
-                setIsDynamicGroup(false);
-                setDashboardRole(dashboard.single_role);
+                unlockAi();
             }
 
-            /* core dash fields */
+            /* single/dynamic role */
+            if (dashboard.trusted_attribute === 1) { setIsDynamicGroup(true); setIsClosedGroup(false); }
+            else { setIsClosedGroup(true); setIsDynamicGroup(false); setDashboardRole(dashboard.single_role); }
+
+            /* core PBI */
             setPowerbiDashboardName(dashboard.dashboard_name);
             setReportId(dashboard.dashboard_embed_id);
             setWorkspaceId(dashboard.workspace_id);
             setSelectedPlatform('PowerBi');
         }
 
-        /* ─────────────────────────── Tableau (unchanged) ────────────── */
+        /* ───────── TABLEAU ───────── */
         else if (dashboard.dashboard_platform_flag === 2) {
+            /* trusted-attribute */
             if (dashboard.trusted_attribute === 1) {
-                const res = await axios.get(
-                    `${baseURL}/getTableauDashboardInfoById/${dashboard.id}`
-                );
-                const filter_info = JSON.parse(res.data.dashboard[0].filter_info);
-                if (filter_info?.length) {
-                    setTableauTrustedAttributeColumnName(filter_info[0].column);
-                    setTableauTrustedAttributeValue(filter_info[0].values[0]);
+                const res = await axios.get(`${baseURL}/getTableauDashboardInfoById/${dashboard.id}`);
+                const fi = JSON.parse(res.data.dashboard[0]?.filter_info || '[]');
+                if (fi[0]) {
+                    setTableauTrustedAttributeColumnName(fi[0].column);
+                    setTableauTrustedAttributeValue(fi[0].values[0]);
                 }
+                setExcludeUsers(res.data.exclude_users ?? []);
             }
 
+            if (aiFlag) {
+                setQueryPrompt(ds.query_prompt ?? '');
+                setSummaryPrompt(ds.summary_prompt ?? '');
+                setGraphPrompt(ds.graph_prompt ?? '');
+
+                const dbPlatform = detectDbPlatform(ds);
+                setSelectedDataSource(
+                    dbPlatform === 'Excel' || dbPlatform === 'PDF' ? 'Documents' : 'Datasets'
+                );
+
+                if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
+                    handleDoc(dbPlatform);
+                } else if (dbPlatform === 'MySQL') {
+                    setSelectedMysqlHost(mysqlHosts.find(h => h.value.id === ds.mysql_config_id) ?? null);
+                    if (ds.mysql_database) setSelectedMysqlDatabase({ label: ds.mysql_database, value: ds.mysql_database });
+                    hydrateMulti(rows, setSelectedMysqlTables, setTableDescriptions);
+                    clearSnowflake();
+                    setSelectedDbPlatform('MySQL');
+                    setIsDbPlatformLocked(true);
+                } else if (dbPlatform === 'Snowflake') {
+                    setSelectedAccount(ds.accountId ? { label: ds.accountId, value: { accountId: ds.accountId, username: ds.sf_username } } : null);
+                    setSelectedWarehouse(ds.warehouse_name ? { label: ds.warehouse_name, value: ds.warehouse_name } : null);
+                    setSelectedDatabase(ds.dataset ? { label: ds.dataset, value: ds.dataset } : null);
+                    setSelectedSchema(ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null);
+
+                    hydrateMulti(rows,
+                        opts => {
+                            setSelectedTables(opts);
+                            setSelectedTable(opts[0] ?? null);
+                        },
+                        setTableDescriptions
+                    );
+
+                    setSelectedDbPlatform('Snowflake');
+                    setIsDbPlatformLocked(true);
+                }
+            } else {
+                unlockAi();
+            }
+
+            /* core Tableau */
             setTableauDashboardName(dashboard.dashboard_name);
             setTableauDashboardEmbedLink(dashboard.dashboard_embed_id);
             setIsTableauTrustedChecked(dashboard.trusted_attribute === 1);
             setSelectedPlatform('Tableau');
         }
 
-        /* ─────────── 8. reveal modal ─────────── */
+        /* show modal */
         handleShow();
+
+        /* helpers */
+        function clearSnowflake() {
+            setSelectedAccount(null);
+            setSelectedWarehouse(null);
+            setSelectedDatabase(null);
+            setSelectedSchema(null);
+            setSelectedTables([]);
+            setSnowflakeWarehouses([]); setSnowflakeDatabases([]); setSnowflakeSchemas([]); setSnowflakeTables([]);
+        }
+        function unlockAi() {
+            setSelectedDataSource(''); setSelectedDbPlatform(''); setIsDbPlatformLocked(false);
+            setQueryPrompt(''); setSummaryPrompt(''); setGraphPrompt('');
+        }
     };
+
 
 
 
@@ -2853,33 +3080,94 @@ const Dashboards = () => {
                                         </div>
 
 
-                                        {/* Enable AI Toggle button */}
-
-                                        {/* <div className="bg-white rounded-lg shadow-sm border border-gray-100 mt-6">
-                              
-                                            <div className="bg-gray-50 p-4 rounded-t-lg text-black">
+                                        {/* Trusted Attribute Section */}
+                                        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                                            <div className="flex items-center justify-between mb-4">
                                                 <div className="flex items-center">
-                                                    <h3 className="text-lg font-medium">Enable AI Interactions</h3>
+
+                                                    <h3 className="text-lg font-medium text-gray-700">Trusted Attribute Filtering</h3>
                                                 </div>
-                                                <p className="text-sm text-gray-700">
-                                                    Enable AI interactions to enhance your dashboard experience.
-                                                </p>
-                                            </div>
-                                            <div className="p-6 space-y-6">
+
                                                 <div className="flex items-center">
                                                     <input
                                                         type="checkbox"
-                                                        id="enableAI"
-                                                        
-                                                        
-                                                        className={`h-4 w-4 text-${selectedColor}-600 border-gray-300 rounded focus:ring-${selectedColor}-500`}
+                                                        id="trustedAttribute"
+                                                        checked={isTrustedChecked}
+                                                        onChange={() => setIsTrustedChecked((prev) => !prev)}
+                                                        className="h-5 w-5 text-blue-500 border-gray-300 rounded focus:ring-blue-400"
                                                     />
-                                                    <label htmlFor="enableAI" className="ml-2 block text-sm text-gray-900">
-                                                        Enable AI Interactions
+                                                    <label htmlFor="trustedAttribute" className="ml-2 block text-sm font-medium text-gray-700">
+                                                        Enable filtering
                                                     </label>
                                                 </div>
                                             </div>
-                                        </div> */}
+
+                                            {isTrustedChecked && (
+                                                <div className="space-y-6 mt-4 animate-fadeIn">
+                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                        <div>
+                                                            <label className="text-gray-700 font-medium" htmlFor="trustedAttributeColumnName">
+                                                                Filter By Column <span className="text-red-500 font-bold">*</span>
+                                                            </label>
+                                                            <input
+                                                                type="text"
+                                                                name="trustedAttributeColumnName"
+                                                                id="trustedAttributeColumnName"
+                                                                value={trustedAttributeColumnName}
+                                                                onChange={(e) => setTrustedAttributeColumnName(e.target.value)}
+                                                                className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border 
+                  border-gray-200 rounded focus:border-${selectedColor}-400 
+                  focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                                                                placeholder="Enter column name"
+                                                            />
+                                                            <p className="text-red-500 text-xs mt-1">{formError.trustedAttributeColumnName}</p>
+                                                        </div>
+
+                                                        <div>
+                                                            <label className="text-gray-700 font-medium" htmlFor="trustedAttributeValue">
+                                                                Trusted Attribute <span className="text-red-500 font-bold">*</span>
+                                                            </label>
+                                                            <select
+                                                                id="trustedAttributeValue"
+                                                                value={trustedAttributeValue}
+                                                                onChange={(e) => setTrustedAttributeValue(e.target.value)}
+                                                                className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border 
+                  border-gray-200 rounded focus:border-${selectedColor}-400 
+                  focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                                                            >
+                                                                <option value="">Select an attribute</option>
+                                                                <option value="email">Email</option>
+                                                                <option value="job_title">Job Title</option>
+                                                                <option value="department">Department</option>
+                                                                <option value="location">Location</option>
+                                                            </select>
+                                                            <p className="text-red-500 text-xs mt-1">{formError.trustedAttributeValue}</p>
+                                                        </div>
+                                                    </div>
+
+                                                    <div>
+                                                        <div className="flex items-center justify-between">
+                                                            <label className="text-gray-700 font-medium">
+                                                                Exclude Users
+                                                            </label>
+                                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                                                {excludeUsers.length} selected
+                                                            </span>
+                                                        </div>
+                                                        <Select
+                                                            className="mt-2 block w-full"
+                                                            closeMenuOnSelect={false}
+                                                            onChange={handleExcludeUsersSelect}
+                                                            isMulti
+                                                            options={userList}
+                                                            value={excludeUsers}
+                                                            placeholder="Select users to exclude"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+
                                         {/* ─────────── Enable Embed AI ─────────── */}
                                         <div className="bg-white rounded-lg shadow-sm border border-gray-100 mb-8 relative">
                                             <div className="flex items-center justify-between p-4">
@@ -3732,7 +4020,1113 @@ const Dashboards = () => {
 
 
 
-                                        {/* Trusted Attribute Section */}
+
+                                    </div>
+                                )}
+
+                                {selectedPlatform === "PowerBi" && (
+                                    <>
+
+                                        <div className="bg-white rounded-lg shadow-sm border border-gray-100">
+                                            {/* Header */}
+                                            <div className="bg-gray-50 p-4 rounded-t-lg text-black">
+                                                <div className="flex items-center">
+                                                    <h3 className="text-lg font-medium">Connect Your Dashboard</h3>
+                                                </div>
+                                                <p className="text-sm text-gray-700">
+                                                    Enter the dashboard details to connect with your dashboard.
+                                                </p>
+                                            </div>
+
+                                            <div className="p-6 space-y-6">
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div>
+                                                        <label htmlFor="powerbiDashboardName" className="text-gray-700 ">
+                                                            Dashboard Name <span className="text-red-500">*</span>
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            name="powerbiDashboardName"
+                                                            id="powerbiDashboardName"
+                                                            value={powerbiDashboardName}
+                                                            onChange={handleChangePowerbiValues}
+                                                            className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                                                            placeholder="Dashboard Name"
+                                                        />
+                                                        <p className="text-red-500 text-xs mt-1">{formError.powerbiDashboardName}</p>
+                                                    </div>
+                                                    <div>
+                                                        <label htmlFor="reportId" className="text-gray-700 ">
+                                                            Report Id <span className="text-red-500">*</span>
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            name="reportId"
+                                                            id="reportId"
+                                                            value={reportId}
+                                                            onChange={handleChangePowerbiValues}
+                                                            className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                                                            placeholder="Report Id"
+                                                        />
+                                                        <p className="text-red-500 text-xs mt-1">{formError.reportId}</p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div>
+                                                        <label htmlFor="workspaceId" className="text-gray-700 ">
+                                                            Workspace Id <span className="text-red-500">*</span>
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            name="workspaceId"
+                                                            id="workspaceId"
+                                                            value={workspaceId}
+                                                            onChange={handleChangePowerbiValues}
+                                                            className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                                                            placeholder="Workspace Id"
+                                                        />
+                                                        <p className="text-red-500 text-xs mt-1">{formError.workspaceId}</p>
+                                                    </div>
+                                                    <div>
+                                                        <label className="text-gray-700 ">Type <span className="text-red-500">*</span></label>
+                                                        <div className="flex items-center space-x-4 mt-4">
+                                                            <div className="flex items-center">
+                                                                <input
+                                                                    type="radio"
+                                                                    id="groupTypeClosedGroup"
+                                                                    name="groupType"
+                                                                    value="ClosedGroup"
+                                                                    checked={isClosedGroup}
+                                                                    onChange={(e) => {
+                                                                        setIsDynamicGroup(false);
+                                                                        setIsClosedGroup(true);
+                                                                        handleReportTypeChange(e);
+                                                                    }}
+                                                                    className="h-4 w-4 text-blue-500 border-gray-300"
+                                                                    disabled={isDashboardEdit && isDynamicGroup}
+                                                                />
+                                                                <label htmlFor="groupTypeClosedGroup" className="ml-2 block text-sm text-gray-700">
+                                                                    Single Role
+                                                                </label>
+                                                            </div>
+                                                            <div className="flex items-center">
+                                                                <input
+                                                                    type="radio"
+                                                                    id="groupTypeDynamicGroup"
+                                                                    name="groupType"
+                                                                    value="DynamicGroup"
+                                                                    checked={isDynamicGroup}
+                                                                    onChange={(e) => {
+                                                                        setIsDynamicGroup(true);
+                                                                        setIsClosedGroup(false);
+                                                                        handleReportTypeChange(e);
+                                                                    }}
+                                                                    className="h-4 w-4 text-blue-500 border-gray-300"
+                                                                    disabled={isDashboardEdit && isClosedGroup}
+                                                                />
+                                                                <label htmlFor="groupTypeDynamicGroup" className="ml-2 block text-sm text-gray-700">
+                                                                    Dynamic Role
+                                                                </label>
+                                                            </div>
+                                                        </div>
+                                                        <p className="text-red-500 text-xs mt-1">{formError.groupType}</p>
+                                                    </div>
+                                                </div>
+
+                                                {isClosedGroup && (
+                                                    <div className="grid grid-cols-2 gap-4">
+                                                        <div>
+                                                            <label htmlFor="dashboardRole" className="text-gray-700 ">
+                                                                Input Role <span className="text-red-500">*</span>
+                                                            </label>
+                                                            <input
+                                                                type="text"
+                                                                name="dashboardRole"
+                                                                id="dashboardRole"
+                                                                value={dashboardRole}
+                                                                onChange={handleChangePowerbiValues}
+                                                                className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                                                                placeholder="Role"
+                                                            />
+                                                            <p className="text-red-500 text-xs mt-1">{formError.dashboardRole}</p>
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {isDynamicGroup && (
+                                                    <>
+                                                        {isDashboardEdit && (
+                                                            <div className="mb-4">
+                                                                <label className="text-gray-700 ">
+                                                                    Roles Mapping Already Saved. Upload again to Re-map the roles
+                                                                    <span className="text-red-500">*</span>
+                                                                </label>
+                                                            </div>
+                                                        )}
+                                                        <div className="px-2 py-2 w-2/3">
+                                                            <div>
+                                                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                                    Download Template
+                                                                </label>
+                                                                <button
+                                                                    className={`bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-medium py-2 px-4 rounded text-sm`}
+                                                                    onClick={(e) => handleExport(e)}
+                                                                >
+                                                                    Download
+                                                                </button>
+                                                                <p className="text-sm text-gray-600 mt-4 italic">
+                                                                    Note: Please download the template and do not remove the first entry in the Excel sheet. Removing it may result in incorrect data import.
+                                                                </p>
+                                                            </div>
+                                                            <div className="mb-4 mt-5">
+                                                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                                    Upload an Excel Sheet
+                                                                </label>
+                                                                <div className={`mt-1 flex justify-between items-center px-4 py-2 bg-${selectedColor}-50 rounded-md`}>
+                                                                    <span className="text-sm text-gray-500">
+                                                                        {excel ? excel.name : "No file chosen"}
+                                                                    </span>
+                                                                    <label className={`cursor-pointer bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-medium py-1 px-3 rounded text-sm`}>
+                                                                        Choose file
+                                                                        <input
+                                                                            type="file"
+                                                                            className="hidden"
+                                                                            name="bulkImport"
+                                                                            id="bulkImport"
+                                                                            onChange={(e) => readExcel(e.target.files[0])}
+                                                                            accept=".xlsx,.xls"
+                                                                        />
+                                                                    </label>
+                                                                </div>
+                                                                <p className="text-red-500 text-xs mt-1">{formError.FileNotFound}</p>
+                                                                {formError.InvalidData && (
+                                                                    <>
+                                                                        <p className="text-red-500 text-xs mt-1">
+                                                                            Kindly check if the below mentioned columns are null.
+                                                                        </p>
+                                                                        <div className="flex flex-wrap gap-1 mt-1">
+                                                                            {missingColumns.map((column, index) => (
+                                                                                <span key={index} className="px-2 py-1 text-xs font-medium text-white bg-red-500 rounded-full">
+                                                                                    {column}
+                                                                                </span>
+                                                                            ))}
+                                                                        </div>
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                        </div>
+
+                                                    </>
+                                                )}
+                                            </div>
+
+                                        </div>
+
+
+                                        {/* ─────────── Enable Embed AI ─────────── */}
+                                        <div className="bg-white rounded-lg shadow-sm border border-gray-100 mb-8 relative">
+                                            <div className="flex items-center justify-between p-4">
+                                                <h3 className="text-lg font-medium text-gray-700">Enable Embed AI</h3>
+
+                                                {/* <input
+                                                    type="checkbox"
+                                                    className="h-5 w-5 text-blue-500 border-gray-300 rounded focus:ring-blue-400"
+
+                                                /> */}
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isAiEnabled}
+                                                    onChange={e => {
+                                                        const on = e.target.checked;
+                                                        setIsAiEnabled(on);
+                                                        if (!on) resetAiFields();        // wipe when turned OFF
+                                                    }}
+                                                    className="absolute left-1/2 -translate-x-1/2 w-full h-full peer appearance-none rounded-md"
+                                                />
+                                                <span className="w-10 h-5 flex items-center flex-shrink-0 ml-2 p-0.5 bg-gray-300 rounded-full duration-300 ease-in-out
+         peer-checked:bg-blue-400 after:w-4 after:h-4 after:bg-white after:rounded-full after:shadow-md
+         after:duration-300 peer-checked:after:translate-x-5 cursor-pointer after:content-[''] after:inline-block"></span>
+                                            </div>
+                                        </div>
+
+
+                                        {isAiEnabled && (
+
+                                            <>
+                                                {/* ──────────── Database / Dataset Configuration SECTION ──────────── */}
+                                                <div className="bg-white rounded-lg shadow-sm border border-gray-100">
+                                                    {/* Header */}
+                                                    <div className="bg-gray-50 p-4 rounded-t-lg text-black">
+                                                        <div className="flex items-center">
+                                                            <h3 className="text-lg font-medium">Database Configuration</h3>
+                                                        </div>
+                                                        <p className="text-sm text-gray-700">
+                                                            Enter the database details to enable EMBED AI interactions.
+                                                        </p>
+                                                    </div>
+
+                                                    {/* ───────────── Pickers & Forms ───────────── */}
+                                                    <div className="p-6 space-y-6">
+                                                        {/* ───────────── Data-source & platform pickers ───────────── */}
+                                                        <div className="space-y-6">
+                                                            {/* Data-source selector */}
+                                                            <div>
+                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                    Select Data Source <span className="text-red-500">*</span>
+                                                                </label>
+                                                                <Select
+                                                                    id="dataSourceSelect"
+                                                                    options={[
+                                                                        { value: 'Datasets', label: 'Datasets' },
+                                                                        { value: 'Documents', label: 'Documents' },
+                                                                    ]}
+                                                                    value={
+                                                                        selectedDataSource
+                                                                            ? { value: selectedDataSource, label: selectedDataSource }
+                                                                            : null
+                                                                    }
+                                                                    onChange={opt => {
+                                                                        setSelectedDataSource(opt ? opt.value : '');
+                                                                        /* reset everything downstream */
+                                                                        setSelectedDbPlatform('');
+                                                                        setDatasetMode('new');
+                                                                        setSelectedDataset(null);
+                                                                        setDocFileType('');
+                                                                        setExcel('');
+                                                                    }}
+                                                                    placeholder="Choose a data source"
+                                                                    className="react-select-container w-full"
+                                                                    classNamePrefix="react-select"
+                                                                    isDisabled={dsLocked}
+                                                                    isClearable={!dsLocked}
+                                                                />
+                                                            </div>
+
+                                                            {/* Platform selector */}
+                                                            {selectedDataSource === 'Datasets' && (
+                                                                <div>
+                                                                    <label className="text-gray-700 font-medium block mb-2">
+                                                                        Select Platform <span className="text-red-500">*</span>
+                                                                    </label>
+                                                                    {/* <Select
+                                                                id="dbPlatformSelect"
+                                                                options={tablePlatforms}                            
+                                                                value={tablePlatforms.find(p => p.value === selectedDbPlatform) || null}
+                                                               
+                                                                onChange={opt => {
+                                                                    const platform = opt?.value || '';
+                                                                    setSelectedDbPlatform(platform);
+                                                                    setDatasetMode('new');
+                                                                    setSelectedDataset(null);
+                                                                    setExistingDatasets([]);        
+                                                                }}
+                                                                isDisabled={dbCfgLocked || dsLocked}
+                                                                placeholder="Choose a database platform…"
+                                                                className="react-select-container w-full"
+                                                                classNamePrefix="react-select"
+                                                            /> */}
+                                                                    <Select
+                                                                        id="dbPlatformSelect"
+                                                                        options={tablePlatforms}
+                                                                        value={tablePlatforms.find(p => p.value === selectedDbPlatform) || null}
+                                                                        onChange={opt => {
+                                                                            const platform = opt?.value || '';
+                                                                            setSelectedDbPlatform(platform);
+                                                                            setExistingDatasets([]);          // <-- force refetch
+                                                                            setDatasetMode('new');
+                                                                            setSelectedDataset(null);
+                                                                        }}
+                                                                        isDisabled={dbCfgLocked || dsLocked}
+                                                                        placeholder="Choose a database platform…"
+                                                                        className="react-select-container w-full"
+                                                                        classNamePrefix="react-select"
+                                                                    />
+                                                                </div>
+                                                            )}
+                                                        </div>
+
+                                                        {/* ───────────── MODE PICK (new / existing) ───────────── */}
+                                                        {selectedDataSource === 'Datasets' && selectedDbPlatform && (
+                                                            <div className="mt-6 space-y-4">
+                                                                {/* radio buttons */}
+                                                                <div className="flex items-center space-x-6">
+                                                                    <label className="inline-flex items-center">
+                                                                        <input
+                                                                            type="radio"
+                                                                            className="h-4 w-4 text-blue-600 border-gray-300"
+                                                                            name="datasetMode"
+                                                                            value="new"
+                                                                            checked={datasetMode === 'new'}
+                                                                            onChange={() => {
+                                                                                setDatasetMode('new');
+                                                                                setSelectedDataset(null);
+                                                                            }}
+                                                                        />
+                                                                        <span className="ml-2 text-sm text-gray-700">
+                                                                            Configure new database
+                                                                        </span>
+                                                                    </label>
+
+                                                                    <label className="inline-flex items-center">
+                                                                        <input
+                                                                            type="radio"
+                                                                            className="h-4 w-4 text-blue-600 border-gray-300"
+                                                                            name="datasetMode"
+                                                                            value="existing"
+                                                                            checked={datasetMode === 'existing'}
+                                                                            onChange={() => {
+                                                                                setDatasetMode('existing');
+                                                                                setSelectedDataset(null);
+                                                                                /* lazy-load once per platform */
+                                                                                if (!existingDatasets.length) fetchExistingDatasets(selectedDbPlatform);
+                                                                            }}
+                                                                        />
+                                                                        <span className="ml-2 text-sm text-gray-700">
+                                                                            Select from configured
+                                                                        </span>
+                                                                    </label>
+                                                                </div>
+
+                                                                {/* Existing-dataset dropdown */}
+                                                                {/*
+                                                        
+                                                        {datasetMode === 'existing' && (
+                                                            <div>
+                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                    Select Dataset <span className="text-red-500">*</span>
+                                                                </label>
+                                                                <Select
+                                                                    id="existingDatasetSelect"
+                                                                    options={existingDatasets}            
+                                                                    value={selectedDataset}
+                                                                    onChange={opt => setSelectedDataset(opt)}
+                                                                    isLoading={isDatasetsLoading}
+                                                                    placeholder="Choose a dataset…"
+                                                                    className="react-select-container w-full"
+                                                                    classNamePrefix="react-select"
+                                                                    noOptionsMessage={() =>
+                                                                        isDatasetsLoading ? 'Loading…' : 'No datasets found'
+                                                                    }
+                                                                    isMulti
+                                                                />
+                                                            </div>
+                                                        )}
+                                                        */}
+
+                                                                {datasetMode === 'existing' && (
+                                                                    <>
+                                                                        {/* ── 1️⃣  Group picker (schema / database) ───────────────────── */}
+                                                                        <div className="mb-4">
+                                                                            <label className="text-gray-700 font-medium block mb-2">
+                                                                                {selectedDbPlatform === 'Snowflake' ? 'Schema' : 'Database'}
+                                                                            </label>
+                                                                            <Select
+                                                                                id="assetGroupSelect"
+                                                                                options={assetGroups}
+                                                                                value={selectedAssetGroup}
+                                                                                onChange={handleGroupPick}
+                                                                                isLoading={isDatasetsLoading}
+                                                                                placeholder="Choose…"
+                                                                                className="react-select-container w-full"
+                                                                                classNamePrefix="react-select"
+                                                                                noOptionsMessage={() =>
+                                                                                    isDatasetsLoading ? 'Loading…' : 'No groups found'
+                                                                                }
+                                                                            />
+                                                                        </div>
+
+                                                                        {/* ── 2️⃣  Table picker – appears after group selection ────────── */}
+                                                                        <div>
+                                                                            <label className="text-gray-700 font-medium block mb-2">
+                                                                                Table <span className="text-yellow-500 text-sm">{errorMessage}</span>
+                                                                            </label>
+                                                                            <Select
+                                                                                id="assetTableSelect"
+                                                                                options={assetTables}
+                                                                                value={selectedAssetTables}
+                                                                                onChange={handleTablePick}
+                                                                                isMulti           /* keep multi-select like before */
+                                                                                closeMenuOnSelect={false}
+                                                                                isDisabled={!selectedAssetGroup}
+                                                                                placeholder={
+                                                                                    selectedAssetGroup ? 'Choose one or more…' : 'Select a schema / DB first'
+                                                                                }
+                                                                                className="react-select-container w-full"
+                                                                                classNamePrefix="react-select"
+                                                                                noOptionsMessage={() => 'No tables found'}
+                                                                            />
+                                                                        </div>
+                                                                    </>
+                                                                )}
+
+                                                            </div>
+                                                        )}
+
+                                                        {/* ───────────── PLATFORM-SPECIFIC FORMS ───────────── */}
+                                                        {selectedDataSource === 'Datasets' && (
+                                                            <>
+                                                                {/* ====================  S N O W F L A K E  ==================== */}
+                                                                {selectedDbPlatform === 'Snowflake' && (
+                                                                    <div>
+                                                                        {/* grid Account / WH / DB / Schema */}
+                                                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                                            {/* Snowflake Account */}
+                                                                            <div>
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Snowflake Account <span className="text-red-500">*</span>
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="snowflakeAccount"
+                                                                                    options={snowflakeAccounts}
+                                                                                    value={selectedAccount}
+                                                                                    onChange={option => {
+                                                                                        setSelectedAccount(option || null);
+                                                                                        /* reset cascade */
+                                                                                        setSelectedWarehouse(null);
+                                                                                        setSelectedDatabase(null);
+                                                                                        setSelectedSchema(null);
+                                                                                        setSelectedTables([]);
+                                                                                        setSelectedTableForDescription(null);
+                                                                                        setSnowflakeWarehouses([]);
+                                                                                        setSnowflakeDatabases([]);
+                                                                                        setSnowflakeSchemas([]);
+                                                                                        setSnowflakeTables([]);
+                                                                                        if (option) fetchWarehouses(option.value);
+                                                                                    }}
+                                                                                    placeholder="Select an account…"
+                                                                                    className={`snowflake-select w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    isDisabled={datasetMode === 'existing'}
+                                                                                    onMenuOpen={fetchAccounts}
+                                                                                    noOptionsMessage={() => "No accounts configured"}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* Warehouse */}
+                                                                            <div>
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Warehouse
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="snowflakeWarehouse"
+                                                                                    options={snowflakeWarehouses}
+                                                                                    value={selectedWarehouse}
+                                                                                    onChange={option => {
+                                                                                        setSelectedWarehouse(option);
+                                                                                        setSelectedDatabase(null);
+                                                                                        setSelectedSchema(null);
+                                                                                        setSelectedTables([]);
+                                                                                        setSelectedTableForDescription(null);
+                                                                                        setSnowflakeDatabases([]);
+                                                                                        setSnowflakeSchemas([]);
+                                                                                        setSnowflakeTables([]);
+                                                                                        if (option) fetchDatabases(option.value);
+                                                                                    }}
+                                                                                    placeholder={selectedAccount ? "Select a warehouse…" : "First select an account"}
+                                                                                    className={`snowflake-select w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isDisabled={datasetMode === 'existing' || !selectedAccount}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    onMenuOpen={() => selectedAccount && fetchWarehouses(selectedAccount.value)}
+                                                                                    isLoading={isWarehousesLoading}
+                                                                                    noOptionsMessage={() => "No warehouses available"}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* Database */}
+                                                                            <div>
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Database
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="snowflakeDatabase"
+                                                                                    options={snowflakeDatabases}
+                                                                                    value={selectedDatabase}
+                                                                                    onChange={option => {
+                                                                                        setSelectedDatabase(option);
+                                                                                        setSelectedSchema(null);
+                                                                                        setSelectedTables([]);
+                                                                                        setSelectedTableForDescription(null);
+                                                                                        setSnowflakeSchemas([]);
+                                                                                        setSnowflakeTables([]);
+                                                                                        if (option) fetchSchemas(selectedWarehouse.value, option.value);
+                                                                                    }}
+                                                                                    placeholder={selectedWarehouse ? "Select a database…" : "First select a warehouse"}
+                                                                                    className={`snowflake-select w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isDisabled={datasetMode === 'existing' || !selectedWarehouse}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    onMenuOpen={() => selectedWarehouse && fetchDatabases(selectedWarehouse.value)}
+                                                                                    isLoading={isDatabasesLoading}
+                                                                                    noOptionsMessage={() => "No databases available"}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* Schema */}
+                                                                            <div>
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Schema
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="snowflakeSchema"
+                                                                                    options={snowflakeSchemas}
+                                                                                    value={selectedSchema}
+                                                                                    onChange={option => {
+                                                                                        setSelectedSchema(option);
+                                                                                        setSelectedTables([]);
+                                                                                        setSelectedTableForDescription(null);
+                                                                                        setSnowflakeTables([]);
+                                                                                        if (option) fetchTables(selectedWarehouse.value, selectedDatabase.value, option.value);
+                                                                                    }}
+                                                                                    placeholder={selectedDatabase ? "Select a schema…" : "First select a database"}
+                                                                                    className={`snowflake-select w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isDisabled={datasetMode === 'existing' || !selectedDatabase}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    onMenuOpen={() => selectedDatabase && fetchSchemas(selectedWarehouse.value, selectedDatabase.value)}
+                                                                                    isLoading={isSchemasLoading}
+                                                                                    noOptionsMessage={() => "No schemas available"}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* Tables (multi) */}
+                                                                            <div className="col-span-1 md:col-span-2">
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Table <span className="text-yellow-500 text-sm">{errorMessage}</span>
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="snowflakeTables"
+                                                                                    options={snowflakeTables}
+                                                                                    value={selectedTables}
+                                                                                    onChange={opts => handleTablesChange(setSelectedTables, opts)}
+                                                                                    isMulti
+                                                                                    closeMenuOnSelect={false}
+                                                                                    className={`snowflake-select w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    placeholder={selectedSchema ? "Select one or more…" : "First select a schema"}
+                                                                                    isDisabled={datasetMode === 'existing' || !selectedSchema}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    onMenuOpen={() => selectedSchema && fetchTables(selectedWarehouse.value, selectedDatabase.value, selectedSchema.value)}
+                                                                                    isLoading={isTablesLoading}
+                                                                                    noOptionsMessage={() => "No tables available"}
+                                                                                />
+
+                                                                                {/* chips */}
+                                                                                {selectedTables.length > 0 && (
+                                                                                    <div className="flex flex-wrap gap-2 mt-4">
+                                                                                        {selectedTables.map(t => (
+                                                                                            <div
+                                                                                                key={t.value}
+                                                                                                onClick={() => setSelectedTableForDescription(t)}
+                                                                                                className={`inline-flex items-center px-3 py-1.5 border rounded-md text-sm font-medium shadow-sm cursor-pointer transition
+                          ${selectedTableForDescription?.value === t.value
+                                                                                                        ? 'bg-blue-100 border-blue-300 text-blue-800 ring-2 ring-blue-200'
+                                                                                                        : 'bg-gray-100 border-gray-300 text-gray-800 hover:bg-gray-300'}`}
+                                                                                            >
+                                                                                                {t.label}
+                                                                                            </div>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                )}
+                                                                            </div>
+
+                                                                            {/* Description */}
+                                                                            <div className="col-span-1 md:col-span-2">
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Table Description
+                                                                                </label>
+                                                                                <textarea
+                                                                                    rows={7}
+                                                                                    className={`mt-3 block w-full px-4 py-3 text-gray-700 border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 resize-none transition-all
+                    ${selectedTables.length === 0 && 'cursor-not-allowed opacity-60 bg-gray-100'}`}
+                                                                                    placeholder={
+                                                                                        selectedTableForDescription
+                                                                                            ? `Enter description for ${selectedTableForDescription.label}…`
+                                                                                            : selectedTables.length
+                                                                                                ? 'Click a table badge to start writing…'
+                                                                                                : 'Choose a table first…'
+                                                                                    }
+                                                                                    value={
+                                                                                        selectedTableForDescription
+                                                                                            ? tableDescriptions[selectedTableForDescription.value] || ''
+                                                                                            : ''
+                                                                                    }
+                                                                                    onChange={handleDescChange}
+                                                                                    disabled={datasetMode === 'existing' || selectedTables.length === 0}
+                                                                                />
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+
+                                                                {/* ======================  M y S Q L  ====================== */}
+                                                                {selectedDbPlatform === 'MySQL' && (
+                                                                    <div>
+                                                                        {/* Host / DB / Table (multi) */}
+                                                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                                            {/* host */}
+                                                                            <div>
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    MySQL Host <span className="text-red-500">*</span>
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="mysqlHostSelect"
+                                                                                    options={mysqlHosts}
+                                                                                    value={selectedMysqlHost}
+                                                                                    onChange={opt => {
+                                                                                        setSelectedMysqlHost(opt || null);
+                                                                                        setSelectedMysqlDatabase(null);
+                                                                                        setSelectedMysqlTables([]);
+                                                                                        setSelectedTableForDescription(null);
+                                                                                        setMysqlDatabases([]);
+                                                                                        setMysqlTables([]);
+                                                                                        if (opt) fetchMysqlDatabases(opt.value);
+                                                                                    }}
+                                                                                    isDisabled={datasetMode === 'existing'}
+                                                                                    className={`w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    isLoading={isMysqlHostsLoading}
+                                                                                    onMenuOpen={fetchMysqlHosts}
+                                                                                    placeholder="Select a host…"
+                                                                                    noOptionsMessage={() => "No hosts configured"}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* database */}
+                                                                            <div>
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Database
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="mysqlDatabaseSelect"
+                                                                                    options={mysqlDatabases}
+                                                                                    value={selectedMysqlDatabase}
+                                                                                    onChange={opt => {
+                                                                                        setSelectedMysqlDatabase(opt);
+                                                                                        setSelectedMysqlTables([]);
+                                                                                        setSelectedTableForDescription(null);
+                                                                                        setMysqlTables([]);
+                                                                                        if (opt) fetchMysqlTables(selectedMysqlHost?.value, opt.value);
+                                                                                    }}
+                                                                                    isDisabled={datasetMode === 'existing' || !selectedMysqlHost}
+                                                                                    className={`w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    isLoading={isMysqlDbLoading}
+                                                                                    placeholder={selectedMysqlHost ? "Select a database…" : "First select a host"}
+                                                                                    noOptionsMessage={() => "No databases"}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* tables (multi) */}
+                                                                            <div className="col-span-1 md:col-span-2">
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Table <span className="text-yellow-500 text-sm">{errorMessage}</span>
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="mysqlTableSelect"
+                                                                                    options={mysqlTables}
+                                                                                    value={selectedMysqlTables}
+                                                                                    onChange={opts => handleTablesChange(setSelectedMysqlTables, opts)}
+                                                                                    isMulti
+                                                                                    closeMenuOnSelect={false}
+                                                                                    isDisabled={datasetMode === 'existing' || !selectedMysqlDatabase}
+                                                                                    className={`w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    isLoading={isMysqlTblLoading}
+                                                                                    placeholder={selectedMysqlDatabase ? "Select one or more…" : "First select a database"}
+                                                                                    noOptionsMessage={() => "No tables"}
+                                                                                />
+
+                                                                                {/* chips */}
+                                                                                {selectedMysqlTables.length > 0 && (
+                                                                                    <div className="flex flex-wrap gap-2 mt-4">
+                                                                                        {selectedMysqlTables.map(t => (
+                                                                                            <div
+                                                                                                key={t.value}
+                                                                                                onClick={() => setSelectedTableForDescription(t)}
+                                                                                                className={`inline-flex items-center px-3 py-1.5 border rounded-md text-sm font-medium shadow-sm cursor-pointer transition
+                          ${selectedTableForDescription?.value === t.value
+                                                                                                        ? 'bg-blue-100 border-blue-300 text-blue-800 ring-2 ring-blue-200'
+                                                                                                        : 'bg-gray-100 border-gray-300 text-gray-800 hover:bg-gray-300'}`}
+                                                                                            >
+                                                                                                {t.label}
+                                                                                            </div>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                )}
+                                                                            </div>
+
+                                                                            {/* description */}
+                                                                            <div className="col-span-1 md:col-span-2">
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Table Description
+                                                                                </label>
+                                                                                <textarea
+                                                                                    rows={7}
+                                                                                    className={`mt-3 block w-full px-4 py-3 text-gray-700 border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 resize-none transition-all
+                    ${selectedMysqlTables.length === 0 && 'cursor-not-allowed opacity-60 bg-gray-100'}`}
+                                                                                    placeholder={
+                                                                                        selectedTableForDescription
+                                                                                            ? `Enter description for ${selectedTableForDescription.label}…`
+                                                                                            : selectedMysqlTables.length
+                                                                                                ? 'Click a table badge to start writing…'
+                                                                                                : 'Choose a table first…'
+                                                                                    }
+                                                                                    value={
+                                                                                        selectedTableForDescription
+                                                                                            ? tableDescriptions[selectedTableForDescription.value] || ''
+                                                                                            : ''
+                                                                                    }
+                                                                                    onChange={handleDescChange}
+                                                                                    disabled={datasetMode === 'existing' || selectedMysqlTables.length === 0}
+                                                                                />
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+                                                            </>
+                                                        )}
+
+                                                        {/* ───────────── DOCUMENTS (Excel / PDF) ───────────── */}
+                                                        {/* ───────────── DOCUMENTS (Excel / PDF) ───────────── */}
+                                                        {selectedDataSource === 'Documents' && (
+                                                            <>
+                                                                {/* ╭────────────────────  NEW • EXISTING radio  ────────────────────╮ */}
+                                                                <div className="mt-6 space-y-4">
+                                                                    <div className="flex items-center space-x-6">
+                                                                        {/* Upload NEW */}
+                                                                        <label className="inline-flex items-center">
+                                                                            <input
+                                                                                type="radio"
+                                                                                className="h-4 w-4 text-blue-600 border-gray-300"
+                                                                                name="docMode"
+                                                                                value="new"
+                                                                                checked={datasetMode === 'new'}
+                                                                                onChange={() => {
+                                                                                    setDatasetMode('new');
+                                                                                    setSelectedDataset(null);
+                                                                                    setDocFileType('');
+                                                                                    setExcel('');
+                                                                                }}
+                                                                            />
+                                                                            <span className="ml-2 text-sm text-gray-700">Upload new document</span>
+                                                                        </label>
+
+                                                                        {/* Select EXISTING */}
+                                                                        <label className="inline-flex items-center">
+                                                                            <input
+                                                                                type="radio"
+                                                                                className="h-4 w-4 text-blue-600 border-gray-300"
+                                                                                name="docMode"
+                                                                                value="existing"
+                                                                                checked={datasetMode === 'existing'}
+                                                                                onChange={() => {
+                                                                                    setDatasetMode('existing');
+                                                                                    setSelectedDataset(null);
+                                                                                    setDocFileType('');
+                                                                                    setExcel('');
+                                                                                    /* lazy-load once per switch */
+                                                                                    fetchExistingDatasets('Excel');          // Excel/PDF live in the Excel asset table
+                                                                                }}
+                                                                            />
+                                                                            <span className="ml-2 text-sm text-gray-700">Select from configured</span>
+                                                                        </label>
+                                                                    </div>
+
+                                                                    {/* Existing-document dropdown */}
+                                                                    {datasetMode === 'existing' && (
+                                                                        <div>
+                                                                            <label className="text-gray-700 font-medium block mb-2">
+                                                                                Select Document <span className="text-red-500">*</span>
+                                                                            </label>
+                                                                            <Select
+                                                                                id="existingDocSelect"
+                                                                                options={existingDatasets}                 /* [{value:assetId,label:'file_name.xlsx'}, …] */
+                                                                                value={selectedDataset}
+                                                                                onChange={opt => setSelectedDataset(opt)}
+                                                                                isLoading={isDatasetsLoading}
+                                                                                placeholder="Choose a document…"
+                                                                                className="react-select-container w-full"
+                                                                                classNamePrefix="react-select"
+                                                                                noOptionsMessage={() =>
+                                                                                    isDatasetsLoading ? 'Loading…' : 'No documents found'
+                                                                                }
+                                                                            />
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                                {/* ╰──────────────────────────────────────────────────────────────────╯ */}
+
+                                                                {/* ╭──────────────────────  UPLOAD UI  ──────────────────────────────╮ */}
+                                                                {datasetMode === 'new' && (
+                                                                    <div className="mt-6 space-y-6">
+                                                                        <h4 className="text-md font-medium text-gray-700">Upload Document</h4>
+
+                                                                        <div className="grid grid-cols-3 gap-6 items-end">
+                                                                            {/* File-format select */}
+                                                                            <div>
+                                                                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                                                    File format <span className="text-red-500">*</span>
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="docTypeSelect"
+                                                                                    options={[
+                                                                                        { value: 'Excel', label: 'Excel ' },
+                                                                                        { value: 'pdf', label: 'PDF' },
+                                                                                    ]}
+                                                                                    value={
+                                                                                        docFileType
+                                                                                            ? { value: docFileType, label: docFileType === 'Excel' ? 'Excel ' : 'PDF' }
+                                                                                            : null
+                                                                                    }
+                                                                                    onChange={opt => {
+                                                                                        setDocFileType(opt ? opt.value : '');
+                                                                                        setExcel('');
+                                                                                    }}
+                                                                                    placeholder="Choose format…"
+                                                                                    className="react-select-container"
+                                                                                    classNamePrefix="react-select"
+                                                                                    isDisabled={docEditLocked}
+                                                                                    isClearable={!docEditLocked}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* File-picker */}
+                                                                            <div className="col-span-2">
+                                                                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                                                    Select file <span className="text-red-500">*</span>
+                                                                                </label>
+
+                                                                                <div className={`mt-1 flex justify-between items-center px-4 py-2 bg-${selectedColor}-50 rounded-md`}>
+                                                                                    <span className="text-sm text-gray-500 truncate max-w-[70%]">
+                                                                                        {excel ? excel.name : 'No file chosen'}
+                                                                                    </span>
+
+                                                                                    {!docEditLocked && (
+                                                                                        <label
+                                                                                            className={`cursor-pointer bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-medium py-1 px-3 rounded text-sm ${!docFileType && 'opacity-40 cursor-not-allowed'}`}
+                                                                                        >
+                                                                                            Choose file
+                                                                                            <input
+                                                                                                type="file"
+                                                                                                className="hidden"
+                                                                                                disabled={!docFileType}
+                                                                                                accept={
+                                                                                                    docFileType === 'pdf'
+                                                                                                        ? '.pdf'
+                                                                                                        : '.csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel'
+                                                                                                }
+                                                                                                onChange={e => {
+                                                                                                    if (!e.target.files?.length) return;
+                                                                                                    if (docFileType === 'pdf') {
+                                                                                                        setExcel(e.target.files[0]);
+                                                                                                    } else {
+                                                                                                        readExcel(e.target.files[0]);
+                                                                                                    }
+                                                                                                }}
+                                                                                            />
+                                                                                        </label>
+                                                                                    )}
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+                                                                {/* ╰──────────────────────────────────────────────────────────────────╯ */}
+                                                            </>
+                                                        )}
+
+                                                    </div>
+                                                </div>
+
+
+
+
+
+                                                {/* Prompts Section */}
+
+                                                <div className="bg-white rounded-lg shadow-sm border border-gray-100">
+                                                    {/* Header */}
+                                                    <div className="bg-gray-50 p-4 rounded-t-lg text-black">
+                                                        <div className="flex items-center">
+                                                            <h3 className="text-lg font-medium">AI Prompt Configuration</h3>
+                                                        </div>
+                                                        <p className="text-sm text-gray-700">
+                                                            Configure how the AI generates content for your dashboard
+                                                        </p>
+                                                    </div>
+
+                                                    <div className="p-6 space-y-6">
+                                                        {/* ── Query Generation Prompt ─────────────────────────────── */}
+                                                        <div>
+                                                            <div className="flex items-center mb-3">
+                                                                <label
+                                                                    htmlFor="queryPrompt"
+                                                                    className="flex items-center text-gray-800 font-medium"
+                                                                >
+                                                                    <HiOutlineDocumentSearch className="mr-2 text-blue-600" size={20} />
+                                                                    Query Generation Prompt
+                                                                </label>
+                                                                <div className="ml-auto group relative">
+                                                                    <HiInformationCircle className="text-gray-400 hover:text-gray-600 cursor-pointer" />
+                                                                    <div className="absolute right-0 w-64 bg-white p-3 rounded-md shadow-lg text-sm text-gray-600 hidden group-hover:block z-10">
+                                                                        Configure how the AI generates search queries from user input
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="relative">
+                                                                <textarea
+                                                                    id="queryPrompt"
+                                                                    rows="9"
+                                                                    value={queryPrompt}
+                                                                    onChange={handleChangeQueryPrompt}
+                                                                    onFocus={qFocus}
+                                                                    onKeyDown={qKey}
+                                                                    className="block w-full px-4 py-3 text-gray-700 bg-white border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none resize-none transition-all"
+                                                                    placeholder="Enter prompt for query generation..."
+                                                                />
+                                                                <div className="absolute bottom-2 right-3 text-xs text-gray-400">
+                                                                    {queryPrompt.length} characters
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
+                                                        {/* ── Data Summarization Prompt ───────────────────────────── */}
+                                                        <div>
+                                                            <div className="flex items-center mb-3">
+                                                                <label
+                                                                    htmlFor="summaryPrompt"
+                                                                    className="flex items-center text-gray-800 font-medium"
+                                                                >
+                                                                    <HiOutlineDocumentText className="mr-2 text-blue-600" size={20} />
+                                                                    Data Summarization Prompt
+                                                                </label>
+                                                                <div className="ml-auto group relative">
+                                                                    <HiInformationCircle className="text-gray-400 hover:text-gray-600 cursor-pointer" />
+                                                                    <div className="absolute right-0 w-64 bg-white p-3 rounded-md shadow-lg text-sm text-gray-600 hidden group-hover:block z-10">
+                                                                        Define how the AI should summarize retrieved data
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="relative">
+                                                                <textarea
+                                                                    id="summaryPrompt"
+                                                                    rows="9"
+                                                                    value={summaryPrompt}
+                                                                    onChange={handleChangeSummaryPrompt}
+                                                                    onFocus={sFocus}
+                                                                    onKeyDown={sKey}
+                                                                    className="block w-full px-4 py-3 text-gray-700 bg-white border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none resize-none transition-all"
+                                                                    placeholder="Enter prompt for data summarization..."
+                                                                />
+                                                                <div className="absolute bottom-2 right-3 text-xs text-gray-400">
+                                                                    {summaryPrompt.length} characters
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
+                                                        {/* ── Graph Generation Prompt ─────────────────────────────── */}
+                                                        <div>
+                                                            <div className="flex items-center mb-3">
+                                                                <label
+                                                                    htmlFor="graphPrompt"
+                                                                    className="flex items-center text-gray-800 font-medium"
+                                                                >
+                                                                    <FiBarChart2 className="mr-2 text-blue-600" size={20} />
+                                                                    Graph Generation Prompt
+                                                                </label>
+                                                                <div className="ml-auto group relative">
+                                                                    <HiInformationCircle className="text-gray-400 hover:text-gray-600 cursor-pointer" />
+                                                                    <div className="absolute right-0 w-64 bg-white p-3 rounded-md shadow-lg text-sm text-gray-600 hidden group-hover:block z-10">
+                                                                        Configure how the AI should visualize data in graphs
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="relative">
+                                                                <textarea
+                                                                    id="graphPrompt"
+                                                                    rows="9"
+                                                                    value={graphPrompt}
+                                                                    onChange={handleChangeGraphPrompt}
+                                                                    onFocus={gFocus}
+                                                                    onKeyDown={gKey}
+                                                                    className="block w-full px-4 py-3 text-gray-700 bg-white border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none resize-none transition-all"
+                                                                    placeholder="Enter prompt for graph generation..."
+                                                                />
+                                                                <div className="absolute bottom-2 right-3 text-xs text-gray-400">
+                                                                    {graphPrompt.length} characters
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                            </>
+                                        )}
+
+
+                                    </>
+                                )}
+
+                                {selectedPlatform === "Tableau" && (
+                                    <>
+
+
+                                        <div className="bg-white rounded-lg shadow-sm border border-gray-100">
+                                            {/* Header */}
+                                            <div className="bg-gray-50 p-4 rounded-t-lg text-black">
+                                                <div className="flex items-center">
+                                                    <h3 className="text-lg font-medium">Connect Your Dashboard</h3>
+                                                </div>
+                                                <p className="text-sm text-gray-700">
+                                                    Enter the dashboard details to connect with your dashboard.
+                                                </p>
+                                            </div>
+
+                                            <div className="p-6 space-y-6">
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div>
+                                                        <label htmlFor="tableauDashboardName" className="text-gray-700 ">
+                                                            Dashboard Name <span className="text-red-500">*</span>
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            name="tableauDashboardName"
+                                                            id="tableauDashboardName"
+                                                            value={tableauDashboardName}
+                                                            onChange={handleChangeTableauValues}
+                                                            className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                                                            placeholder="Dashboard Name"
+                                                        />
+                                                        <p className="text-red-500 text-xs mt-1">{formError.tableauDashboardName}</p>
+                                                    </div>
+                                                    <div>
+                                                        <label htmlFor="tableauDashboardEmbedLink" className="text-gray-700 ">
+                                                            Embed Link <span className="text-red-500">*</span>
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            name="embedLink"
+                                                            id="tableauDashboardEmbedLink"
+                                                            value={tableauDashboardEmbedLink}
+                                                            onChange={handleChangeTableauValues}
+                                                            className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                                                            placeholder="Embed Link"
+                                                        />
+                                                        <p className="text-red-500 text-xs mt-1">{formError.tableauDashboardEmbedLink}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
                                         <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
                                             <div className="flex items-center justify-between mb-4">
                                                 <div className="flex items-center">
@@ -3743,852 +5137,15 @@ const Dashboards = () => {
                                                 <div className="flex items-center">
                                                     <input
                                                         type="checkbox"
-                                                        id="trustedAttribute"
-                                                        checked={isTrustedChecked}
-                                                        onChange={() => setIsTrustedChecked((prev) => !prev)}
+                                                        id="tableauTrustedAttribute"
+                                                        checked={isTableauTrustedChecked}
+                                                        onChange={() => setIsTableauTrustedChecked((prev) => !prev)}
                                                         className="h-5 w-5 text-blue-500 border-gray-300 rounded focus:ring-blue-400"
                                                     />
                                                     <label htmlFor="trustedAttribute" className="ml-2 block text-sm font-medium text-gray-700">
                                                         Enable filtering
                                                     </label>
                                                 </div>
-                                            </div>
-
-                                            {isTrustedChecked && (
-                                                <div className="space-y-6 mt-4 animate-fadeIn">
-                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                                        <div>
-                                                            <label className="text-gray-700 font-medium" htmlFor="trustedAttributeColumnName">
-                                                                Filter By Column <span className="text-red-500 font-bold">*</span>
-                                                            </label>
-                                                            <input
-                                                                type="text"
-                                                                name="trustedAttributeColumnName"
-                                                                id="trustedAttributeColumnName"
-                                                                value={trustedAttributeColumnName}
-                                                                onChange={(e) => setTrustedAttributeColumnName(e.target.value)}
-                                                                className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border 
-                  border-gray-200 rounded focus:border-${selectedColor}-400 
-                  focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
-                                                                placeholder="Enter column name"
-                                                            />
-                                                            <p className="text-red-500 text-xs mt-1">{formError.trustedAttributeColumnName}</p>
-                                                        </div>
-
-                                                        <div>
-                                                            <label className="text-gray-700 font-medium" htmlFor="trustedAttributeValue">
-                                                                Trusted Attribute <span className="text-red-500 font-bold">*</span>
-                                                            </label>
-                                                            <select
-                                                                id="trustedAttributeValue"
-                                                                value={trustedAttributeValue}
-                                                                onChange={(e) => setTrustedAttributeValue(e.target.value)}
-                                                                className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border 
-                  border-gray-200 rounded focus:border-${selectedColor}-400 
-                  focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
-                                                            >
-                                                                <option value="">Select an attribute</option>
-                                                                <option value="email">Email</option>
-                                                                <option value="job_title">Job Title</option>
-                                                                <option value="department">Department</option>
-                                                                <option value="location">Location</option>
-                                                            </select>
-                                                            <p className="text-red-500 text-xs mt-1">{formError.trustedAttributeValue}</p>
-                                                        </div>
-                                                    </div>
-
-                                                    <div>
-                                                        <div className="flex items-center justify-between">
-                                                            <label className="text-gray-700 font-medium">
-                                                                Exclude Users
-                                                            </label>
-                                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                                                                {excludeUsers.length} selected
-                                                            </span>
-                                                        </div>
-                                                        <Select
-                                                            className="mt-2 block w-full"
-                                                            closeMenuOnSelect={false}
-                                                            onChange={handleExcludeUsersSelect}
-                                                            isMulti
-                                                            options={userList}
-                                                            value={excludeUsers}
-                                                            placeholder="Select users to exclude"
-                                                        />
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {selectedPlatform === "PowerBi" && (
-                                    <>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div>
-                                                <label htmlFor="powerbiDashboardName" className="text-gray-700 ">
-                                                    Dashboard Name <span className="text-red-500">*</span>
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    name="powerbiDashboardName"
-                                                    id="powerbiDashboardName"
-                                                    value={powerbiDashboardName}
-                                                    onChange={handleChangePowerbiValues}
-                                                    className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
-                                                    placeholder="Dashboard Name"
-                                                />
-                                                <p className="text-red-500 text-xs mt-1">{formError.powerbiDashboardName}</p>
-                                            </div>
-                                            <div>
-                                                <label htmlFor="reportId" className="text-gray-700 ">
-                                                    Report Id <span className="text-red-500">*</span>
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    name="reportId"
-                                                    id="reportId"
-                                                    value={reportId}
-                                                    onChange={handleChangePowerbiValues}
-                                                    className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
-                                                    placeholder="Report Id"
-                                                />
-                                                <p className="text-red-500 text-xs mt-1">{formError.reportId}</p>
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div>
-                                                <label htmlFor="workspaceId" className="text-gray-700 ">
-                                                    Workspace Id <span className="text-red-500">*</span>
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    name="workspaceId"
-                                                    id="workspaceId"
-                                                    value={workspaceId}
-                                                    onChange={handleChangePowerbiValues}
-                                                    className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
-                                                    placeholder="Workspace Id"
-                                                />
-                                                <p className="text-red-500 text-xs mt-1">{formError.workspaceId}</p>
-                                            </div>
-                                            <div>
-                                                <label className="text-gray-700 ">Type <span className="text-red-500">*</span></label>
-                                                <div className="flex items-center space-x-4 mt-4">
-                                                    <div className="flex items-center">
-                                                        <input
-                                                            type="radio"
-                                                            id="groupTypeClosedGroup"
-                                                            name="groupType"
-                                                            value="ClosedGroup"
-                                                            checked={isClosedGroup}
-                                                            onChange={(e) => {
-                                                                setIsDynamicGroup(false);
-                                                                setIsClosedGroup(true);
-                                                                handleReportTypeChange(e);
-                                                            }}
-                                                            className="h-4 w-4 text-blue-500 border-gray-300"
-                                                            disabled={isDashboardEdit && isDynamicGroup}
-                                                        />
-                                                        <label htmlFor="groupTypeClosedGroup" className="ml-2 block text-sm text-gray-700">
-                                                            Single Role
-                                                        </label>
-                                                    </div>
-                                                    <div className="flex items-center">
-                                                        <input
-                                                            type="radio"
-                                                            id="groupTypeDynamicGroup"
-                                                            name="groupType"
-                                                            value="DynamicGroup"
-                                                            checked={isDynamicGroup}
-                                                            onChange={(e) => {
-                                                                setIsDynamicGroup(true);
-                                                                setIsClosedGroup(false);
-                                                                handleReportTypeChange(e);
-                                                            }}
-                                                            className="h-4 w-4 text-blue-500 border-gray-300"
-                                                            disabled={isDashboardEdit && isClosedGroup}
-                                                        />
-                                                        <label htmlFor="groupTypeDynamicGroup" className="ml-2 block text-sm text-gray-700">
-                                                            Dynamic Role
-                                                        </label>
-                                                    </div>
-                                                </div>
-                                                <p className="text-red-500 text-xs mt-1">{formError.groupType}</p>
-                                            </div>
-                                        </div>
-
-                                        {isClosedGroup && (
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div>
-                                                    <label htmlFor="dashboardRole" className="text-gray-700 ">
-                                                        Input Role <span className="text-red-500">*</span>
-                                                    </label>
-                                                    <input
-                                                        type="text"
-                                                        name="dashboardRole"
-                                                        id="dashboardRole"
-                                                        value={dashboardRole}
-                                                        onChange={handleChangePowerbiValues}
-                                                        className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
-                                                        placeholder="Role"
-                                                    />
-                                                    <p className="text-red-500 text-xs mt-1">{formError.dashboardRole}</p>
-                                                </div>
-                                            </div>
-                                        )}
-
-                                        {isDynamicGroup && (
-                                            <>
-                                                {isDashboardEdit && (
-                                                    <div className="mb-4">
-                                                        <label className="text-gray-700 ">
-                                                            Roles Mapping Already Saved. Upload again to Re-map the roles
-                                                            <span className="text-red-500">*</span>
-                                                        </label>
-                                                    </div>
-                                                )}
-                                                <div className="px-2 py-2 w-2/3">
-                                                    <div>
-                                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                            Download Template
-                                                        </label>
-                                                        <button
-                                                            className={`bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-medium py-2 px-4 rounded text-sm`}
-                                                            onClick={(e) => handleExport(e)}
-                                                        >
-                                                            Download
-                                                        </button>
-                                                        <p className="text-sm text-gray-600 mt-4 italic">
-                                                            Note: Please download the template and do not remove the first entry in the Excel sheet. Removing it may result in incorrect data import.
-                                                        </p>
-                                                    </div>
-                                                    <div className="mb-4 mt-5">
-                                                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                            Upload an Excel Sheet
-                                                        </label>
-                                                        <div className={`mt-1 flex justify-between items-center px-4 py-2 bg-${selectedColor}-50 rounded-md`}>
-                                                            <span className="text-sm text-gray-500">
-                                                                {excel ? excel.name : "No file chosen"}
-                                                            </span>
-                                                            <label className={`cursor-pointer bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-medium py-1 px-3 rounded text-sm`}>
-                                                                Choose file
-                                                                <input
-                                                                    type="file"
-                                                                    className="hidden"
-                                                                    name="bulkImport"
-                                                                    id="bulkImport"
-                                                                    onChange={(e) => readExcel(e.target.files[0])}
-                                                                    accept=".xlsx,.xls"
-                                                                />
-                                                            </label>
-                                                        </div>
-                                                        <p className="text-red-500 text-xs mt-1">{formError.FileNotFound}</p>
-                                                        {formError.InvalidData && (
-                                                            <>
-                                                                <p className="text-red-500 text-xs mt-1">
-                                                                    Kindly check if the below mentioned columns are null.
-                                                                </p>
-                                                                <div className="flex flex-wrap gap-1 mt-1">
-                                                                    {missingColumns.map((column, index) => (
-                                                                        <span key={index} className="px-2 py-1 text-xs font-medium text-white bg-red-500 rounded-full">
-                                                                            {column}
-                                                                        </span>
-                                                                    ))}
-                                                                </div>
-                                                            </>
-                                                        )}
-                                                    </div>
-                                                </div>
-
-                                            </>
-                                        )}
-
-                                        {/* Snowflake Connection Section */}
-                                        {/* ───────────── Platform picker ───────────── */}
-                                        <div className="bg-white rounded-lg shadow-sm border border-gray-100">
-
-                                            {/* Header */}
-                                            <div className="bg-gray-50 p-4 rounded-t-lg text-black">
-                                                <div className="flex items-center">
-                                                    <h3 className="text-lg font-medium">Database Configuration</h3>
-                                                </div>
-                                                <p className="text-sm text-gray-700">
-                                                    Enter the database details to enable EMBED AI interactions.
-                                                </p>
-                                            </div>
-
-                                            {/* ───────────── Platform picker ───────────── */}
-                                            <div className="p-6 space-y-6">
-
-
-                                                {/* ───────────── Data source & platform pickers ───────────── */}
-                                                <div className="space-y-6">
-
-                                                    {/* Data-source selector – full width */}
-                                                    <div>
-                                                        <label className="text-gray-700 font-medium block mb-2">
-                                                            Select Data Source <span className="text-red-500">*</span>
-                                                        </label>
-                                                        <Select
-                                                            id="dataSourceSelect"
-                                                            options={[
-                                                                { value: 'Datasets', label: 'Datasets' },
-                                                                { value: 'Documents', label: 'Documents' },
-                                                            ]}
-                                                            value={
-                                                                selectedDataSource
-                                                                    ? { value: selectedDataSource, label: selectedDataSource }
-                                                                    : null
-                                                            }
-                                                            onChange={opt => {
-                                                                setSelectedDataSource(opt ? opt.value : '');
-                                                                /* reset downstream picks */
-                                                                setSelectedDbPlatform('');
-                                                                setDocFileType('');
-                                                                setExcel('');
-                                                            }}
-                                                            placeholder="Choose a data source"
-                                                            className="react-select-container w-full"
-                                                            classNamePrefix="react-select"
-                                                            isDisabled={dsLocked}
-                                                            isClearable={!dsLocked}
-
-                                                        />
-                                                    </div>
-
-                                                    {/* Platform selector – ONLY when Datasets picked */}
-                                                    {selectedDataSource === 'Datasets' && (
-                                                        <div>
-                                                            <label className="text-gray-700 font-medium block mb-2">
-                                                                Select Platform <span className="text-red-500">*</span>
-                                                            </label>
-                                                            <Select
-                                                                id="dbPlatformSelect"
-                                                                options={tablePlatforms}
-                                                                value={tablePlatforms.find(p => p.value === selectedDbPlatform) || null}
-                                                                onChange={opt => setSelectedDbPlatform(opt?.value || '')}
-                                                                // isDisabled={isDbPlatformLocked}
-                                                                isDisabled={dbCfgLocked || dsLocked}
-                                                                placeholder="Choose a database platform…"
-                                                                className="react-select-container w-full"
-                                                                classNamePrefix="react-select"
-                                                            />
-                                                        </div>
-                                                    )}
-                                                </div>
-
-
-
-
-
-                                                {selectedDataSource === 'Datasets' && (
-                                                    <>
-                                                        {selectedDbPlatform === "Snowflake" && (
-                                                            <div>
-                                                                {/* Snowflake Warehouse → Table grid goes here */}
-                                                                {/* === 2×2 grid for Account / Warehouse / Database / Schema === */}
-                                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-                                                                    {/* Snowflake Account */}
-                                                                    <div>
-                                                                        <label className="text-gray-700 font-medium block mb-2">
-                                                                            Snowflake Account <span className="text-red-500">*</span>
-                                                                        </label>
-                                                                        <Select
-                                                                            id="snowflakeAccount"
-                                                                            options={snowflakeAccounts}
-                                                                            value={selectedAccount}
-                                                                            onChange={(option) => {
-                                                                                setSelectedAccount(option || null);
-
-                                                                                // clear & reset cascade
-                                                                                setSelectedWarehouse(null);
-                                                                                setSelectedDatabase(null);
-                                                                                setSelectedSchema(null);
-                                                                                setSelectedTable(null);
-                                                                                setSnowflakeWarehouses([]);
-                                                                                setSnowflakeDatabases([]);
-                                                                                setSnowflakeSchemas([]);
-                                                                                setSnowflakeTables([]);
-
-                                                                                if (option) fetchWarehouses(option.value);   // pre-load warehouses
-                                                                            }}
-                                                                            placeholder="Select an account…"
-                                                                            className="snowflake-select w-full"
-                                                                            isClearable
-                                                                            isSearchable
-                                                                            onMenuOpen={fetchAccounts}
-                                                                            noOptionsMessage={() => "No accounts configured"}
-                                                                        />
-                                                                    </div>
-
-                                                                    {/* Warehouse – disabled until account chosen */}
-                                                                    <div>
-                                                                        <label htmlFor="snowflakeWarehouse" className="text-gray-700 font-medium block mb-2">
-                                                                            Warehouse
-                                                                        </label>
-                                                                        <Select
-                                                                            id="snowflakeWarehouse"
-                                                                            options={snowflakeWarehouses}
-                                                                            value={selectedWarehouse}
-                                                                            onChange={(option) => {
-                                                                                setSelectedWarehouse(option);
-                                                                                setSelectedDatabase(null);
-                                                                                setSelectedSchema(null);
-                                                                                setSelectedTable(null);
-
-                                                                                if (option) {
-                                                                                    fetchDatabases(option.value);
-                                                                                } else {
-                                                                                    setSnowflakeDatabases([]);
-                                                                                    setSnowflakeSchemas([]);
-                                                                                    setSnowflakeTables([]);
-                                                                                }
-                                                                            }}
-                                                                            placeholder={
-                                                                                selectedAccount ? "Select a warehouse…" : "First select an account"
-                                                                            }
-                                                                            className="snowflake-select w-full"
-                                                                            isDisabled={!selectedAccount}
-                                                                            isClearable
-                                                                            isSearchable
-                                                                            onMenuOpen={() => selectedAccount && fetchWarehouses(selectedAccount.value)}
-                                                                            isLoading={isWarehousesLoading}
-                                                                            loadingMessage={() => "Loading warehouses…"}
-                                                                            noOptionsMessage={() => "No warehouses available"}
-                                                                        />
-                                                                    </div>
-
-                                                                    {/* Database */}
-                                                                    <div>
-                                                                        <label htmlFor="snowflakeDatabase" className="text-gray-700 font-medium block mb-2">
-                                                                            Database
-                                                                        </label>
-                                                                        <Select
-                                                                            id="snowflakeDatabase"
-                                                                            options={snowflakeDatabases}
-                                                                            value={selectedDatabase}
-                                                                            onChange={(option) => {
-                                                                                setSelectedDatabase(option);
-                                                                                setSelectedSchema(null);
-                                                                                setSelectedTable(null);
-
-                                                                                if (option) {
-                                                                                    fetchSchemas(selectedWarehouse.value, option.value);
-                                                                                } else {
-                                                                                    setSnowflakeSchemas([]);
-                                                                                    setSnowflakeTables([]);
-                                                                                }
-                                                                            }}
-                                                                            placeholder={
-                                                                                selectedWarehouse ? "Select a database…" : "First select a warehouse"
-                                                                            }
-                                                                            className="snowflake-select w-full"
-                                                                            isDisabled={!selectedWarehouse}
-                                                                            isClearable
-                                                                            isSearchable
-                                                                            onMenuOpen={() =>
-                                                                                selectedWarehouse && fetchDatabases(selectedWarehouse.value)
-                                                                            }
-                                                                            isLoading={isDatabasesLoading}
-                                                                            loadingMessage={() => "Loading databases…"}
-                                                                            noOptionsMessage={() => "No databases available"}
-                                                                        />
-                                                                    </div>
-
-                                                                    {/* Schema */}
-                                                                    <div>
-                                                                        <label htmlFor="snowflakeSchema" className="text-gray-700 font-medium block mb-2">
-                                                                            Schema
-                                                                        </label>
-                                                                        <Select
-                                                                            id="snowflakeSchema"
-                                                                            options={snowflakeSchemas}
-                                                                            value={selectedSchema}
-                                                                            onChange={(option) => {
-                                                                                setSelectedSchema(option);
-                                                                                setSelectedTable(null);
-
-                                                                                if (option) {
-                                                                                    fetchTables(selectedWarehouse.value, selectedDatabase.value, option.value);
-                                                                                } else {
-                                                                                    setSnowflakeTables([]);
-                                                                                }
-                                                                            }}
-                                                                            placeholder={
-                                                                                selectedDatabase ? "Select a schema…" : "First select a database"
-                                                                            }
-                                                                            className="snowflake-select w-full"
-                                                                            isDisabled={!selectedDatabase}
-                                                                            isClearable
-                                                                            isSearchable
-                                                                            onMenuOpen={() =>
-                                                                                selectedDatabase && fetchSchemas(selectedWarehouse.value, selectedDatabase.value)
-                                                                            }
-                                                                            isLoading={isSchemasLoading}
-                                                                            loadingMessage={() => "Loading schemas…"}
-                                                                            noOptionsMessage={() => "No schemas available"}
-                                                                        />
-                                                                    </div>
-
-                                                                    {/* Table – spans full width */}
-                                                                    <div className="col-span-1 md:col-span-2">
-                                                                        <label htmlFor="snowflakeTable" className="text-gray-700 font-medium block mb-2">
-                                                                            Table
-                                                                        </label>
-                                                                        <Select
-                                                                            id="snowflakeTable"
-                                                                            options={snowflakeTables}
-                                                                            value={selectedTable}
-                                                                            onChange={(option) => setSelectedTable(option)}
-                                                                            placeholder={
-                                                                                selectedSchema ? "Select a table…" : "First select a schema"
-                                                                            }
-                                                                            className="snowflake-select w-full"
-                                                                            isDisabled={!selectedSchema}
-                                                                            isClearable
-                                                                            isSearchable
-                                                                            onMenuOpen={() =>
-                                                                                selectedSchema && fetchTables(selectedWarehouse.value, selectedDatabase.value, selectedSchema.value)
-                                                                            }
-                                                                            isLoading={isTablesLoading}
-                                                                            loadingMessage={() => "Loading tables…"}
-                                                                            noOptionsMessage={() => "No tables available"}
-                                                                        />
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        )}
-
-                                                        {selectedDbPlatform === "MySQL" && (
-                                                            <>
-                                                                {/* Host / DB / Table cascade */}
-                                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-                                                                    {/* MySQL host */}
-                                                                    <div>
-                                                                        <label className="text-gray-700 font-medium block mb-2">
-                                                                            MySQL Host <span className="text-red-500">*</span>
-                                                                        </label>
-                                                                        <Select
-                                                                            id="mysqlHostSelect"
-                                                                            options={mysqlHosts}
-                                                                            value={selectedMysqlHost}
-                                                                            onChange={(opt) => {
-                                                                                setSelectedMysqlHost(opt || null);
-                                                                                setSelectedMysqlDatabase(null);
-                                                                                setSelectedMysqlTable(null);
-                                                                                setMysqlDatabases([]); setMysqlTables([]);
-                                                                                if (opt) fetchMysqlDatabases(opt.value);
-                                                                            }}
-                                                                            isClearable
-                                                                            isSearchable
-                                                                            isLoading={isMysqlHostsLoading}
-                                                                            onMenuOpen={fetchMysqlHosts}
-                                                                            placeholder="Select a host…"
-                                                                            noOptionsMessage={() => "No hosts configured"}
-                                                                        />
-                                                                    </div>
-
-                                                                    {/* Database */}
-                                                                    <div>
-                                                                        <label className="text-gray-700 font-medium block mb-2">
-                                                                            Database
-                                                                        </label>
-                                                                        <Select
-                                                                            id="mysqlDatabaseSelect"
-                                                                            options={mysqlDatabases}
-                                                                            value={selectedMysqlDatabase}
-                                                                            onChange={(opt) => {
-                                                                                setSelectedMysqlDatabase(opt);
-                                                                                setSelectedMysqlTable(null);
-                                                                                setMysqlTables([]);
-                                                                                if (opt) fetchMysqlTables(selectedMysqlHost?.value, opt.value);
-                                                                            }}
-                                                                            isDisabled={!selectedMysqlHost}
-                                                                            isClearable
-                                                                            isSearchable
-                                                                            isLoading={isMysqlDbLoading}
-                                                                            placeholder={selectedMysqlHost ? "Select a database…" : "First select a host"}
-                                                                            noOptionsMessage={() => "No databases"}
-                                                                        />
-                                                                    </div>
-
-                                                                    {/* Table – full width */}
-                                                                    <div className="col-span-1 md:col-span-2">
-                                                                        <label className="text-gray-700 font-medium block mb-2">
-                                                                            Table
-                                                                        </label>
-                                                                        <Select
-                                                                            id="mysqlTableSelect"
-                                                                            options={mysqlTables}
-                                                                            value={selectedMysqlTable}
-                                                                            onChange={(opt) => setSelectedMysqlTable(opt)}
-                                                                            isDisabled={!selectedMysqlDatabase}
-                                                                            isClearable
-                                                                            isSearchable
-                                                                            isLoading={isMysqlTblLoading}
-                                                                            placeholder={selectedMysqlDatabase ? "Select a table…" : "First select a database"}
-                                                                            noOptionsMessage={() => "No tables"}
-                                                                        />
-                                                                    </div>
-                                                                </div>
-                                                            </>
-                                                        )}
-                                                    </>
-                                                )}
-                                                {selectedDataSource === 'Documents' && (
-
-                                                    <div className="mt-6 space-y-6">
-
-                                                        <h4 className="text-md font-medium text-gray-700">Upload Document</h4>
-
-                                                        {/* file-format + file picker grid */}
-                                                        <div className="grid grid-cols-3 gap-6 items-end">
-
-                                                            {/* 1/3 – file-format select */}
-                                                            <div>
-                                                                <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                                    File format <span className="text-red-500">*</span>
-                                                                </label>
-                                                                <Select
-                                                                    id="docTypeSelect"
-                                                                    options={[
-                                                                        { value: 'Excel', label: 'Excel ' },
-                                                                        { value: 'pdf', label: 'PDF' },
-                                                                    ]}
-                                                                    value={
-                                                                        docFileType ? { value: docFileType, label: docFileType === 'Excel' ? 'Excel ' : 'PDF' } : null
-                                                                    }
-                                                                    onChange={opt => {
-                                                                        setDocFileType(opt ? opt.value : '');
-                                                                        setExcel('');
-                                                                    }}
-                                                                    placeholder="Choose format…"
-                                                                    className="react-select-container"
-                                                                    classNamePrefix="react-select"
-                                                                    isDisabled={docEditLocked}
-                                                                    isClearable={!docEditLocked}
-                                                                />
-                                                            </div>
-
-                                                            {/* 2/3 – file input */}
-                                                            <div className="col-span-2">
-                                                                <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                                    Select file <span className="text-red-500">*</span>
-                                                                </label>
-
-                                                                <div className={`mt-1 flex justify-between items-center px-4 py-2 bg-${selectedColor}-50 rounded-md`}>
-                                                                    <span className="text-sm text-gray-500 truncate max-w-[70%]">
-                                                                        {excel ? excel.name : 'No file chosen'}
-                                                                    </span>
-                                                                    <label
-                                                                        className={`cursor-pointer bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-medium py-1 px-3 rounded text-sm ${!docFileType && 'opacity-40 cursor-not-allowed'}`}
-                                                                    >
-                                                                        Choose file
-                                                                        <input
-                                                                            type="file"
-
-                                                                            className="hidden"
-                                                                            disabled={docEditLocked || !docFileType}
-                                                                            accept={
-                                                                                docFileType === 'pdf'
-                                                                                    ? '.pdf'
-                                                                                    : '.csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel'
-                                                                            }
-                                                                            onChange={(e) => {
-                                                                                if (!e.target.files?.length) return;
-                                                                                if (docFileType === 'pdf') {
-                                                                                    setExcel(e.target.files[0]);
-                                                                                } else {
-                                                                                    readExcel(e.target.files[0]);
-                                                                                }
-                                                                            }}
-                                                                        />
-                                                                    </label>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                )}
-                                            </div>
-                                        </div>
-
-
-
-                                        {/* Prompts Section */}
-
-                                        <div className="bg-white rounded-lg shadow-sm border border-gray-100">
-                                            {/* Header */}
-                                            <div className="bg-gray-50 p-4 rounded-t-lg text-black">
-                                                <div className="flex items-center">
-                                                    <h3 className="text-lg font-medium">AI Prompt Configuration</h3>
-                                                </div>
-                                                <p className="text-sm text-gray-700">
-                                                    Configure how the AI generates content for your dashboard
-                                                </p>
-                                            </div>
-
-                                            <div className="p-6 space-y-6">
-                                                {/* ── Query Generation Prompt ─────────────────────────────── */}
-                                                <div>
-                                                    <div className="flex items-center mb-3">
-                                                        <label
-                                                            htmlFor="queryPrompt"
-                                                            className="flex items-center text-gray-800 font-medium"
-                                                        >
-                                                            <HiOutlineDocumentSearch className="mr-2 text-blue-600" size={20} />
-                                                            Query Generation Prompt
-                                                        </label>
-                                                        <div className="ml-auto group relative">
-                                                            <HiInformationCircle className="text-gray-400 hover:text-gray-600 cursor-pointer" />
-                                                            <div className="absolute right-0 w-64 bg-white p-3 rounded-md shadow-lg text-sm text-gray-600 hidden group-hover:block z-10">
-                                                                Configure how the AI generates search queries from user input
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="relative">
-                                                        <textarea
-                                                            id="queryPrompt"
-                                                            rows="9"
-                                                            value={queryPrompt}
-                                                            onChange={handleChangeQueryPrompt}
-                                                            onFocus={qFocus}
-                                                            onKeyDown={qKey}
-                                                            className="block w-full px-4 py-3 text-gray-700 bg-white border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none resize-none transition-all"
-                                                            placeholder="Enter prompt for query generation..."
-                                                        />
-                                                        <div className="absolute bottom-2 right-3 text-xs text-gray-400">
-                                                            {queryPrompt.length} characters
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                {/* ── Data Summarization Prompt ───────────────────────────── */}
-                                                <div>
-                                                    <div className="flex items-center mb-3">
-                                                        <label
-                                                            htmlFor="summaryPrompt"
-                                                            className="flex items-center text-gray-800 font-medium"
-                                                        >
-                                                            <HiOutlineDocumentText className="mr-2 text-blue-600" size={20} />
-                                                            Data Summarization Prompt
-                                                        </label>
-                                                        <div className="ml-auto group relative">
-                                                            <HiInformationCircle className="text-gray-400 hover:text-gray-600 cursor-pointer" />
-                                                            <div className="absolute right-0 w-64 bg-white p-3 rounded-md shadow-lg text-sm text-gray-600 hidden group-hover:block z-10">
-                                                                Define how the AI should summarize retrieved data
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="relative">
-                                                        <textarea
-                                                            id="summaryPrompt"
-                                                            rows="9"
-                                                            value={summaryPrompt}
-                                                            onChange={handleChangeSummaryPrompt}
-                                                            onFocus={sFocus}
-                                                            onKeyDown={sKey}
-                                                            className="block w-full px-4 py-3 text-gray-700 bg-white border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none resize-none transition-all"
-                                                            placeholder="Enter prompt for data summarization..."
-                                                        />
-                                                        <div className="absolute bottom-2 right-3 text-xs text-gray-400">
-                                                            {summaryPrompt.length} characters
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                {/* ── Graph Generation Prompt ─────────────────────────────── */}
-                                                <div>
-                                                    <div className="flex items-center mb-3">
-                                                        <label
-                                                            htmlFor="graphPrompt"
-                                                            className="flex items-center text-gray-800 font-medium"
-                                                        >
-                                                            <FiBarChart2 className="mr-2 text-blue-600" size={20} />
-                                                            Graph Generation Prompt
-                                                        </label>
-                                                        <div className="ml-auto group relative">
-                                                            <HiInformationCircle className="text-gray-400 hover:text-gray-600 cursor-pointer" />
-                                                            <div className="absolute right-0 w-64 bg-white p-3 rounded-md shadow-lg text-sm text-gray-600 hidden group-hover:block z-10">
-                                                                Configure how the AI should visualize data in graphs
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="relative">
-                                                        <textarea
-                                                            id="graphPrompt"
-                                                            rows="9"
-                                                            value={graphPrompt}
-                                                            onChange={handleChangeGraphPrompt}
-                                                            onFocus={gFocus}
-                                                            onKeyDown={gKey}
-                                                            className="block w-full px-4 py-3 text-gray-700 bg-white border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none resize-none transition-all"
-                                                            placeholder="Enter prompt for graph generation..."
-                                                        />
-                                                        <div className="absolute bottom-2 right-3 text-xs text-gray-400">
-                                                            {graphPrompt.length} characters
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </>
-                                )}
-
-                                {selectedPlatform === "Tableau" && (
-                                    <>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div>
-                                                <label htmlFor="tableauDashboardName" className="text-gray-700 ">
-                                                    Dashboard Name <span className="text-red-500">*</span>
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    name="tableauDashboardName"
-                                                    id="tableauDashboardName"
-                                                    value={tableauDashboardName}
-                                                    onChange={handleChangeTableauValues}
-                                                    className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
-                                                    placeholder="Dashboard Name"
-                                                />
-                                                <p className="text-red-500 text-xs mt-1">{formError.tableauDashboardName}</p>
-                                            </div>
-                                            <div>
-                                                <label htmlFor="tableauDashboardEmbedLink" className="text-gray-700 ">
-                                                    Embed Link <span className="text-red-500">*</span>
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    name="embedLink"
-                                                    id="tableauDashboardEmbedLink"
-                                                    value={tableauDashboardEmbedLink}
-                                                    onChange={handleChangeTableauValues}
-                                                    className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
-                                                    placeholder="Embed Link"
-                                                />
-                                                <p className="text-red-500 text-xs mt-1">{formError.tableauDashboardEmbedLink}</p>
-                                            </div>
-                                        </div>
-
-                                        <div className="space-y-4">
-                                            <div className="flex items-center">
-                                                <input
-                                                    type="checkbox"
-                                                    id="tableauTrustedAttribute"
-                                                    checked={isTableauTrustedChecked}
-                                                    onChange={() => setIsTableauTrustedChecked((prev) => !prev)}
-                                                    className="h-4 w-4 text-blue-500 border-gray-300 rounded"
-                                                />
-                                                <label htmlFor="tableauTrustedAttribute" className="ml-2 block text-sm text-gray-700">
-                                                    Filter by Trusted Attribute
-                                                </label>
                                             </div>
 
                                             {isTableauTrustedChecked && (
@@ -4631,6 +5188,852 @@ const Dashboards = () => {
                                                 </div>
                                             )}
                                         </div>
+
+                                        {/* ─────────── Enable Embed AI ─────────── */}
+                                        <div className="bg-white rounded-lg shadow-sm border border-gray-100 mb-8 relative">
+                                            <div className="flex items-center justify-between p-4">
+                                                <h3 className="text-lg font-medium text-gray-700">Enable Embed AI</h3>
+
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isAiEnabled}
+                                                    onChange={e => {
+                                                        const on = e.target.checked;
+                                                        setIsAiEnabled(on);
+                                                        if (!on) resetAiFields();        // wipe when turned OFF
+                                                    }}
+                                                    className="absolute left-1/2 -translate-x-1/2 w-full h-full peer appearance-none rounded-md"
+                                                />
+                                                <span className="w-10 h-5 flex items-center flex-shrink-0 ml-2 p-0.5 bg-gray-300 rounded-full duration-300 ease-in-out
+         peer-checked:bg-blue-400 after:w-4 after:h-4 after:bg-white after:rounded-full after:shadow-md
+         after:duration-300 peer-checked:after:translate-x-5 cursor-pointer after:content-[''] after:inline-block"></span>
+                                            </div>
+                                        </div>
+
+                                        {isAiEnabled && (
+
+                                            <>
+                                                {/* ──────────── Database / Dataset Configuration SECTION ──────────── */}
+                                                <div className="bg-white rounded-lg shadow-sm border border-gray-100">
+                                                    {/* Header */}
+                                                    <div className="bg-gray-50 p-4 rounded-t-lg text-black">
+                                                        <div className="flex items-center">
+                                                            <h3 className="text-lg font-medium">Database Configuration</h3>
+                                                        </div>
+                                                        <p className="text-sm text-gray-700">
+                                                            Enter the database details to enable EMBED AI interactions.
+                                                        </p>
+                                                    </div>
+
+                                                    {/* ───────────── Pickers & Forms ───────────── */}
+                                                    <div className="p-6 space-y-6">
+                                                        {/* ───────────── Data-source & platform pickers ───────────── */}
+                                                        <div className="space-y-6">
+                                                            {/* Data-source selector */}
+                                                            <div>
+                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                    Select Data Source <span className="text-red-500">*</span>
+                                                                </label>
+                                                                <Select
+                                                                    id="dataSourceSelect"
+                                                                    options={[
+                                                                        { value: 'Datasets', label: 'Datasets' },
+                                                                        { value: 'Documents', label: 'Documents' },
+                                                                    ]}
+                                                                    value={
+                                                                        selectedDataSource
+                                                                            ? { value: selectedDataSource, label: selectedDataSource }
+                                                                            : null
+                                                                    }
+                                                                    onChange={opt => {
+                                                                        setSelectedDataSource(opt ? opt.value : '');
+                                                                        /* reset everything downstream */
+                                                                        setSelectedDbPlatform('');
+                                                                        setDatasetMode('new');
+                                                                        setSelectedDataset(null);
+                                                                        setDocFileType('');
+                                                                        setExcel('');
+                                                                    }}
+                                                                    placeholder="Choose a data source"
+                                                                    className="react-select-container w-full"
+                                                                    classNamePrefix="react-select"
+                                                                    isDisabled={dsLocked}
+                                                                    isClearable={!dsLocked}
+                                                                />
+                                                            </div>
+
+                                                            {/* Platform selector */}
+                                                            {selectedDataSource === 'Datasets' && (
+                                                                <div>
+                                                                    <label className="text-gray-700 font-medium block mb-2">
+                                                                        Select Platform <span className="text-red-500">*</span>
+                                                                    </label>
+                                                                    {/* <Select
+                                                                id="dbPlatformSelect"
+                                                                options={tablePlatforms}                            
+                                                                value={tablePlatforms.find(p => p.value === selectedDbPlatform) || null}
+                                                               
+                                                                onChange={opt => {
+                                                                    const platform = opt?.value || '';
+                                                                    setSelectedDbPlatform(platform);
+                                                                    setDatasetMode('new');
+                                                                    setSelectedDataset(null);
+                                                                    setExistingDatasets([]);        
+                                                                }}
+                                                                isDisabled={dbCfgLocked || dsLocked}
+                                                                placeholder="Choose a database platform…"
+                                                                className="react-select-container w-full"
+                                                                classNamePrefix="react-select"
+                                                            /> */}
+                                                                    <Select
+                                                                        id="dbPlatformSelect"
+                                                                        options={tablePlatforms}
+                                                                        value={tablePlatforms.find(p => p.value === selectedDbPlatform) || null}
+                                                                        onChange={opt => {
+                                                                            const platform = opt?.value || '';
+                                                                            setSelectedDbPlatform(platform);
+                                                                            setExistingDatasets([]);          // <-- force refetch
+                                                                            setDatasetMode('new');
+                                                                            setSelectedDataset(null);
+                                                                        }}
+                                                                        isDisabled={dbCfgLocked || dsLocked}
+                                                                        placeholder="Choose a database platform…"
+                                                                        className="react-select-container w-full"
+                                                                        classNamePrefix="react-select"
+                                                                    />
+                                                                </div>
+                                                            )}
+                                                        </div>
+
+                                                        {/* ───────────── MODE PICK (new / existing) ───────────── */}
+                                                        {selectedDataSource === 'Datasets' && selectedDbPlatform && (
+                                                            <div className="mt-6 space-y-4">
+                                                                {/* radio buttons */}
+                                                                <div className="flex items-center space-x-6">
+                                                                    <label className="inline-flex items-center">
+                                                                        <input
+                                                                            type="radio"
+                                                                            className="h-4 w-4 text-blue-600 border-gray-300"
+                                                                            name="datasetMode"
+                                                                            value="new"
+                                                                            checked={datasetMode === 'new'}
+                                                                            onChange={() => {
+                                                                                setDatasetMode('new');
+                                                                                setSelectedDataset(null);
+                                                                            }}
+                                                                        />
+                                                                        <span className="ml-2 text-sm text-gray-700">
+                                                                            Configure new database
+                                                                        </span>
+                                                                    </label>
+
+                                                                    <label className="inline-flex items-center">
+                                                                        <input
+                                                                            type="radio"
+                                                                            className="h-4 w-4 text-blue-600 border-gray-300"
+                                                                            name="datasetMode"
+                                                                            value="existing"
+                                                                            checked={datasetMode === 'existing'}
+                                                                            onChange={() => {
+                                                                                setDatasetMode('existing');
+                                                                                setSelectedDataset(null);
+                                                                                /* lazy-load once per platform */
+                                                                                if (!existingDatasets.length) fetchExistingDatasets(selectedDbPlatform);
+                                                                            }}
+                                                                        />
+                                                                        <span className="ml-2 text-sm text-gray-700">
+                                                                            Select from configured
+                                                                        </span>
+                                                                    </label>
+                                                                </div>
+
+                                                                {/* Existing-dataset dropdown */}
+                                                                {/*
+                                                        
+                                                        {datasetMode === 'existing' && (
+                                                            <div>
+                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                    Select Dataset <span className="text-red-500">*</span>
+                                                                </label>
+                                                                <Select
+                                                                    id="existingDatasetSelect"
+                                                                    options={existingDatasets}            
+                                                                    value={selectedDataset}
+                                                                    onChange={opt => setSelectedDataset(opt)}
+                                                                    isLoading={isDatasetsLoading}
+                                                                    placeholder="Choose a dataset…"
+                                                                    className="react-select-container w-full"
+                                                                    classNamePrefix="react-select"
+                                                                    noOptionsMessage={() =>
+                                                                        isDatasetsLoading ? 'Loading…' : 'No datasets found'
+                                                                    }
+                                                                    isMulti
+                                                                />
+                                                            </div>
+                                                        )}
+                                                        */}
+
+                                                                {datasetMode === 'existing' && (
+                                                                    <>
+                                                                        {/* ── 1️⃣  Group picker (schema / database) ───────────────────── */}
+                                                                        <div className="mb-4">
+                                                                            <label className="text-gray-700 font-medium block mb-2">
+                                                                                {selectedDbPlatform === 'Snowflake' ? 'Schema' : 'Database'}
+                                                                            </label>
+                                                                            <Select
+                                                                                id="assetGroupSelect"
+                                                                                options={assetGroups}
+                                                                                value={selectedAssetGroup}
+                                                                                onChange={handleGroupPick}
+                                                                                isLoading={isDatasetsLoading}
+                                                                                placeholder="Choose…"
+                                                                                className="react-select-container w-full"
+                                                                                classNamePrefix="react-select"
+                                                                                noOptionsMessage={() =>
+                                                                                    isDatasetsLoading ? 'Loading…' : 'No groups found'
+                                                                                }
+                                                                            />
+                                                                        </div>
+
+                                                                        {/* ── 2️⃣  Table picker – appears after group selection ────────── */}
+                                                                        <div>
+                                                                            <label className="text-gray-700 font-medium block mb-2">
+                                                                                Table <span className="text-yellow-500 text-sm">{errorMessage}</span>
+                                                                            </label>
+                                                                            <Select
+                                                                                id="assetTableSelect"
+                                                                                options={assetTables}
+                                                                                value={selectedAssetTables}
+                                                                                onChange={handleTablePick}
+                                                                                isMulti           /* keep multi-select like before */
+                                                                                closeMenuOnSelect={false}
+                                                                                isDisabled={!selectedAssetGroup}
+                                                                                placeholder={
+                                                                                    selectedAssetGroup ? 'Choose one or more…' : 'Select a schema / DB first'
+                                                                                }
+                                                                                className="react-select-container w-full"
+                                                                                classNamePrefix="react-select"
+                                                                                noOptionsMessage={() => 'No tables found'}
+                                                                            />
+                                                                        </div>
+                                                                    </>
+                                                                )}
+
+                                                            </div>
+                                                        )}
+
+                                                        {/* ───────────── PLATFORM-SPECIFIC FORMS ───────────── */}
+                                                        {selectedDataSource === 'Datasets' && (
+                                                            <>
+                                                                {/* ====================  S N O W F L A K E  ==================== */}
+                                                                {selectedDbPlatform === 'Snowflake' && (
+                                                                    <div>
+                                                                        {/* grid Account / WH / DB / Schema */}
+                                                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                                            {/* Snowflake Account */}
+                                                                            <div>
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Snowflake Account <span className="text-red-500">*</span>
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="snowflakeAccount"
+                                                                                    options={snowflakeAccounts}
+                                                                                    value={selectedAccount}
+                                                                                    onChange={option => {
+                                                                                        setSelectedAccount(option || null);
+                                                                                        /* reset cascade */
+                                                                                        setSelectedWarehouse(null);
+                                                                                        setSelectedDatabase(null);
+                                                                                        setSelectedSchema(null);
+                                                                                        setSelectedTables([]);
+                                                                                        setSelectedTableForDescription(null);
+                                                                                        setSnowflakeWarehouses([]);
+                                                                                        setSnowflakeDatabases([]);
+                                                                                        setSnowflakeSchemas([]);
+                                                                                        setSnowflakeTables([]);
+                                                                                        if (option) fetchWarehouses(option.value);
+                                                                                    }}
+                                                                                    placeholder="Select an account…"
+                                                                                    className={`snowflake-select w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    isDisabled={datasetMode === 'existing'}
+                                                                                    onMenuOpen={fetchAccounts}
+                                                                                    noOptionsMessage={() => "No accounts configured"}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* Warehouse */}
+                                                                            <div>
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Warehouse
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="snowflakeWarehouse"
+                                                                                    options={snowflakeWarehouses}
+                                                                                    value={selectedWarehouse}
+                                                                                    onChange={option => {
+                                                                                        setSelectedWarehouse(option);
+                                                                                        setSelectedDatabase(null);
+                                                                                        setSelectedSchema(null);
+                                                                                        setSelectedTables([]);
+                                                                                        setSelectedTableForDescription(null);
+                                                                                        setSnowflakeDatabases([]);
+                                                                                        setSnowflakeSchemas([]);
+                                                                                        setSnowflakeTables([]);
+                                                                                        if (option) fetchDatabases(option.value);
+                                                                                    }}
+                                                                                    placeholder={selectedAccount ? "Select a warehouse…" : "First select an account"}
+                                                                                    className={`snowflake-select w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isDisabled={datasetMode === 'existing' || !selectedAccount}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    onMenuOpen={() => selectedAccount && fetchWarehouses(selectedAccount.value)}
+                                                                                    isLoading={isWarehousesLoading}
+                                                                                    noOptionsMessage={() => "No warehouses available"}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* Database */}
+                                                                            <div>
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Database
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="snowflakeDatabase"
+                                                                                    options={snowflakeDatabases}
+                                                                                    value={selectedDatabase}
+                                                                                    onChange={option => {
+                                                                                        setSelectedDatabase(option);
+                                                                                        setSelectedSchema(null);
+                                                                                        setSelectedTables([]);
+                                                                                        setSelectedTableForDescription(null);
+                                                                                        setSnowflakeSchemas([]);
+                                                                                        setSnowflakeTables([]);
+                                                                                        if (option) fetchSchemas(selectedWarehouse.value, option.value);
+                                                                                    }}
+                                                                                    placeholder={selectedWarehouse ? "Select a database…" : "First select a warehouse"}
+                                                                                    className={`snowflake-select w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isDisabled={datasetMode === 'existing' || !selectedWarehouse}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    onMenuOpen={() => selectedWarehouse && fetchDatabases(selectedWarehouse.value)}
+                                                                                    isLoading={isDatabasesLoading}
+                                                                                    noOptionsMessage={() => "No databases available"}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* Schema */}
+                                                                            <div>
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Schema
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="snowflakeSchema"
+                                                                                    options={snowflakeSchemas}
+                                                                                    value={selectedSchema}
+                                                                                    onChange={option => {
+                                                                                        setSelectedSchema(option);
+                                                                                        setSelectedTables([]);
+                                                                                        setSelectedTableForDescription(null);
+                                                                                        setSnowflakeTables([]);
+                                                                                        if (option) fetchTables(selectedWarehouse.value, selectedDatabase.value, option.value);
+                                                                                    }}
+                                                                                    placeholder={selectedDatabase ? "Select a schema…" : "First select a database"}
+                                                                                    className={`snowflake-select w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isDisabled={datasetMode === 'existing' || !selectedDatabase}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    onMenuOpen={() => selectedDatabase && fetchSchemas(selectedWarehouse.value, selectedDatabase.value)}
+                                                                                    isLoading={isSchemasLoading}
+                                                                                    noOptionsMessage={() => "No schemas available"}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* Tables (multi) */}
+                                                                            <div className="col-span-1 md:col-span-2">
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Table <span className="text-yellow-500 text-sm">{errorMessage}</span>
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="snowflakeTables"
+                                                                                    options={snowflakeTables}
+                                                                                    value={selectedTables}
+                                                                                    onChange={opts => handleTablesChange(setSelectedTables, opts)}
+                                                                                    isMulti
+                                                                                    closeMenuOnSelect={false}
+                                                                                    className={`snowflake-select w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    placeholder={selectedSchema ? "Select one or more…" : "First select a schema"}
+                                                                                    isDisabled={datasetMode === 'existing' || !selectedSchema}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    onMenuOpen={() => selectedSchema && fetchTables(selectedWarehouse.value, selectedDatabase.value, selectedSchema.value)}
+                                                                                    isLoading={isTablesLoading}
+                                                                                    noOptionsMessage={() => "No tables available"}
+                                                                                />
+
+                                                                                {/* chips */}
+                                                                                {selectedTables.length > 0 && (
+                                                                                    <div className="flex flex-wrap gap-2 mt-4">
+                                                                                        {selectedTables.map(t => (
+                                                                                            <div
+                                                                                                key={t.value}
+                                                                                                onClick={() => setSelectedTableForDescription(t)}
+                                                                                                className={`inline-flex items-center px-3 py-1.5 border rounded-md text-sm font-medium shadow-sm cursor-pointer transition
+                          ${selectedTableForDescription?.value === t.value
+                                                                                                        ? 'bg-blue-100 border-blue-300 text-blue-800 ring-2 ring-blue-200'
+                                                                                                        : 'bg-gray-100 border-gray-300 text-gray-800 hover:bg-gray-300'}`}
+                                                                                            >
+                                                                                                {t.label}
+                                                                                            </div>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                )}
+                                                                            </div>
+
+                                                                            {/* Description */}
+                                                                            <div className="col-span-1 md:col-span-2">
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Table Description
+                                                                                </label>
+                                                                                <textarea
+                                                                                    rows={7}
+                                                                                    className={`mt-3 block w-full px-4 py-3 text-gray-700 border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 resize-none transition-all
+                    ${selectedTables.length === 0 && 'cursor-not-allowed opacity-60 bg-gray-100'}`}
+                                                                                    placeholder={
+                                                                                        selectedTableForDescription
+                                                                                            ? `Enter description for ${selectedTableForDescription.label}…`
+                                                                                            : selectedTables.length
+                                                                                                ? 'Click a table badge to start writing…'
+                                                                                                : 'Choose a table first…'
+                                                                                    }
+                                                                                    value={
+                                                                                        selectedTableForDescription
+                                                                                            ? tableDescriptions[selectedTableForDescription.value] || ''
+                                                                                            : ''
+                                                                                    }
+                                                                                    onChange={handleDescChange}
+                                                                                    disabled={datasetMode === 'existing' || selectedTables.length === 0}
+                                                                                />
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+
+                                                                {/* ======================  M y S Q L  ====================== */}
+                                                                {selectedDbPlatform === 'MySQL' && (
+                                                                    <div>
+                                                                        {/* Host / DB / Table (multi) */}
+                                                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                                            {/* host */}
+                                                                            <div>
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    MySQL Host <span className="text-red-500">*</span>
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="mysqlHostSelect"
+                                                                                    options={mysqlHosts}
+                                                                                    value={selectedMysqlHost}
+                                                                                    onChange={opt => {
+                                                                                        setSelectedMysqlHost(opt || null);
+                                                                                        setSelectedMysqlDatabase(null);
+                                                                                        setSelectedMysqlTables([]);
+                                                                                        setSelectedTableForDescription(null);
+                                                                                        setMysqlDatabases([]);
+                                                                                        setMysqlTables([]);
+                                                                                        if (opt) fetchMysqlDatabases(opt.value);
+                                                                                    }}
+                                                                                    isDisabled={datasetMode === 'existing'}
+                                                                                    className={`w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    isLoading={isMysqlHostsLoading}
+                                                                                    onMenuOpen={fetchMysqlHosts}
+                                                                                    placeholder="Select a host…"
+                                                                                    noOptionsMessage={() => "No hosts configured"}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* database */}
+                                                                            <div>
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Database
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="mysqlDatabaseSelect"
+                                                                                    options={mysqlDatabases}
+                                                                                    value={selectedMysqlDatabase}
+                                                                                    onChange={opt => {
+                                                                                        setSelectedMysqlDatabase(opt);
+                                                                                        setSelectedMysqlTables([]);
+                                                                                        setSelectedTableForDescription(null);
+                                                                                        setMysqlTables([]);
+                                                                                        if (opt) fetchMysqlTables(selectedMysqlHost?.value, opt.value);
+                                                                                    }}
+                                                                                    isDisabled={datasetMode === 'existing' || !selectedMysqlHost}
+                                                                                    className={`w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    isLoading={isMysqlDbLoading}
+                                                                                    placeholder={selectedMysqlHost ? "Select a database…" : "First select a host"}
+                                                                                    noOptionsMessage={() => "No databases"}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* tables (multi) */}
+                                                                            <div className="col-span-1 md:col-span-2">
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Table <span className="text-yellow-500 text-sm">{errorMessage}</span>
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="mysqlTableSelect"
+                                                                                    options={mysqlTables}
+                                                                                    value={selectedMysqlTables}
+                                                                                    onChange={opts => handleTablesChange(setSelectedMysqlTables, opts)}
+                                                                                    isMulti
+                                                                                    closeMenuOnSelect={false}
+                                                                                    isDisabled={datasetMode === 'existing' || !selectedMysqlDatabase}
+                                                                                    className={`w-full ${datasetMode === 'existing' ? 'opacity-40 pointer-events-none' : ''}`}
+                                                                                    isClearable
+                                                                                    isSearchable
+                                                                                    isLoading={isMysqlTblLoading}
+                                                                                    placeholder={selectedMysqlDatabase ? "Select one or more…" : "First select a database"}
+                                                                                    noOptionsMessage={() => "No tables"}
+                                                                                />
+
+                                                                                {/* chips */}
+                                                                                {selectedMysqlTables.length > 0 && (
+                                                                                    <div className="flex flex-wrap gap-2 mt-4">
+                                                                                        {selectedMysqlTables.map(t => (
+                                                                                            <div
+                                                                                                key={t.value}
+                                                                                                onClick={() => setSelectedTableForDescription(t)}
+                                                                                                className={`inline-flex items-center px-3 py-1.5 border rounded-md text-sm font-medium shadow-sm cursor-pointer transition
+                          ${selectedTableForDescription?.value === t.value
+                                                                                                        ? 'bg-blue-100 border-blue-300 text-blue-800 ring-2 ring-blue-200'
+                                                                                                        : 'bg-gray-100 border-gray-300 text-gray-800 hover:bg-gray-300'}`}
+                                                                                            >
+                                                                                                {t.label}
+                                                                                            </div>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                )}
+                                                                            </div>
+
+                                                                            {/* description */}
+                                                                            <div className="col-span-1 md:col-span-2">
+                                                                                <label className="text-gray-700 font-medium block mb-2">
+                                                                                    Table Description
+                                                                                </label>
+                                                                                <textarea
+                                                                                    rows={7}
+                                                                                    className={`mt-3 block w-full px-4 py-3 text-gray-700 border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 resize-none transition-all
+                    ${selectedMysqlTables.length === 0 && 'cursor-not-allowed opacity-60 bg-gray-100'}`}
+                                                                                    placeholder={
+                                                                                        selectedTableForDescription
+                                                                                            ? `Enter description for ${selectedTableForDescription.label}…`
+                                                                                            : selectedMysqlTables.length
+                                                                                                ? 'Click a table badge to start writing…'
+                                                                                                : 'Choose a table first…'
+                                                                                    }
+                                                                                    value={
+                                                                                        selectedTableForDescription
+                                                                                            ? tableDescriptions[selectedTableForDescription.value] || ''
+                                                                                            : ''
+                                                                                    }
+                                                                                    onChange={handleDescChange}
+                                                                                    disabled={datasetMode === 'existing' || selectedMysqlTables.length === 0}
+                                                                                />
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+                                                            </>
+                                                        )}
+
+                                                        {/* ───────────── DOCUMENTS (Excel / PDF) ───────────── */}
+                                                        {/* ───────────── DOCUMENTS (Excel / PDF) ───────────── */}
+                                                        {selectedDataSource === 'Documents' && (
+                                                            <>
+                                                                {/* ╭────────────────────  NEW • EXISTING radio  ────────────────────╮ */}
+                                                                <div className="mt-6 space-y-4">
+                                                                    <div className="flex items-center space-x-6">
+                                                                        {/* Upload NEW */}
+                                                                        <label className="inline-flex items-center">
+                                                                            <input
+                                                                                type="radio"
+                                                                                className="h-4 w-4 text-blue-600 border-gray-300"
+                                                                                name="docMode"
+                                                                                value="new"
+                                                                                checked={datasetMode === 'new'}
+                                                                                onChange={() => {
+                                                                                    setDatasetMode('new');
+                                                                                    setSelectedDataset(null);
+                                                                                    setDocFileType('');
+                                                                                    setExcel('');
+                                                                                }}
+                                                                            />
+                                                                            <span className="ml-2 text-sm text-gray-700">Upload new document</span>
+                                                                        </label>
+
+                                                                        {/* Select EXISTING */}
+                                                                        <label className="inline-flex items-center">
+                                                                            <input
+                                                                                type="radio"
+                                                                                className="h-4 w-4 text-blue-600 border-gray-300"
+                                                                                name="docMode"
+                                                                                value="existing"
+                                                                                checked={datasetMode === 'existing'}
+                                                                                onChange={() => {
+                                                                                    setDatasetMode('existing');
+                                                                                    setSelectedDataset(null);
+                                                                                    setDocFileType('');
+                                                                                    setExcel('');
+                                                                                    /* lazy-load once per switch */
+                                                                                    fetchExistingDatasets('Excel');          // Excel/PDF live in the Excel asset table
+                                                                                }}
+                                                                            />
+                                                                            <span className="ml-2 text-sm text-gray-700">Select from configured</span>
+                                                                        </label>
+                                                                    </div>
+
+                                                                    {/* Existing-document dropdown */}
+                                                                    {datasetMode === 'existing' && (
+                                                                        <div>
+                                                                            <label className="text-gray-700 font-medium block mb-2">
+                                                                                Select Document <span className="text-red-500">*</span>
+                                                                            </label>
+                                                                            <Select
+                                                                                id="existingDocSelect"
+                                                                                options={existingDatasets}                 /* [{value:assetId,label:'file_name.xlsx'}, …] */
+                                                                                value={selectedDataset}
+                                                                                onChange={opt => setSelectedDataset(opt)}
+                                                                                isLoading={isDatasetsLoading}
+                                                                                placeholder="Choose a document…"
+                                                                                className="react-select-container w-full"
+                                                                                classNamePrefix="react-select"
+                                                                                noOptionsMessage={() =>
+                                                                                    isDatasetsLoading ? 'Loading…' : 'No documents found'
+                                                                                }
+                                                                            />
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                                {/* ╰──────────────────────────────────────────────────────────────────╯ */}
+
+                                                                {/* ╭──────────────────────  UPLOAD UI  ──────────────────────────────╮ */}
+                                                                {datasetMode === 'new' && (
+                                                                    <div className="mt-6 space-y-6">
+                                                                        <h4 className="text-md font-medium text-gray-700">Upload Document</h4>
+
+                                                                        <div className="grid grid-cols-3 gap-6 items-end">
+                                                                            {/* File-format select */}
+                                                                            <div>
+                                                                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                                                    File format <span className="text-red-500">*</span>
+                                                                                </label>
+                                                                                <Select
+                                                                                    id="docTypeSelect"
+                                                                                    options={[
+                                                                                        { value: 'Excel', label: 'Excel ' },
+                                                                                        { value: 'pdf', label: 'PDF' },
+                                                                                    ]}
+                                                                                    value={
+                                                                                        docFileType
+                                                                                            ? { value: docFileType, label: docFileType === 'Excel' ? 'Excel ' : 'PDF' }
+                                                                                            : null
+                                                                                    }
+                                                                                    onChange={opt => {
+                                                                                        setDocFileType(opt ? opt.value : '');
+                                                                                        setExcel('');
+                                                                                    }}
+                                                                                    placeholder="Choose format…"
+                                                                                    className="react-select-container"
+                                                                                    classNamePrefix="react-select"
+                                                                                    isDisabled={docEditLocked}
+                                                                                    isClearable={!docEditLocked}
+                                                                                />
+                                                                            </div>
+
+                                                                            {/* File-picker */}
+                                                                            <div className="col-span-2">
+                                                                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                                                                    Select file <span className="text-red-500">*</span>
+                                                                                </label>
+
+                                                                                <div className={`mt-1 flex justify-between items-center px-4 py-2 bg-${selectedColor}-50 rounded-md`}>
+                                                                                    <span className="text-sm text-gray-500 truncate max-w-[70%]">
+                                                                                        {excel ? excel.name : 'No file chosen'}
+                                                                                    </span>
+
+                                                                                    {!docEditLocked && (
+                                                                                        <label
+                                                                                            className={`cursor-pointer bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-medium py-1 px-3 rounded text-sm ${!docFileType && 'opacity-40 cursor-not-allowed'}`}
+                                                                                        >
+                                                                                            Choose file
+                                                                                            <input
+                                                                                                type="file"
+                                                                                                className="hidden"
+                                                                                                disabled={!docFileType}
+                                                                                                accept={
+                                                                                                    docFileType === 'pdf'
+                                                                                                        ? '.pdf'
+                                                                                                        : '.csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel'
+                                                                                                }
+                                                                                                onChange={e => {
+                                                                                                    if (!e.target.files?.length) return;
+                                                                                                    if (docFileType === 'pdf') {
+                                                                                                        setExcel(e.target.files[0]);
+                                                                                                    } else {
+                                                                                                        readExcel(e.target.files[0]);
+                                                                                                    }
+                                                                                                }}
+                                                                                            />
+                                                                                        </label>
+                                                                                    )}
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+                                                                {/* ╰──────────────────────────────────────────────────────────────────╯ */}
+                                                            </>
+                                                        )}
+
+                                                    </div>
+                                                </div>
+
+
+
+
+
+                                                {/* Prompts Section */}
+
+                                                <div className="bg-white rounded-lg shadow-sm border border-gray-100">
+                                                    {/* Header */}
+                                                    <div className="bg-gray-50 p-4 rounded-t-lg text-black">
+                                                        <div className="flex items-center">
+                                                            <h3 className="text-lg font-medium">AI Prompt Configuration</h3>
+                                                        </div>
+                                                        <p className="text-sm text-gray-700">
+                                                            Configure how the AI generates content for your dashboard
+                                                        </p>
+                                                    </div>
+
+                                                    <div className="p-6 space-y-6">
+                                                        {/* ── Query Generation Prompt ─────────────────────────────── */}
+                                                        <div>
+                                                            <div className="flex items-center mb-3">
+                                                                <label
+                                                                    htmlFor="queryPrompt"
+                                                                    className="flex items-center text-gray-800 font-medium"
+                                                                >
+                                                                    <HiOutlineDocumentSearch className="mr-2 text-blue-600" size={20} />
+                                                                    Query Generation Prompt
+                                                                </label>
+                                                                <div className="ml-auto group relative">
+                                                                    <HiInformationCircle className="text-gray-400 hover:text-gray-600 cursor-pointer" />
+                                                                    <div className="absolute right-0 w-64 bg-white p-3 rounded-md shadow-lg text-sm text-gray-600 hidden group-hover:block z-10">
+                                                                        Configure how the AI generates search queries from user input
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="relative">
+                                                                <textarea
+                                                                    id="queryPrompt"
+                                                                    rows="9"
+                                                                    value={queryPrompt}
+                                                                    onChange={handleChangeQueryPrompt}
+                                                                    onFocus={qFocus}
+                                                                    onKeyDown={qKey}
+                                                                    className="block w-full px-4 py-3 text-gray-700 bg-white border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none resize-none transition-all"
+                                                                    placeholder="Enter prompt for query generation..."
+                                                                />
+                                                                <div className="absolute bottom-2 right-3 text-xs text-gray-400">
+                                                                    {queryPrompt.length} characters
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
+                                                        {/* ── Data Summarization Prompt ───────────────────────────── */}
+                                                        <div>
+                                                            <div className="flex items-center mb-3">
+                                                                <label
+                                                                    htmlFor="summaryPrompt"
+                                                                    className="flex items-center text-gray-800 font-medium"
+                                                                >
+                                                                    <HiOutlineDocumentText className="mr-2 text-blue-600" size={20} />
+                                                                    Data Summarization Prompt
+                                                                </label>
+                                                                <div className="ml-auto group relative">
+                                                                    <HiInformationCircle className="text-gray-400 hover:text-gray-600 cursor-pointer" />
+                                                                    <div className="absolute right-0 w-64 bg-white p-3 rounded-md shadow-lg text-sm text-gray-600 hidden group-hover:block z-10">
+                                                                        Define how the AI should summarize retrieved data
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="relative">
+                                                                <textarea
+                                                                    id="summaryPrompt"
+                                                                    rows="9"
+                                                                    value={summaryPrompt}
+                                                                    onChange={handleChangeSummaryPrompt}
+                                                                    onFocus={sFocus}
+                                                                    onKeyDown={sKey}
+                                                                    className="block w-full px-4 py-3 text-gray-700 bg-white border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none resize-none transition-all"
+                                                                    placeholder="Enter prompt for data summarization..."
+                                                                />
+                                                                <div className="absolute bottom-2 right-3 text-xs text-gray-400">
+                                                                    {summaryPrompt.length} characters
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
+                                                        {/* ── Graph Generation Prompt ─────────────────────────────── */}
+                                                        <div>
+                                                            <div className="flex items-center mb-3">
+                                                                <label
+                                                                    htmlFor="graphPrompt"
+                                                                    className="flex items-center text-gray-800 font-medium"
+                                                                >
+                                                                    <FiBarChart2 className="mr-2 text-blue-600" size={20} />
+                                                                    Graph Generation Prompt
+                                                                </label>
+                                                                <div className="ml-auto group relative">
+                                                                    <HiInformationCircle className="text-gray-400 hover:text-gray-600 cursor-pointer" />
+                                                                    <div className="absolute right-0 w-64 bg-white p-3 rounded-md shadow-lg text-sm text-gray-600 hidden group-hover:block z-10">
+                                                                        Configure how the AI should visualize data in graphs
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="relative">
+                                                                <textarea
+                                                                    id="graphPrompt"
+                                                                    rows="9"
+                                                                    value={graphPrompt}
+                                                                    onChange={handleChangeGraphPrompt}
+                                                                    onFocus={gFocus}
+                                                                    onKeyDown={gKey}
+                                                                    className="block w-full px-4 py-3 text-gray-700 bg-white border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none resize-none transition-all"
+                                                                    placeholder="Enter prompt for graph generation..."
+                                                                />
+                                                                <div className="absolute bottom-2 right-3 text-xs text-gray-400">
+                                                                    {graphPrompt.length} characters
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                            </>
+                                        )}
+
+
+
+
                                     </>
                                 )}
                             </form>

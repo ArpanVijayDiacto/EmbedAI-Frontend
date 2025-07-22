@@ -28,6 +28,8 @@ import OrgEdit from './Components/orgsList/OrgEdit.js';
 import ViewAnalyticsDashboard from './Components/viewAnalytics/ViewAnalyticsDashboard.js';
 import Interact from './Components/interact/Interact.js';
 import UsersDashboardTab from './Components/users/UsersDashboardTab.js';
+import PrivacyPolicy from './Components/privacyPolicy/PrivacyPolicy.jsx';
+import ContactUs from './Components/contactus/ContactUs.jsx';
 
 
 
@@ -70,6 +72,8 @@ const App = () => {
           <Route path="/" element={<Login assignUser={assignUser} />} />
           {/* <Route path="/login" element={<Login assignUser={assignUser} />} /> */}
           <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/privacy-policy" element = {<PrivacyPolicy/>} />
+          <Route path="/support" element = {<ContactUs/>} />
 
           {/* Routes wrapped with ThemeProvider */}
           <Route
