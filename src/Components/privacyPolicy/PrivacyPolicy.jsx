@@ -81,7 +81,7 @@ const PrivacyPolicy = () => {
         <li>All database connections use industry-standard encryption protocols.</li>
         <li>Database credentials are encrypted and stored using advanced security measures.</li>
         <li>We comply with enterprise data protection standards and regulations.</li>
-        <li>Contact <a href="mailto:privacy@interact-app.in" className="text-blue-600 underline">privacy@interact-app.in</a> for security concerns.</li>
+        <li>Contact <a href="mailto:info@diacto.com" className="text-blue-600 underline">privacy@interact-app.in</a> for security concerns.</li>
       </ul>
  
       <h2 className="text-2xl font-semibold mt-6 mb-2">7. Data Sharing and Third Parties</h2>
@@ -109,7 +109,7 @@ const PrivacyPolicy = () => {
         <li>Remove stored database connections at any time</li>
         <li>Export your query history and preferences</li>
         <li>Withdraw consent and discontinue service</li>
-        <li>Contact us at <a href="mailto:privacy@interact-app.in" className="text-blue-600 underline">privacy@interact-app.in</a></li>
+        <li>Contact us at <a href="mailto:info@diacto.com" className="text-blue-600 underline">privacy@interact-app.in</a></li>
       </ul>
  
       <h2 className="text-2xl font-semibold mt-6 mb-2">10. Changes to This Policy</h2>
@@ -117,8 +117,8 @@ const PrivacyPolicy = () => {
  
       <h2 className="text-2xl font-semibold mt-6 mb-2">11. Contact Us</h2>
       <p className="mb-1">Diacto Technologies Private Limited</p>
-      <p className="mb-1">📧 Email: <a href="mailto:privacy@interact-app.in" className="text-blue-600 underline">privacy@interact-app.in</a></p>
-      <p className="mb-1">🌐 Website: <a href="https://interact-app.in" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">www.interact-app.in</a></p>
+      <p className="mb-1">📧 Email: <a href="mailto:info@diacto.com" className="text-blue-600 underline">privacy@interact-app.in</a></p>
+      <p className="mb-1">🌐 Website: <a href="https://embed.diacto.com" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">embed.diacto.com</a></p>
       <p className="mb-1">🏢 Address: 512 Pyramid Axis, Baner, Pune 411045</p>
  
       <p className="mt-6">By using the Interact App, you acknowledge and agree to this Privacy Policy and the secure, responsible handling of your data to enable powerful database and document interactions.</p>

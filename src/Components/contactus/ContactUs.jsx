@@ -32,7 +32,7 @@ const ContactUs = () => {
                                 </div>
                                 <h2 className="text-xl font-semibold text-gray-900 mb-2">Email</h2>
                                 <p className="text-gray-600 mb-3 text-sm">Our friendly team is here to help.</p>
-                                <a href="mailto:hello@merakiui.com" className="text-blue-600 hover:text-blue-700 font-medium transition-colors">
+                                <a href="mailto:info@diacto.com" className="text-blue-600 hover:text-blue-700 font-medium transition-colors">
                                     info@diacto.com
                                 </a>
                             </div>
@@ -68,7 +68,7 @@ const ContactUs = () => {
                                 </div>
                                 <h2 className="text-xl font-semibold text-gray-900 mb-2">Phone</h2>
                                 <p className="text-gray-600 mb-3 text-sm">Mon-Fri from 9am to 6:30pm.</p>
-                                <a href="tel:+15550000000" className="text-blue-600 hover:text-blue-700 font-medium transition-colors">
+                                <a href="+91 9411159854" className="text-blue-600 hover:text-blue-700 font-medium transition-colors">
                                     +91 9411159854
                                 </a>
                             </div>

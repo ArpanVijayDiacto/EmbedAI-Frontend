@@ -102,47 +102,79 @@ const smartSort = (arr, dir = 'ascending') => {
     return [...arr].sort((a, b) => mult * String(a).localeCompare(String(b)));
 };
 
-function abbreviateRaw(value) {
-    // First, convert input to a number
-    const num = Number(value);
+// function abbreviateRaw(value) {
+//     // First, convert input to a number
+//     const num = Number(value);
 
-    // Calculate the total number of items/characters we're dealing with
-    const abs = Math.abs(num);
-    const itemCount = abs;
+//     // Calculate the total number of items/characters we're dealing with
+//     const abs = Math.abs(num);
+//     const itemCount = abs;
 
-    // Log the calculation for clarity
-    console.log(`Calculating abbreviation for ${num} (${itemCount} items)`);
+//     // Log the calculation for clarity
+//     console.log(`Calculating abbreviation for ${num} (${itemCount} items)`);
 
-    // Now apply the abbreviation logic based on the calculated count
-    if (itemCount >= 1e9) {
-        // Billions
-        return (num / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B";
-    }
-    if (itemCount >= 1e6) {
-        // Millions
-        return (num / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M";
-    }
-    if (itemCount >= 1e3) {
-        // Thousands
-        return (num / 1e3).toFixed(2).replace(/\.?0+$/, "") + "K";
-    }
+//     // Now apply the abbreviation logic based on the calculated count
+//     if (itemCount >= 1e9) {
+//         // Billions
+//         return (num / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B";
+//     }
+//     if (itemCount >= 1e6) {
+//         // Millions
+//         return (num / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M";
+//     }
+//     if (itemCount >= 1e3) {
+//         // Thousands
+//         return (num / 1e3).toFixed(2).replace(/\.?0+$/, "") + "K";
+//     }
 
-    // If less than 1000, return as is
-    return num.toString();
+//     // If less than 1000, return as is
+//     return num.toString();
+// }
+
+function abbreviateRaw(value, decimals = 2) {
+  const num = Number(value);
+  const abs = Math.abs(num);
+  const opts = { minimumFractionDigits: 0, maximumFractionDigits: decimals };
+
+  if (abs >= 1e9) return (num / 1e9).toLocaleString('en-US', opts) + 'B';
+  if (abs >= 1e6) return (num / 1e6).toLocaleString('en-US', opts) + 'M';
+  if (abs >= 1e3) return (num / 1e3).toLocaleString('en-US', opts) + 'K';
+
+  // < 1000 → still clamp to 2 decimals
+  return num.toLocaleString('en-US', opts);
 }
 
-/* prefix $  /  suffix %  (uses abbreviateRaw for K/M/B) */
-function formatValue(value, fmt, abbreviate = true) {
-    if (value === null || value === undefined || value === "") return "";
-    const num = Number(value);
-    let n = abbreviate ? abbreviateRaw(num) : num.toLocaleString("en-US");
+// /* prefix $  /  suffix %  (uses abbreviateRaw for K/M/B) */
+// function formatValue(value, fmt, abbreviate = true) {
+//     if (value === null || value === undefined || value === "") return "";
+//     const num = Number(value);
+//     let n = abbreviate ? abbreviateRaw(num) : num.toLocaleString("en-US");
 
-    if (fmt === "$") return `$ ${n}`;
-    if (fmt === "%") {
-        const pct = num > 1 ? num : num * 100;
-        return `${pct.toFixed(2)}%`;
-    }
-    return n;
+//     if (fmt === "$") return `$ ${n}`;
+//     if (fmt === "%") {
+//         const pct = num > 1 ? num : num * 100;
+//         return `${pct.toFixed(2)}%`;
+//     }
+//     return n;
+// }
+
+
+/* prefix $ / suffix % and use the same 2‑decimals rule everywhere */
+function formatValue(value, fmt, abbreviate = true, decimals = 2) {
+  if (value === null || value === undefined || value === "") return "";
+  const num = Number(value);
+  const opts = { minimumFractionDigits: 0, maximumFractionDigits: decimals };
+
+  const n = abbreviate
+    ? abbreviateRaw(num, decimals)
+    : num.toLocaleString('en-US', opts); // <-- cap decimals even when not abbreviated
+
+  if (fmt === "$" || fmt?.toLowerCase() === "currency") return `$ ${n}`;
+  if (fmt === "%" || fmt?.toLowerCase() === "percent") {
+    const pct = Math.abs(num) <= 1 ? num * 100 : num; // 0–1 → scale to %
+    return `${pct.toLocaleString('en-US', opts)}%`;
+  }
+  return n; // number
 }
 
 /* ------------------------------------------------------------------ */
@@ -441,264 +473,6 @@ export default function VisualizationComponent({
     }, [chart_type_mappings]);
 
 
-
-    // AFTER  ▸ add a 3rd param telling us which axis (x|y) we attach to
-    // function autoZoom(categories, rotateLabels = false, axis = 'x') {
-    //     if (categories.length <= 20) return [];
-
-    //     const cfg = {
-    //         type: 'slider',
-    //         show: true,
-    //         // bottom: rotateLabels ? 55 : 30,
-    //         // height: 16,
-    //         bottom: rotateLabels ? 65 : 40,   // ⬅︎ pushes slider 10 px lower
-    //         height: 18,
-    //         start: 0,
-    //         end: Math.min(100, 1500 / categories.length),  // ≈30 bars
-    //         zoomLock: false
-    //     };
-    //     // bind to the right axis
-    //     if (axis === 'x') cfg.xAxisIndex = 0;
-    //     else cfg.yAxisIndex = 0;
-
-    //     return [cfg];
-    // }
-
-    //     /**
-    //  * Returns an array with **one** beautified slider if categories > limit.
-    //  * Always sits 10 px under the grid; dark translucent rail & handle.
-    //  * `axis` is "x" or "y" → assigns the slider to that axis.
-    //  */
-    //     const autoZoom = (categories = [], rotateLabels = false, axis = 'x', limit = 20) => {
-    //         if (categories.length <= limit) return [];
-
-    //         const cfg = {
-    //             type: 'slider',
-    //             show: true,
-    //             bottom: 10,           // under the axis labels
-    //             height: 20,
-    //             start: 0,
-    //             end: Math.min(100, 1500 / categories.length),
-    //             zoomLock: false,
-
-    //             // dark theme
-    //             borderColor: 'transparent',
-    //             fillerColor: theme.palette.mode === 'dark'
-    //                 ? 'rgba(120,120,120,0.45)'
-    //                 : 'rgba(90,90,90,0.35)',
-    //             handleSize: '80%',
-    //             handleStyle: { color: theme.palette.mode === 'dark' ? '#888' : '#666' },
-    //             textStyle: { color: theme.palette.mode === 'dark' ? '#ccc' : '#555' }
-    //         };
-
-    //         if (axis === 'x') cfg.xAxisIndex = 0;
-    //         else cfg.yAxisIndex = 0;
-
-    //         return [cfg];
-    //     };
-
-    //     /**  append the zoom slider (if any) to the option root  */
-    //     const withZoom = (opt, zoomArr) =>
-    //         zoomArr.length ? { ...opt, dataZoom: zoomArr } : opt;
-
-    //     /** Returns an ECharts label config that prints the formatted value **inside** the bar. */
-    //     function insideBarLabel(format, orient = 'v') {
-    //         return {
-    //             show: true,
-    //             position: orient === 'v' ? 'inside'        // vertical bars
-    //                 : 'insideRight',  // horizontal bars
-    //             formatter: p => formatValue(p.value, format),
-    //             // optional: contrast text colour
-    //             // color: '#fff',
-    //             color: theme.palette.mode === 'dark' ? '#fff' : '#333',
-    //             fontWeight: 'bold'
-    //         };
-    //     }
-
-
-    /**
-     * Returns **one** beautified slider if `categories.length > limit`.
-     * • always horizontal, sits 10 px below the axis labels  
-     * • dark translucent rail & handle – auto-tunes for light / dark mode  
-     * • binds to the requested axis:  axis === 'x' → xAxisIndex 0, axis === 'y' → yAxisIndex 0
-     */
-    // const autoZoom = (categories = [], rotateLabels = false, axis = 'x', limit = 20) => {
-    //     if (categories.length <= limit) return [];
-
-    //     const cfg = {
-    //         type: 'slider',
-    //         show: true,
-    //         bottom: 0,                         // below axis labels
-    //         height: 20,
-    //         start: 0,
-    //         end: Math.min(100, 1500 / categories.length), // ≈ 30 bars
-    //         zoomLock: false,
-    //         borderColor: 'transparent',
-    //         fillerColor: theme.palette.mode === 'dark'
-    //             ? 'rgba(120,120,120,0.45)'
-    //             : 'rgba(90,90,90,0.35)',
-    //         handleSize: '80%',
-    //         handleStyle: { color: theme.palette.mode === 'dark' ? '#888' : '#666' },
-    //         textStyle: { color: theme.palette.mode === 'dark' ? '#ccc' : '#555' }
-    //     };
-
-    //     if (axis === 'x') cfg.xAxisIndex = 0;
-    //     else cfg.yAxisIndex = 0;
-
-    //     return [cfg];
-    // };
-
-    /**
- * Returns one beautified slider if categories.length > limit
- *  ─ axis === 'x'  →  horizontal slider  (under x-axis labels)
- *  ─ axis === 'y'  →  vertical   slider  (right of y-axis labels)
- */
-    // const autoZoom = (categories = [], rotateLabels = false, axis = 'x', limit = 20) => {
-    //     if (categories.length <= limit) return [];
-
-    //     const isX = axis === 'x';
-
-    //     const cfg = {
-    //         type: 'slider',
-    //         show: true,
-    //         start: 0,
-    //         end: Math.min(100, 1500 / categories.length),
-    //         zoomLock: false,
-    //         // dark theme
-    //         borderColor: 'transparent',
-    //         fillerColor: theme.palette.mode === 'dark'
-    //             ? 'rgba(120,120,120,0.45)'
-    //             : 'rgba(90,90,90,0.35)',
-    //         handleSize: '80%',
-    //         handleStyle: { color: theme.palette.mode === 'dark' ? '#888' : '#666' },
-    //         textStyle: { color: theme.palette.mode === 'dark' ? '#ccc' : '#555' }
-    //     };
-
-    //     if (isX) {
-    //         cfg.bottom = 0;                // beneath x-axis labels
-    //         cfg.height = 20;
-    //         cfg.xAxisIndex = 0;
-    //     } else {
-    //         cfg.right = 10;                // to the right of y-axis labels
-    //         cfg.width = 16;                // thickness of the rail
-    //         cfg.height = '80%';             // take most of plot height
-    //         cfg.yAxisIndex = 0;
-    //     }
-    //     return [cfg];
-    // };
-
-
-    //     const autoZoom = (categories = [], rotateLabels = false, axis = 'x', limit = 20) => {
-    //     if (categories.length <= limit) return [];
-
-    //     const isX = axis === 'x';
-    //     const isDarkMode = theme.palette.mode === 'dark';
-
-    //     const cfg = {
-    //         type: 'slider',
-    //         show: true,
-    //         start: 0,
-    //         end: Math.min(100, 1500 / categories.length),
-    //         zoomLock: false,
-
-    //         // Improved styling
-    //         borderColor: isDarkMode ? '#404040' : '#e0e0e0',
-    //         borderWidth: 1,
-    //         backgroundColor: isDarkMode ? '#2a2a2a' : '#fafafa',
-
-    //         // Data area (selected range) styling
-    //         fillerColor: isDarkMode 
-    //             ? 'rgba(64, 158, 255, 0.2)' 
-    //             : 'rgba(24, 144, 255, 0.15)',
-
-    //         // Handle styling
-    //         handleSize: 14,
-    //         handleStyle: {
-    //             color: isDarkMode ? '#409eff' : '#1890ff',
-    //             borderColor: isDarkMode ? '#409eff' : '#1890ff',
-    //             borderWidth: 2,
-    //             shadowColor: 'rgba(0, 0, 0, 0.3)',
-    //             shadowBlur: 3,
-    //             shadowOffsetY: 2
-    //         },
-
-    //         // Move area styling (draggable area between handles)
-    //         moveHandleStyle: {
-    //             color: isDarkMode ? '#409eff' : '#1890ff',
-    //             opacity: 0.7
-    //         },
-
-    //         // Text styling
-    //         textStyle: {
-    //             color: isDarkMode ? '#bfbfbf' : '#666666',
-    //             fontSize: 11,
-    //             fontWeight: 'normal'
-    //         },
-
-    //         // Selected area styling
-    //         selectedDataBackground: {
-    //             lineStyle: {
-    //                 color: isDarkMode ? '#409eff' : '#1890ff',
-    //                 width: 0.5,
-    //                 opacity: 0.8
-    //             },
-    //             areaStyle: {
-    //                 color: isDarkMode ? 'rgba(64, 158, 255, 0.1)' : 'rgba(24, 144, 255, 0.1)'
-    //             }
-    //         },
-
-    //         // Unselected area styling
-    //         dataBackground: {
-    //             lineStyle: {
-    //                 color: isDarkMode ? '#606060' : '#d9d9d9',
-    //                 width: 0.5,
-    //                 opacity: 0.5
-    //             },
-    //             areaStyle: {
-    //                 color: isDarkMode ? 'rgba(96, 96, 96, 0.1)' : 'rgba(217, 217, 217, 0.1)'
-    //             }
-    //         }
-    //     };
-
-    //     if (isX) {
-    //         // Calculate spacing for x-axis labels first
-    //         const maxLabelLength = Math.max(...categories.map(cat => String(cat).length));
-    //         let xAxisLabelSpace;
-
-    //         if (rotateLabels) {
-    //             // For rotated labels, need more vertical space
-    //             xAxisLabelSpace = Math.max(40, Math.min(80, maxLabelLength * 3));
-    //         } else {
-    //             // For horizontal labels, less space needed
-    //             xAxisLabelSpace = Math.max(25, Math.min(40, maxLabelLength * 1.5));
-    //         }
-
-    //         // DataZoom goes BELOW the x-axis labels
-    //         // Add some buffer space between x-axis labels and dataZoom
-    //         const bufferSpace = 10;
-    //         cfg.bottom = 5; // Small margin from very bottom
-    //         cfg.height = 22;
-    //         cfg.xAxisIndex = 0;
-
-    //         // Add some padding to the sides for better appearance
-    //         cfg.left = '5%';
-    //         cfg.right = '5%';
-
-    //         // Store the spacing info for grid calculation
-    //         cfg._xAxisLabelSpace = xAxisLabelSpace;
-    //         cfg._bufferSpace = bufferSpace;
-
-    //     } else {
-    //         // For Y-axis dataZoom
-    //         cfg.right = 15;
-    //         cfg.width = 20;
-    //         cfg.height = '75%';
-    //         cfg.top = '10%';
-    //         cfg.yAxisIndex = 0;
-    //     }
-
-    //     return [cfg];
-    // };
 
 
     // Updated autoZoom function (simplified for integration)

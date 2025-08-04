@@ -70,7 +70,7 @@ const Login = () => {
         if (userName && password) {
             axios
                 .post(`${baseURL}/login`, {
-                    companyName: userName == "r.h@d.com" ? "diacto-support" : "diacto",
+                    companyName: userName == "r.h@d.com" ? "diacto-support" : userName == "arpan18official@gmail.com" ? "JSW" : "diacto",
                     workEmail: userName,
                     password: password,
                 })
@@ -162,7 +162,7 @@ const Login = () => {
 
                             <div className="mt-6">
                                 <form onSubmit={logIn}>
-                                  {/* <div>
+                                    {/* <div>
                                         <label htmlFor="companyName" className="block mb-2 text-sm text-gray-600">Organization URL <span className="text-red-600">*</span></label>
                                         <input type="text" name="companyName" id="companyName" value={companyName} onChange={handleChangeCompanyName} placeholder="Companyname.com" className="block w-full px-4 py-2 mt-2 text-gray-700 placeholder-gray-400 bg-white border border-gray-200 rounded-md focus:border-blue-400 focus:ring-blue-400 focus:outline-none focus:ring focus:ring-opacity-40" />
                                         {formError.companyName && (

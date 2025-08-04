@@ -345,6 +345,9 @@ const Interact = () => {
             case 'MySQL':
                 endpoint = `${baseURL}/api/get-recommended-questions-mysql`;
                 break;
+            case 'MSSQL':
+                endpoint = `${baseURL}/api/get-recommended-questions-mssql`;
+                break;
             case 'Snowflake':
                 endpoint = `${baseURL}/api/get-recommended-questions-snowflake`;
                 break;
@@ -476,6 +479,9 @@ const Interact = () => {
         switch (selectedPlatform.value) {
             case 'MySQL':
                 endpoint = `${baseURL}/api/ask-question-mysql`;
+                break;
+            case 'MSSQL':
+                endpoint = `${baseURL}/api/ask-question-mssql`;
                 break;
             case 'Excel':
                 endpoint = `${baseURL}/api/ask-question-excel`;

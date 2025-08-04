@@ -211,6 +211,24 @@ const Dashboards = () => {
     const [selectedDataset, setSelectedDataset] = useState(null);
     const [isDatasetsLoading, setIsDatasetsLoading] = useState(false);
 
+
+    // --- MSSQL stepper states
+    const [mssqlServers, setMssqlServers] = useState([]);
+    const [selectedMssqlServer, setSelectedMssqlServer] = useState(null);
+    const [mssqlDatabases, setMssqlDatabases] = useState([]);
+    const [selectedMssqlDatabase, setSelectedMssqlDatabase] = useState(null);
+    const [mssqlSchemas, setMssqlSchemas] = useState([]);
+    const [selectedMssqlSchema, setSelectedMssqlSchema] = useState(null);
+    const [mssqlTables, setMssqlTables] = useState([]);
+    const [selectedMssqlTables, setSelectedMssqlTables] = useState([]);
+
+    // Loading flags
+    const [isMssqlServersLoading, setIsMssqlServersLoading] = useState(false);
+    const [isMssqlDbLoading, setIsMssqlDbLoading] = useState(false);
+    const [isMssqlSchemaLoading, setIsMssqlSchemaLoading] = useState(false);
+    const [isMssqlTableLoading, setIsMssqlTableLoading] = useState(false);
+
+
     /* ─────────────── UI controls ─────────────── */
     const [searchText, setSearchText] = useState('');
     const [debouncedSearchText] = useDebounce(searchText, 300);
@@ -220,6 +238,10 @@ const Dashboards = () => {
     const [isChecked, setIsChecked] = useState(false);
     const [anchorEl, setAnchorEl] = useState(null);
     const [currentRow, setCurrentRow] = useState(null);
+
+
+    const [newUploadData, setNewUploadData] = useState({ docFileType: '', excel: '' });
+    const [existingDocData, setExistingDocData] = useState({ selectedDataset: null });
 
 
     /* ─────────────── Data-asset picker (existing datasets) ─────────────── */
@@ -275,6 +297,7 @@ const Dashboards = () => {
     const tablePlatforms = [
         { value: 'Snowflake', label: 'Snowflake' },
         { value: 'MySQL', label: 'MySQL' },
+        { value: 'MSSQL', label: 'MSSQL' },
     ];
 
     const rolesMapping = [
@@ -436,9 +459,10 @@ const Dashboards = () => {
                 const map = {};
                 data.forEach(r => {
                     const g =
-                        r.platform === 'Snowflake' ? r.schema_name
-                            : r.platform === 'MySQL' ? r.database_name
-                                : 'Other';
+                        r.platform === 'Snowflake' ? r.schema_name :
+                            r.platform === 'MySQL' ? r.database_name :
+                                r.platform === 'MSSQL' ? r.database_name :  // <-- add this line
+                                    'Other';
                     if (!map[g]) map[g] = [];
                     map[g].push(r);
                 });
@@ -454,9 +478,14 @@ const Dashboards = () => {
             /* ──────────────────────────────────────────────────────────────
                ❷  DOCUMENTS   (Excel / PDF)   – keep the **old** list
             ─────────────────────────────────────────────────────────────── */
+            // const docOpts = data.map(r => ({
+            //     value: r.asset_id,
+            //     label: r.table_name || r.file_name           // show file name
+            // }));
+
             const docOpts = data.map(r => ({
-                value: r.asset_id,
-                label: r.table_name || r.file_name           // show file name
+                value: { asset_id: r.asset_id },         // normalized shape
+                label: r.table_name || r.file_name || r.s3_key
             }));
             setExistingDatasets(docOpts);                  // 🔺 back for <Select>
             /* clear dataset-specific state so it doesn’t leak */
@@ -473,25 +502,26 @@ const Dashboards = () => {
 
 
 
-    /* 🔺 pick a schema / database */
     function handleGroupPick(opt) {
         setSelectedAssetGroup(opt);
-        setSelectedAssetTables([]);        // reset 2nd dropdown
-        if (!opt) { setAssetTables([]); return; }
-
-        /* filter rows that belong to this group */
+        setSelectedAssetTables([]);
+        if (!opt) {
+            setAssetTables([]);
+            return;
+        }
         const rows = assetsRaw.filter(r =>
             (r.platform === 'Snowflake' && r.schema_name === opt.value) ||
-            (r.platform === 'MySQL' && r.database_name === opt.value)
+            (r.platform === 'MySQL' && r.database_name === opt.value) ||
+            (r.platform === 'MSSQL' && r.database_name === opt.value)
         );
-
-        /* table dropdown options keep the *whole* row in .value */
+        // Continue with mapping and state update...
         const tblOpts = rows.map(r => ({
             label: r.table_name,
-            value: r             // keep full row so we still have asset_id
+            value: r
         }));
         setAssetTables(tblOpts);
     }
+
 
     /* ──────────────────────────────  SNOWFLAKE CHAIN  ───────────────────────── */
     const acctId = selectedAccount?.value?.accountId || null;
@@ -710,6 +740,96 @@ const Dashboards = () => {
         }
     };
 
+    /* ──────────────────────────────  MSSQL CHAIN  ───────────────────────────── */
+
+    const fetchMssqlServers = async () => {
+        setIsMssqlServersLoading(true);
+        try {
+            const { data } = await axios.get(`${baseURL}/api/mssql/servers`);
+            const opts = (data.servers || []).map(s => ({
+                label: `${s.server_name} (${s.username})`,
+                value: s.server_name,
+                id: s.id,
+                username: s.username,
+            }));
+            setMssqlServers(opts);
+            return opts;
+        } catch (err) {
+            console.error('Error fetching MsSQL servers', err);
+            setMssqlServers([]);
+            return [];
+        } finally {
+            setIsMssqlServersLoading(false);
+        }
+    };
+
+    const fetchMssqlDatabases = async (serverOpt) => {
+        if (!serverOpt) return;
+        setIsMssqlDbLoading(true);
+        try {
+            const { data } = await axios.get(`${baseURL}/api/mssql/databases`, {
+                params: {
+                    serverName: serverOpt.value,
+                    username: serverOpt.username,
+                },
+            });
+            setMssqlDatabases(
+                (data.databases || []).map(db => ({ label: db.name, value: db.name }))
+            );
+        } catch (err) {
+            console.error('Error fetching MsSQL databases', err);
+            setMssqlDatabases([]);
+        } finally {
+            setIsMssqlDbLoading(false);
+        }
+    };
+
+    const fetchMssqlSchemas = async (serverOpt, databaseName) => {
+        if (!serverOpt || !databaseName) return;
+        setIsMssqlSchemaLoading(true);
+        try {
+            const { data } = await axios.get(`${baseURL}/api/mssql/schemas`, {
+                params: {
+                    serverName: serverOpt.value,
+                    username: serverOpt.username,
+                    database: databaseName,
+                },
+            });
+            setMssqlSchemas(
+                (data.schemas || []).map(s => ({ label: s.name, value: s.name }))
+            );
+        } catch (err) {
+            console.error('Error fetching MsSQL schemas', err);
+            setMssqlSchemas([]);
+        } finally {
+            setIsMssqlSchemaLoading(false);
+        }
+    };
+
+    const fetchMssqlTables = async (serverOpt, databaseName, schemaName) => {
+        if (!serverOpt || !databaseName || !schemaName) return;
+        setIsMssqlTableLoading(true);
+        try {
+            const { data } = await axios.get(`${baseURL}/api/mssql/tables`, {
+                params: {
+                    serverName: serverOpt.value,
+                    username: serverOpt.username,
+                    database: databaseName,
+                    schema: schemaName,
+                },
+            });
+            setMssqlTables(
+                (data.tables || []).map(t => ({ label: t.TABLE_NAME, value: t.TABLE_NAME }))
+            );
+        } catch (err) {
+            console.error('Error fetching MsSQL tables', err);
+            setMssqlTables([]);
+        } finally {
+            setIsMssqlTableLoading(false);
+        }
+    };
+
+
     /* ──────────────────────────────  MODAL CONTROL  ─────────────────────────── */
     const handleDashboardModalClose = () => {
         setDashboardName('');
@@ -886,81 +1006,132 @@ const Dashboards = () => {
     /* ──────────────────────────────  PAYLOAD UTIL  ─────────────────────────── */
 
 
-    function buildDbPayload() {
-        /* 0. AI disabled → no DB payload */
-        if (!isAiEnabled) return {};
 
-        /* ─── ❶  SELECT FROM CONFIGURED  ───────────────────────────────── */
+
+    function buildDbPayload() {
+        // 0. AI disabled → explicitly empty platform and empty assets
+        if (!isAiEnabled) {
+            return { databasePlatform: "", assetIds: [] };
+        }
+
+        // 1. SELECT FROM CONFIGURED assets
         if (datasetMode === 'existing' && selectedDataset) {
-            const selArr = Array.isArray(selectedDataset)
-                ? selectedDataset
-                : [selectedDataset];
+            // Normalize selectedDataset to array
+            const selArr = Array.isArray(selectedDataset) ? selectedDataset : [selectedDataset];
+
+            // Extract asset IDs filtering out null/undefined
+            // const assetIds = selArr
+            //     .map(o => o?.data?.asset_id ?? o?.value?.asset_id ?? o?.asset_id ?? null)
+            //     .filter(Boolean);
 
             const assetIds = selArr
-                .map(o =>
-                    o?.data?.asset_id ??
-                    o?.value?.asset_id ??
-                    o?.asset_id ??
-                    null
-                )
+                .map(o => {
+                    // Accept common shapes:
+                    // 1) o.value is a primitive asset_id (Excel existing docs)
+                    // 2) o.data.asset_id or o.value.asset_id or o.asset_id
+                    if (typeof o?.value === 'number' || typeof o?.value === 'string') return o.value;
+                    return o?.data?.asset_id ?? o?.value?.asset_id ?? o?.asset_id ?? null;
+                })
                 .filter(Boolean);
 
+            // Determine platform:
+            // - If selectedDbPlatform is falsy, fallback for Documents => 'Excel', else empty string
+            const platform = selectedDbPlatform || (selectedDataSource === 'Documents' ? 'Excel' : '');
+
             return {
-                databasePlatform:
-                    selectedDbPlatform ||
-                    (selectedDataSource === 'Documents' ? 'Excel' : ''),
-                assetIds
+                databasePlatform: platform,
+                assetIds,
             };
         }
 
-        /* ─── ❷  NEW  DOCUMENT (Excel / PDF)  ──────────────────────────── */
+        // 2. NEW DOCUMENT (Excel or PDF)
         if (isExcelDocument()) {
-            return { databasePlatform: 'Excel' };
+            return { databasePlatform: "Excel" };
         }
 
-        /* ─── ❸  NEW  SNOWFLAKE  ──────────────────────────────────────── */
-        if (selectedDbPlatform === 'Snowflake') {
-            /* merge single- & multi-select */
+        // 3. NEW SNOWFLAKE
+        if (selectedDbPlatform === "Snowflake") {
+            // Build tables array: prefer selectedTables over selectedTable
             const tblArr = selectedTables.length
                 ? selectedTables
                 : selectedTable
                     ? [selectedTable]
                     : [];
 
+            // Validate required Snowflake fields - if missing, fallback to empty (avoid backend error)
+            if (
+                !selectedAccount?.value?.accountId ||
+                !selectedWarehouse?.value ||
+                !selectedDatabase?.value ||
+                !selectedSchema?.value ||
+                !tblArr.length
+            ) {
+                // Missing important Snowflake details, don't set platform
+                return { databasePlatform: "", assetIds: [] };
+            }
+
             return {
-                databasePlatform: 'Snowflake',
-                accountId: acctId,
-                warehouse: selectedWarehouse?.value,
-                database: selectedDatabase?.value,
-                schema: selectedSchema?.value,
+                databasePlatform: "Snowflake",
+                accountId: selectedAccount.value.accountId,
+                warehouse: selectedWarehouse.value,
+                database: selectedDatabase.value,
+                schema: selectedSchema.value,
                 tables: tblArr.map(t => ({
                     tableName: t.value,
-                    tableDescription: tableDescriptions[t.value] || ''
-                }))
+                    tableDescription: tableDescriptions[t.value] || "",
+                })),
             };
         }
 
-        /* ─── ❹  NEW  MySQL  ──────────────────────────────────────────── */
-        if (selectedDbPlatform === 'MySQL') {
+        // 4. NEW MySQL
+        if (selectedDbPlatform === "MySQL") {
+            // Build mysqlTables array: prefer selectedMysqlTables over selectedMysqlTable
             const tblArr = selectedMysqlTables.length
                 ? selectedMysqlTables
                 : selectedMysqlTable
                     ? [selectedMysqlTable]
                     : [];
 
+            // Validate required MySQL fields - if missing, fallback to empty platform
+            if (!selectedMysqlHost?.value?.id || !selectedMysqlDatabase?.value || !tblArr.length) {
+                return { databasePlatform: "", assetIds: [] };
+            }
+
             return {
-                databasePlatform: 'MySQL',
-                mysqlConfigId: selectedMysqlHost?.value?.id,
-                mysqlDatabase: selectedMysqlDatabase?.value,
-                tables: tblArr.map(t => ({
+                databasePlatform: "MySQL",
+                mysqlConfigId: selectedMysqlHost.value.id,
+                mysqlDatabase: selectedMysqlDatabase.value,
+                mysqlTables: tblArr.map(t => ({
                     tableName: t.value,
-                    tableDescription: tableDescriptions[t.value] || ''
-                }))
+                    tableDescription: tableDescriptions[t.value] || "",
+                })),
             };
         }
 
-        return {};
+        /* ❺ NEW MSSQL (added block) */
+        if (selectedDbPlatform === 'MSSQL') {
+            const tblArr = selectedMssqlTables.length
+                ? selectedMssqlTables
+                : [];
+
+            return {
+                databasePlatform: 'MSSQL',
+                serverName: selectedMssqlServer?.value,
+                username: selectedMssqlServer?.username,
+                database: selectedMssqlDatabase?.value,
+                schema: selectedMssqlSchema?.value,
+                tables: tblArr.map(t => ({
+                    tableName: t.value,
+                    tableDescription: tableDescriptions[t.value] || '',
+                })),
+            };
+        }
+
+        // Default fallback: no platform, no assets
+        return { databasePlatform: "", assetIds: [] };
     }
+
+
 
 
     /* ──────────────────────────────  DOMO CRUD  ────────────────────────────── */
@@ -1495,633 +1666,6 @@ const Dashboards = () => {
     /* ──────────────────────────────  EDIT DASHBOARD  ───────────────────────────────── */
 
 
-    // const editDashboard = async (dashboard) => {
-    //     /* ─────────── 1. hard reset ─────────── */
-    //     setSelectedDataSource('');
-    //     setSelectedDbPlatform('');
-    //     setIsDbPlatformLocked(false);
-
-    //     /* ─────────── 2. fetch dataset meta ─────────── */
-    //     const { data } = await axios.get(
-    //         `${baseURL}/getDatasetInfoById/${dashboard.id}`
-    //     );
-    //     const rows = data.dataset || [];
-    //     const ds = rows[0] || {};
-
-    //     /* ─────────── 3. AI flag (tinyint → bool) ─────────── */
-    //     const aiFlag = Boolean(ds.is_ai_enabled);          // 🆕
-    //     setIsAiEnabled(aiFlag);                            // 🆕
-    //     /* NOTE: all AI hydration happens further down **inside** aiFlag checks */
-
-    //     /* helper to inflate table chips + description map */
-    //     function hydrateMultiTableState(r, tableSetter, descSetter) {
-    //         if (!Array.isArray(r) || !r.length) return;
-    //         const opts = r.map(x => ({ label: x.table_name, value: x.table_name }));
-    //         const descs = Object.fromEntries(
-    //             r.map(x => [x.table_name, x.table_description || ''])
-    //         );
-    //         tableSetter(opts);
-    //         descSetter(descs);
-    //         setSelectedTableForDescription(
-    //             opts.length ? { label: opts[0].label, value: opts[0].value } : null
-    //         );
-    //     }
-
-    //     /* common toggles */
-    //     setIsDashboardEdit(true);
-    //     setDashboardEditId(dashboard.id);
-
-    //     /* helper – Excel/PDF */
-    //     const handleDocumentAsset = (fileType) => {
-    //         setSelectedDataSource('Documents');
-    //         setDocFileType(fileType);
-    //         setExcel({ name: ds.table_name || ds.file_name || 'document' });
-    //         setSelectedDbPlatform('');
-    //         setIsDbPlatformLocked(true);
-    //     };
-
-    //     /* ───────────────────────────── DOMO ─────────────────────────── */
-    //     if (dashboard.dashboard_platform_flag === 0) {
-    //         /* Trusted-attribute block – independent of AI */
-    //         if (dashboard.trusted_attribute === 1) {
-    //             const res = await axios.get(
-    //                 `${baseURL}/getDashboardInfoById/${dashboard.id}`
-    //             );
-    //             const filter = JSON.parse(res.data.dashboard[0].filter_info || '[]');
-    //             if (filter.length) {
-    //                 setTrustedAttributeColumnName(filter[0].column);
-    //                 setTrustedAttributeValue(filter[0].values[0]);
-    //             }
-    //             setExcludeUsers(res.data.exclude_users ?? []);
-    //         }
-
-    //         /* =================  AI-specific hydration  ================= */
-    //         if (aiFlag) {                                   // 🆕 guard
-    //             /* 1. prompts */
-    //             setQueryPrompt(ds.query_prompt ?? '');
-    //             setSummaryPrompt(ds.summary_prompt ?? '');
-    //             setGraphPrompt(ds.graph_prompt ?? '');
-
-    //             /* 2. detect DB platform (or Excel/PDF) */
-    //             const dbPlatform = detectDbPlatform(ds);
-
-    //             if (!dbPlatform) {
-    //                 setSelectedDataSource('');
-    //                 setSelectedDbPlatform('');
-    //                 setIsDbPlatformLocked(false);
-    //             } else {
-    //                 setSelectedDataSource(
-    //                     dbPlatform === 'Excel' || dbPlatform === 'PDF'
-    //                         ? 'Documents'
-    //                         : 'Datasets'
-    //                 );
-    //             }
-
-    //             /* 3-A. Documents (Excel / PDF) */
-    //             if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
-    //                 handleDocumentAsset(dbPlatform);
-    //             }
-    //             /* 3-B. MySQL */
-    //             else if (dbPlatform === 'MySQL') {
-    //                 if (!mysqlHosts.length) await fetchMysqlHosts();
-    //                 const hostOpt = mysqlHosts.find(h => h.value.id === ds.mysql_config_id);
-    //                 setSelectedMysqlHost(hostOpt ?? null);
-
-    //                 if (ds.mysql_database) {
-    //                     const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
-    //                     setSelectedMysqlDatabase(dbOpt);
-    //                     fetchMysqlTables(hostOpt?.value, ds.mysql_database);
-    //                 }
-
-    //                 hydrateMultiTableState(rows, setSelectedMysqlTables, setTableDescriptions);
-
-    //                 /* clear Snowflake UI */
-    //                 setSelectedAccount(null);
-    //                 setSelectedWarehouse(null);
-    //                 setSelectedDatabase(null);
-    //                 setSelectedSchema(null);
-    //                 setSelectedTable(null);
-    //                 setSnowflakeWarehouses([]);
-    //                 setSnowflakeDatabases([]);
-    //                 setSnowflakeSchemas([]);
-    //                 setSnowflakeTables([]);
-
-    //                 setSelectedDbPlatform('MySQL');
-    //                 setIsDbPlatformLocked(true);
-    //             }
-    //             /* 3-C. Snowflake */
-    //             else if (dbPlatform === 'Snowflake') {
-    //                 setSelectedAccount(
-    //                     ds.accountId
-    //                         ? {
-    //                             label: ds.accountId,
-    //                             value: { accountId: ds.accountId, username: ds.sf_username }
-    //                         }
-    //                         : null
-    //                 );
-    //                 setSelectedWarehouse(
-    //                     ds.warehouse_name
-    //                         ? { label: ds.warehouse_name, value: ds.warehouse_name }
-    //                         : null
-    //                 );
-    //                 setSelectedDatabase(
-    //                     ds.dataset ? { label: ds.dataset, value: ds.dataset } : null
-    //                 );
-    //                 setSelectedSchema(
-    //                     ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null
-    //                 );
-
-    //                 hydrateMultiTableState(rows, setSelectedTables, setTableDescriptions);
-
-    //                 setSelectedDbPlatform('Snowflake');
-    //                 setIsDbPlatformLocked(true);
-    //             }
-    //         } // end aiFlag guard
-
-    //         /* 4. core fields (always) */
-    //         setDashboardName(dashboard.dashboard_name);
-    //         setDashboardEmbedId(dashboard.dashboard_embed_id);
-    //         setIsTrustedChecked(dashboard.trusted_attribute === 1);
-    //         setSelectedPlatform('DOMO');
-    //     }
-
-    //     /* ───────────────────── Power BI & Tableau (unchanged) ───────────────────── */
-    //     /* (AI toggle not wired there yet, but you can replicate the same pattern.)   */
-
-    //     /* ─────────────────────────── Power BI ───────────────────────── */
-    //     else if (dashboard.dashboard_platform_flag === 1) {
-    //         /* prompts */
-    //         setQueryPrompt(ds.query_prompt ?? '');
-    //         setSummaryPrompt(ds.summary_prompt ?? '');
-    //         setGraphPrompt(ds.graph_prompt ?? '');
-
-    //         const dbPlatform = detectDbPlatform(ds);
-
-    //         /* 0. nothing configured → unlock modal */
-    //         if (!dbPlatform) {
-    //             setSelectedDataSource('');
-    //             setSelectedDbPlatform('');
-    //             setIsDbPlatformLocked(false);
-    //         }
-    //         /* 1. **Documents** */
-    //         else if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
-    //             handleDocumentAsset(dbPlatform);
-    //         }
-
-    //         /* 2. **MySQL** */
-    //         else if (dbPlatform === 'MySQL') {
-    //             if (!mysqlHosts.length) await fetchMysqlHosts();
-    //             const hostOpt = mysqlHosts.find((h) => h.value.id === ds.mysql_config_id);
-    //             setSelectedMysqlHost(hostOpt ?? null);
-
-    //             if (ds.mysql_database) {
-    //                 const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
-    //                 setSelectedMysqlDatabase(dbOpt);
-    //                 fetchMysqlTables(hostOpt?.value, ds.mysql_database);
-    //             }
-
-    //             /* multi-table hydrate */
-    //             hydrateMultiTableState(rows, setSelectedMysqlTables, setTableDescriptions);
-
-    //             /* clear Snowflake UI */
-    //             setSelectedAccount(null);
-    //             setSelectedWarehouse(null);
-    //             setSelectedDatabase(null);
-    //             setSelectedSchema(null);
-    //             setSelectedTable(null);
-    //             setSnowflakeWarehouses([]);
-    //             setSnowflakeDatabases([]);
-    //             setSnowflakeSchemas([]);
-    //             setSnowflakeTables([]);
-
-    //             setSelectedDbPlatform('MySQL');
-    //             setIsDbPlatformLocked(true);
-    //         }
-
-    //         /* 3. **Snowflake** (default) */
-    //         else {
-    //             setSelectedAccount(
-    //                 ds.accountId
-    //                     ? {
-    //                         label: ds.accountId,
-    //                         value: { accountId: ds.accountId, username: ds.sf_username },
-    //                     }
-    //                     : null
-    //             );
-    //             setSelectedWarehouse(
-    //                 ds.warehouse_name
-    //                     ? { label: ds.warehouse_name, value: ds.warehouse_name }
-    //                     : null
-    //             );
-    //             setSelectedDatabase(
-    //                 ds.dataset ? { label: ds.dataset, value: ds.dataset } : null
-    //             );
-    //             setSelectedSchema(
-    //                 ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null
-    //             );
-
-    //             /* multi-table hydrate */
-    //             hydrateMultiTableState(rows, setSelectedTables, setTableDescriptions);
-
-    //             setSelectedDbPlatform('Snowflake');
-    //             setIsDbPlatformLocked(true);
-    //         }
-
-    //         /* 4. closed- / dynamic-role flags */
-    //         if (dashboard.trusted_attribute === 1) {
-    //             setIsDynamicGroup(true);
-    //             setIsClosedGroup(false);
-    //         } else {
-    //             setIsClosedGroup(true);
-    //             setIsDynamicGroup(false);
-    //             setDashboardRole(dashboard.single_role);
-    //         }
-
-    //         /* core dash fields */
-    //         setPowerbiDashboardName(dashboard.dashboard_name);
-    //         setReportId(dashboard.dashboard_embed_id);
-    //         setWorkspaceId(dashboard.workspace_id);
-    //         setSelectedPlatform('PowerBi');
-    //     }
-
-    //     /* ─────────────────────────── Tableau (unchanged) ────────────── */
-    //     else if (dashboard.dashboard_platform_flag === 2) {
-    //         if (dashboard.trusted_attribute === 1) {
-    //             const res = await axios.get(
-    //                 `${baseURL}/getTableauDashboardInfoById/${dashboard.id}`
-    //             );
-    //             const filter_info = JSON.parse(res.data.dashboard[0].filter_info);
-    //             if (filter_info?.length) {
-    //                 setTableauTrustedAttributeColumnName(filter_info[0].column);
-    //                 setTableauTrustedAttributeValue(filter_info[0].values[0]);
-    //             }
-    //         }
-
-    //         setTableauDashboardName(dashboard.dashboard_name);
-    //         setTableauDashboardEmbedLink(dashboard.dashboard_embed_id);
-    //         setIsTableauTrustedChecked(dashboard.trusted_attribute === 1);
-    //         setSelectedPlatform('Tableau');
-    //     }
-
-    //     /* ─────────── 8. reveal modal ─────────── */
-    //     handleShow();
-    // };
-
-    /**
- * Edit-modal pre-population
- * ––– now IDENTICAL across **DOMO / Power BI / Tableau**
- * ––– AI-aware, multi-table, multi-platform
- */
-    // const editDashboard = async (dashboard) => {
-    //     /* ─────────── 1. HARD RESET ─────────── */
-    //     setSelectedDataSource('');
-    //     setSelectedDbPlatform('');
-    //     setIsDbPlatformLocked(false);
-
-    //     /* ─────────── 2.  FETCH DATASET META ─────────── */
-    //     const { data } = await axios.get(`${baseURL}/getDatasetInfoById/${dashboard.id}`);
-    //     const rows = data.dataset || [];
-    //     const ds = rows[0] || {};
-
-    //     /* ─────────── 3. AI FLAG ─────────── */
-    //     const aiFlag = Boolean(ds.is_ai_enabled);          // tinyint → bool
-    //     setIsAiEnabled(aiFlag);                            // drives ⬆ UI toggle
-
-    //     /* helper → inflate table chips + description map */
-    //     function hydrateMultiTableState(r, tableSetter, descSetter) {
-    //         if (!Array.isArray(r) || !r.length) return;
-    //         const opts = r.map(x => ({ label: x.table_name, value: x.table_name }));
-    //         const descs = Object.fromEntries(r.map(x => [x.table_name, x.table_description || '']));
-    //         tableSetter(opts);
-    //         descSetter(descs);
-    //         setSelectedTableForDescription(
-    //             opts.length ? { label: opts[0].label, value: opts[0].value } : null
-    //         );
-    //     }
-
-    //     /* common toggles */
-    //     setIsDashboardEdit(true);
-    //     setDashboardEditId(dashboard.id);
-
-    //     /* helper – Excel / PDF */
-    //     const handleDocumentAsset = (fileType) => {
-    //         setSelectedDataSource('Documents');
-    //         setDocFileType(fileType);
-    //         setExcel({ name: ds.table_name || ds.file_name || 'document' });
-    //         setSelectedDbPlatform('');
-    //         setIsDbPlatformLocked(true);
-    //     };
-
-    //     /* ─────────────────────────────  DOMO  ───────────────────────────── */
-    //     if (dashboard.dashboard_platform_flag === 0) {
-    //         /* Trusted-attribute block */
-    //         if (dashboard.trusted_attribute === 1) {
-    //             const res = await axios.get(`${baseURL}/getDashboardInfoById/${dashboard.id}`);
-    //             const filter = JSON.parse(res.data.dashboard[0].filter_info || '[]');
-    //             if (filter.length) {
-    //                 setTrustedAttributeColumnName(filter[0].column);
-    //                 setTrustedAttributeValue(filter[0].values[0]);
-    //             }
-    //             setExcludeUsers(res.data.exclude_users ?? []);
-    //         }
-
-    //         /* ==========  AI-specific hydration  ========== */
-    //         if (aiFlag) {
-    //             /* prompts */
-    //             setQueryPrompt(ds.query_prompt ?? '');
-    //             setSummaryPrompt(ds.summary_prompt ?? '');
-    //             setGraphPrompt(ds.graph_prompt ?? '');
-
-    //             /* detect platform */
-    //             const dbPlatform = detectDbPlatform(ds);
-
-    //             if (!dbPlatform) {
-    //                 setSelectedDataSource('');
-    //                 setSelectedDbPlatform('');
-    //                 setIsDbPlatformLocked(false);
-    //             } else {
-    //                 setSelectedDataSource(
-    //                     dbPlatform === 'Excel' || dbPlatform === 'PDF' ? 'Documents' : 'Datasets'
-    //                 );
-    //             }
-
-    //             /*  Documents  */
-    //             if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
-    //                 handleDocumentAsset(dbPlatform);
-    //             }
-    //             /*  MySQL  */
-    //             else if (dbPlatform === 'MySQL') {
-    //                 if (!mysqlHosts.length) await fetchMysqlHosts();
-    //                 const hostOpt = mysqlHosts.find(h => h.value.id === ds.mysql_config_id);
-    //                 setSelectedMysqlHost(hostOpt ?? null);
-
-    //                 if (hostOpt) await fetchMysqlDatabases(hostOpt.value);                       // ⬅ new
-    //                 if (ds.mysql_database) {
-    //                     const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
-    //                     setSelectedMysqlDatabase(dbOpt);
-    //                     await fetchMysqlTables(hostOpt?.value, ds.mysql_database);               // ⬅ new
-    //                 }
-
-    //                 hydrateMultiTableState(rows, setSelectedMysqlTables, setTableDescriptions);
-
-    //                 /* clear Snowflake UI */
-    //                 setSelectedAccount(null);
-    //                 setSelectedWarehouse(null);
-    //                 setSelectedDatabase(null);
-    //                 setSelectedSchema(null);
-    //                 setSelectedTable(null);
-    //                 setSnowflakeWarehouses([]);
-    //                 setSnowflakeDatabases([]);
-    //                 setSnowflakeSchemas([]);
-    //                 setSnowflakeTables([]);
-
-    //                 setSelectedDbPlatform('MySQL');
-    //                 setIsDbPlatformLocked(true);
-    //             }
-    //             /*  Snowflake  */
-    //             else if (dbPlatform === 'Snowflake') {
-    //                 const account = ds.accountId ? { label: ds.accountId, value: { accountId: ds.accountId, username: ds.sf_username } } : null;
-    //                 const warehouse = ds.warehouse_name ? { label: ds.warehouse_name, value: ds.warehouse_name } : null;
-    //                 const database = ds.dataset ? { label: ds.dataset, value: ds.dataset } : null;
-    //                 const schema = ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null;
-
-    //                 setSelectedAccount(account);
-    //                 setSelectedWarehouse(warehouse);
-    //                 setSelectedDatabase(database);
-    //                 setSelectedSchema(schema);
-
-    //                 /* auto-load option lists while selects are disabled */
-    //                 if (account) await fetchWarehouses(account.value);
-    //                 if (warehouse) await fetchDatabases(warehouse.value);
-    //                 if (database) await fetchSchemas(warehouse.value, database.value);
-    //                 if (schema) await fetchTables(warehouse.value, database.value, schema.value);
-
-    //                 hydrateMultiTableState(rows, setSelectedTables, setTableDescriptions);
-
-    //                 setSelectedDbPlatform('Snowflake');
-    //                 setIsDbPlatformLocked(true);
-    //             }
-    //         } /* end aiFlag guard */
-
-    //         /* core DOMO fields */
-    //         setDashboardName(dashboard.dashboard_name);
-    //         setDashboardEmbedId(dashboard.dashboard_embed_id);
-    //         setIsTrustedChecked(dashboard.trusted_attribute === 1);
-    //         setSelectedPlatform('DOMO');
-    //     }
-
-    //     /* ───────────────────────────  POWER BI  ────────────────────────── */
-    //     else if (dashboard.dashboard_platform_flag === 1) {
-    //         /* ===== AI-specific block ===== */
-    //         if (aiFlag) {
-    //             /* prompts */
-    //             setQueryPrompt(ds.query_prompt ?? '');
-    //             setSummaryPrompt(ds.summary_prompt ?? '');
-    //             setGraphPrompt(ds.graph_prompt ?? '');
-
-    //             const dbPlatform = detectDbPlatform(ds);
-
-    //             if (!dbPlatform) {
-    //                 setSelectedDataSource('');
-    //                 setSelectedDbPlatform('');
-    //                 setIsDbPlatformLocked(false);
-    //             } else {
-    //                 setSelectedDataSource(
-    //                     dbPlatform === 'Excel' || dbPlatform === 'PDF' ? 'Documents' : 'Datasets'
-    //                 );
-    //             }
-
-    //             if (!dbPlatform) {
-    //                 setSelectedDataSource('');
-    //                 setSelectedDbPlatform('');
-    //                 setIsDbPlatformLocked(false);
-    //             } else if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
-    //                 handleDocumentAsset(dbPlatform);
-    //             }
-    //             else if (dbPlatform === 'MySQL') {
-    //                 // if (!mysqlHosts.length) await fetchMysqlHosts();
-    //                 const hostOpt = mysqlHosts.find(h => h.value.id === ds.mysql_config_id);
-    //                 setSelectedMysqlHost(hostOpt ?? null);
-
-    //                 if (hostOpt) await fetchMysqlDatabases(hostOpt.value);                       // ⬅ new
-    //                 if (ds.mysql_database) {
-    //                     const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
-    //                     setSelectedMysqlDatabase(dbOpt);
-    //                     await fetchMysqlTables(hostOpt?.value, ds.mysql_database);               // ⬅ new
-    //                 }
-
-    //                 hydrateMultiTableState(rows, setSelectedMysqlTables, setTableDescriptions);
-
-    //                 /* clear Snowflake UI */
-    //                 setSelectedAccount(null);
-    //                 setSelectedWarehouse(null);
-    //                 setSelectedDatabase(null);
-    //                 setSelectedSchema(null);
-    //                 setSelectedTable(null);
-    //                 setSnowflakeWarehouses([]);
-    //                 setSnowflakeDatabases([]);
-    //                 setSnowflakeSchemas([]);
-    //                 setSnowflakeTables([]);
-
-    //                 setSelectedDbPlatform('MySQL');
-    //                 setIsDbPlatformLocked(true);
-    //             }
-    //             else {  /* Snowflake */
-    //                 const account = ds.accountId ? { label: ds.accountId, value: { accountId: ds.accountId, username: ds.sf_username } } : null;
-    //                 const warehouse = ds.warehouse_name ? { label: ds.warehouse_name, value: ds.warehouse_name } : null;
-    //                 const database = ds.dataset ? { label: ds.dataset, value: ds.dataset } : null;
-    //                 const schema = ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null;
-
-    //                 setSelectedAccount(account);
-    //                 setSelectedWarehouse(warehouse);
-    //                 setSelectedDatabase(database);
-    //                 setSelectedSchema(schema);
-
-    //                 if (account) await fetchWarehouses(account.value);              // ⬅ new
-    //                 if (warehouse) await fetchDatabases(warehouse.value);             // ⬅ new
-    //                 if (database) await fetchSchemas(warehouse.value, database.value); // ⬅ new
-    //                 if (schema) await fetchTables(warehouse.value, database.value, schema.value); // ⬅ new
-
-    //                 hydrateMultiTableState(rows, setSelectedTables, setTableDescriptions);
-
-    //                 setSelectedDbPlatform('Snowflake');
-    //                 setIsDbPlatformLocked(true);
-    //             }
-    //         } else {
-    //             /* AI disabled → unlock data-source section */
-    //             setSelectedDataSource('');
-    //             setSelectedDbPlatform('');
-    //             setIsDbPlatformLocked(false);
-    //             setQueryPrompt('');
-    //             setSummaryPrompt('');
-    //             setGraphPrompt('');
-    //         }
-
-    //         /* closed- / dynamic-role flags */
-    //         if (dashboard.trusted_attribute === 1) {
-    //             setIsDynamicGroup(true);
-    //             setIsClosedGroup(false);
-    //         } else {
-    //             setIsClosedGroup(true);
-    //             setIsDynamicGroup(false);
-    //             setDashboardRole(dashboard.single_role);
-    //         }
-
-    //         /* core PBI fields */
-    //         setPowerbiDashboardName(dashboard.dashboard_name);
-    //         setReportId(dashboard.dashboard_embed_id);
-    //         setWorkspaceId(dashboard.workspace_id);
-    //         setSelectedPlatform('PowerBi');
-    //     }
-
-    //     /* ───────────────────────────  TABLEAU  ─────────────────────────── */
-    //     else if (dashboard.dashboard_platform_flag === 2) {
-    //         /* Trusted-attribute section */
-    //         if (dashboard.trusted_attribute === 1) {
-    //             const res = await axios.get(`${baseURL}/getTableauDashboardInfoById/${dashboard.id}`);
-    //             const fi = JSON.parse(res.data.dashboard[0].filter_info || '[]');
-    //             if (fi.length) {
-    //                 setTableauTrustedAttributeColumnName(fi[0].column);
-    //                 setTableauTrustedAttributeValue(fi[0].values[0]);
-    //             }
-    //             setExcludeUsers(res.data.exclude_users ?? []);
-    //         }
-
-    //         /* ===== AI-specific block ===== */
-    //         if (aiFlag) {
-    //             setQueryPrompt(ds.query_prompt ?? '');
-    //             setSummaryPrompt(ds.summary_prompt ?? '');
-    //             setGraphPrompt(ds.graph_prompt ?? '');
-
-    //             const dbPlatform = detectDbPlatform(ds);
-
-    //             if (!dbPlatform) {
-    //                 setSelectedDataSource('');
-    //                 setSelectedDbPlatform('');
-    //                 setIsDbPlatformLocked(false);
-    //             } else {
-    //                 setSelectedDataSource(
-    //                     dbPlatform === 'Excel' || dbPlatform === 'PDF' ? 'Documents' : 'Datasets'
-    //                 );
-    //             }
-
-    //             if (!dbPlatform) {
-    //                 setSelectedDataSource('');
-    //                 setSelectedDbPlatform('');
-    //                 setIsDbPlatformLocked(false);
-    //             } else if (dbPlatform === 'Excel' || dbPlatform === 'PDF') {
-    //                 handleDocumentAsset(dbPlatform);
-    //             }
-    //             else if (dbPlatform === 'MySQL') {
-    //                 if (!mysqlHosts.length) await fetchMysqlHosts();
-    //                 const hostOpt = mysqlHosts.find(h => h.value.id === ds.mysql_config_id);
-    //                 setSelectedMysqlHost(hostOpt ?? null);
-
-    //                 if (hostOpt) await fetchMysqlDatabases(hostOpt.value);                       // ⬅ new
-    //                 if (ds.mysql_database) {
-    //                     const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
-    //                     setSelectedMysqlDatabase(dbOpt);
-    //                     await fetchMysqlTables(hostOpt?.value, ds.mysql_database);               // ⬅ new
-    //                 }
-
-    //                 hydrateMultiTableState(rows, setSelectedMysqlTables, setTableDescriptions);
-
-    //                 /* clear Snowflake UI */
-    //                 setSelectedAccount(null);
-    //                 setSelectedWarehouse(null);
-    //                 setSelectedDatabase(null);
-    //                 setSelectedSchema(null);
-    //                 setSelectedTable(null);
-    //                 setSnowflakeWarehouses([]);
-    //                 setSnowflakeDatabases([]);
-    //                 setSnowflakeSchemas([]);
-    //                 setSnowflakeTables([]);
-
-    //                 setSelectedDbPlatform('MySQL');
-    //                 setIsDbPlatformLocked(true);
-    //             }
-    //             else {  /* Snowflake */
-    //                 const account = ds.accountId ? { label: ds.accountId, value: { accountId: ds.accountId, username: ds.sf_username } } : null;
-    //                 const warehouse = ds.warehouse_name ? { label: ds.warehouse_name, value: ds.warehouse_name } : null;
-    //                 const database = ds.dataset ? { label: ds.dataset, value: ds.dataset } : null;
-    //                 const schema = ds.schema_name ? { label: ds.schema_name, value: ds.schema_name } : null;
-
-    //                 setSelectedAccount(account);
-    //                 setSelectedWarehouse(warehouse);
-    //                 setSelectedDatabase(database);
-    //                 setSelectedSchema(schema);
-
-    //                 if (account) await fetchWarehouses(account.value);              // ⬅ new
-    //                 if (warehouse) await fetchDatabases(warehouse.value);             // ⬅ new
-    //                 if (database) await fetchSchemas(warehouse.value, database.value); // ⬅ new
-    //                 if (schema) await fetchTables(warehouse.value, database.value, schema.value); // ⬅ new
-
-    //                 hydrateMultiTableState(rows, setSelectedTables, setTableDescriptions);
-
-    //                 setSelectedDbPlatform('Snowflake');
-    //                 setIsDbPlatformLocked(true);
-    //             }
-    //         } else {
-    //             /* AI disabled */
-    //             setSelectedDataSource('');
-    //             setSelectedDbPlatform('');
-    //             setIsDbPlatformLocked(false);
-    //             setQueryPrompt('');
-    //             setSummaryPrompt('');
-    //             setGraphPrompt('');
-    //         }
-
-    //         /* core Tableau fields */
-    //         setTableauDashboardName(dashboard.dashboard_name);
-    //         setTableauDashboardEmbedLink(dashboard.dashboard_embed_id);
-    //         setIsTableauTrustedChecked(dashboard.trusted_attribute === 1);
-    //         setSelectedPlatform('Tableau');
-    //     }
-
-    //     /* ───────────  REVEAL MODAL  ─────────── */
-    //     handleShow();
-    // };
-
 
     const editDashboard = async (dashboard) => {
         /* 1. RESET */
@@ -2139,14 +1683,24 @@ const Dashboards = () => {
         setIsAiEnabled(aiFlag);
 
         /* helper → chips + desc map */
-        const hydrateMulti = (r, tableSetter, descSetter) => {
-            if (!r?.length) return;
-            const opts = r.map(x => ({ label: x.table_name, value: x.table_name }));
-            const descs = Object.fromEntries(r.map(x => [x.table_name, x.table_description || '']));
+        // const hydrateMulti = (r, tableSetter, descSetter) => {
+        //     if (!r?.length) return;
+        //     const opts = r.map(x => ({ label: x.table_name, value: x.table_name }));
+        //     const descs = Object.fromEntries(r.map(x => [x.table_name, x.table_description || '']));
+        //     tableSetter(opts);
+        //     descSetter(descs);
+        //     setSelectedTableForDescription(opts[0] ?? null);
+        // };
+
+        const hydrateMulti = (rows, tableSetter, descSetter) => {
+            if (!rows?.length) return;
+            const opts = rows.map(x => ({ label: x.table_name, value: x.table_name }));
+            const descs = Object.fromEntries(rows.map(x => [x.table_name, x.table_description || '']));
             tableSetter(opts);
             descSetter(descs);
             setSelectedTableForDescription(opts[0] ?? null);
         };
+
 
         /* common toggles */
         setIsDashboardEdit(true);
@@ -2204,6 +1758,35 @@ const Dashboards = () => {
                     setSelectedDbPlatform('Snowflake');
                     setIsDbPlatformLocked(true);
                 }
+                else if (dbPlatform === 'MSSQL') {
+                    // Find matching server option to set selectedMssqlServer
+                    const serverOption = mssqlServers.find(s => s.value === ds.serverName);
+
+                    if (serverOption) {
+                        setSelectedMssqlServer(serverOption);
+                        // Fetch databases and then select the saved database
+                        await fetchMssqlDatabases(serverOption);
+                        if (ds.database_name) {
+                            setSelectedMssqlDatabase({ label: ds.database_name, value: ds.database_name });
+                            await fetchMssqlSchemas(serverOption, ds.database_name);
+
+                            if (ds.schema_name) {
+                                setSelectedMssqlSchema({ label: ds.schema_name, value: ds.schema_name });
+                                await fetchMssqlTables(serverOption, ds.database_name, ds.schema_name);
+
+                                if (rows.length) {
+                                    // Hydrate tables and table descriptions, using saved data from 'rows'
+                                    hydrateMulti(rows, setSelectedMssqlTables, setTableDescriptions);
+                                }
+                            }
+                        }
+                    }
+
+                    clearSnowflake(); // Clear Snowflake states, if applicable
+                    setSelectedDbPlatform('MSSQL');
+                    setIsDbPlatformLocked(true);
+                }
+
             }
 
             /* core DOMO */
@@ -2899,12 +2482,21 @@ const Dashboards = () => {
                                                     </button>
 
 
+
+
                                                     <button
                                                         className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
                                                         title="Delete"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setDeleteDashboardObj(dashboard);   // <-- use the dashboard in scope
+                                                            setDeleteModalShow(true);
+                                                        }}
                                                     >
-                                                        <IconTrash rash size={17} />
+                                                        <IconTrash size={17} />
                                                     </button>
+
+
                                                 </div>
 
 
@@ -3333,30 +2925,8 @@ const Dashboards = () => {
                                                                 </div>
 
                                                                 {/* Existing-dataset dropdown */}
-                                                                {/*
-                                                        
-                                                        {datasetMode === 'existing' && (
-                                                            <div>
-                                                                <label className="text-gray-700 font-medium block mb-2">
-                                                                    Select Dataset <span className="text-red-500">*</span>
-                                                                </label>
-                                                                <Select
-                                                                    id="existingDatasetSelect"
-                                                                    options={existingDatasets}            
-                                                                    value={selectedDataset}
-                                                                    onChange={opt => setSelectedDataset(opt)}
-                                                                    isLoading={isDatasetsLoading}
-                                                                    placeholder="Choose a dataset…"
-                                                                    className="react-select-container w-full"
-                                                                    classNamePrefix="react-select"
-                                                                    noOptionsMessage={() =>
-                                                                        isDatasetsLoading ? 'Loading…' : 'No datasets found'
-                                                                    }
-                                                                    isMulti
-                                                                />
-                                                            </div>
-                                                        )}
-                                                        */}
+
+
 
                                                                 {datasetMode === 'existing' && (
                                                                     <>
@@ -3733,6 +3303,142 @@ const Dashboards = () => {
                                                                         </div>
                                                                     </div>
                                                                 )}
+                                                                {/* ========   M S S Q L   (NEW CONFIG)   ======== */}
+                                                                {selectedDbPlatform === 'MSSQL' && datasetMode === 'new' && (
+                                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                                        {/* 1. Server */}
+                                                                        <div>
+                                                                            <label className="text-gray-700 font-medium block mb-2">MsSQL Server <span className="text-red-500">*</span></label>
+                                                                            <Select
+                                                                                id="mssqlServer"
+                                                                                options={mssqlServers}
+                                                                                value={selectedMssqlServer}
+                                                                                onChange={option => {
+                                                                                    setSelectedMssqlServer(option || null);
+                                                                                    setSelectedMssqlDatabase(null);
+                                                                                    setSelectedMssqlSchema(null);
+                                                                                    setSelectedMssqlTables([]);
+                                                                                    setMssqlDatabases([]);
+                                                                                    setMssqlSchemas([]);
+                                                                                    setMssqlTables([]);
+                                                                                    setSelectedTableForDescription(null);
+                                                                                    if (option) fetchMssqlDatabases(option);
+                                                                                }}
+                                                                                isLoading={isMssqlServersLoading}
+                                                                                isClearable
+                                                                                isSearchable
+                                                                                onMenuOpen={fetchMssqlServers}
+                                                                                placeholder="Select a server…"
+                                                                            />
+                                                                        </div>
+                                                                        {/* 2. Database */}
+                                                                        <div>
+                                                                            <label className="text-gray-700 font-medium block mb-2">Database</label>
+                                                                            <Select
+                                                                                id="mssqlDatabase"
+                                                                                options={mssqlDatabases}
+                                                                                value={selectedMssqlDatabase}
+                                                                                isDisabled={!selectedMssqlServer}
+                                                                                onChange={option => {
+                                                                                    setSelectedMssqlDatabase(option || null);
+                                                                                    setSelectedMssqlSchema(null);
+                                                                                    setSelectedMssqlTables([]);
+                                                                                    setMssqlSchemas([]);
+                                                                                    setMssqlTables([]);
+                                                                                    setSelectedTableForDescription(null);
+                                                                                    if (option) fetchMssqlSchemas(selectedMssqlServer, option.value);
+                                                                                }}
+                                                                                isLoading={isMssqlDbLoading}
+                                                                                isClearable
+                                                                                isSearchable
+                                                                                placeholder={selectedMssqlServer ? "Select a database…" : "First select a server"}
+                                                                            />
+                                                                        </div>
+                                                                        {/* 3. Schema */}
+                                                                        <div>
+                                                                            <label className="text-gray-700 font-medium block mb-2">Schema</label>
+                                                                            <Select
+                                                                                id="mssqlSchema"
+                                                                                options={mssqlSchemas}
+                                                                                value={selectedMssqlSchema}
+                                                                                isDisabled={!selectedMssqlDatabase}
+                                                                                onChange={option => {
+                                                                                    setSelectedMssqlSchema(option || null);
+                                                                                    setSelectedMssqlTables([]);
+                                                                                    setMssqlTables([]);
+                                                                                    setSelectedTableForDescription(null);
+                                                                                    if (option) fetchMssqlTables(selectedMssqlServer, selectedMssqlDatabase.value, option.value);
+                                                                                }}
+                                                                                isLoading={isMssqlSchemaLoading}
+                                                                                isClearable
+                                                                                isSearchable
+                                                                                placeholder={selectedMssqlDatabase ? "Select a schema…" : "First select a database"}
+                                                                            />
+                                                                        </div>
+                                                                        {/* 4. Tables (multi) */}
+                                                                        <div className="col-span-1 md:col-span-2">
+                                                                            <label className="text-gray-700 font-medium block mb-2">
+                                                                                Table <span className="text-yellow-500 text-sm">{errorMessage}</span>
+                                                                            </label>
+                                                                            <Select
+                                                                                id="mssqlTableSelect"
+                                                                                options={mssqlTables}
+                                                                                value={selectedMssqlTables}
+                                                                                onChange={opts => handleTablesChange(setSelectedMssqlTables, opts)}
+                                                                                isMulti
+                                                                                closeMenuOnSelect={false}
+                                                                                isClearable
+                                                                                isSearchable
+                                                                                isDisabled={!selectedMssqlSchema}
+                                                                                isLoading={isMssqlTableLoading}
+                                                                                placeholder={selectedMssqlSchema ? "Select one or more…" : "First select a schema"}
+                                                                            />
+                                                                            {/* CHIPS */}
+                                                                            {selectedMssqlTables.length > 0 && (
+                                                                                <div className="flex flex-wrap gap-2 mt-4">
+                                                                                    {selectedMssqlTables.map(t => (
+                                                                                        <div
+                                                                                            key={t.value}
+                                                                                            onClick={() => setSelectedTableForDescription(t)}
+                                                                                            className={`inline-flex items-center px-3 py-1.5 border rounded-md text-sm font-medium shadow-sm cursor-pointer transition
+              ${selectedTableForDescription?.value === t.value
+                                                                                                    ? 'bg-blue-100 border-blue-300 text-blue-800 ring-2 ring-blue-200'
+                                                                                                    : 'bg-gray-100 border-gray-300 text-gray-800 hover:bg-gray-300'}`}
+                                                                                        >
+                                                                                            {t.label}
+                                                                                        </div>
+                                                                                    ))}
+                                                                                </div>
+                                                                            )}
+                                                                        </div>
+                                                                        {/* Table Description */}
+                                                                        <div className="col-span-1 md:col-span-2">
+                                                                            <label className="text-gray-700 font-medium block mb-2">
+                                                                                Table Description
+                                                                            </label>
+                                                                            <textarea
+                                                                                rows={7}
+                                                                                className={`mt-3 block w-full px-4 py-3 text-gray-700 border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 resize-none transition-all
+        ${selectedMssqlTables.length === 0 && 'cursor-not-allowed opacity-60 bg-gray-100'}`}
+                                                                                placeholder={
+                                                                                    selectedTableForDescription
+                                                                                        ? `Enter description for ${selectedTableForDescription.label}…`
+                                                                                        : selectedMssqlTables.length
+                                                                                            ? 'Click a table badge to start writing…'
+                                                                                            : 'Choose a table first…'
+                                                                                }
+                                                                                value={
+                                                                                    selectedTableForDescription
+                                                                                        ? tableDescriptions[selectedTableForDescription.value] || ''
+                                                                                        : ''
+                                                                                }
+                                                                                onChange={handleDescChange}
+                                                                                disabled={selectedMssqlTables.length === 0}
+                                                                            />
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+
                                                             </>
                                                         )}
 
@@ -3752,16 +3458,21 @@ const Dashboards = () => {
                                                                                 value="new"
                                                                                 checked={datasetMode === 'new'}
                                                                                 onChange={() => {
+                                                                                    // Remember the existing-mode data before switching to 'new'
+                                                                                    setExistingDocData({
+                                                                                        selectedDataset: selectedDataset,
+                                                                                    });
                                                                                     setDatasetMode('new');
+                                                                                    // Restore new-upload data (docFileType and excel)
+                                                                                    setDocFileType(newUploadData.docFileType || '');
+                                                                                    setExcel(newUploadData.excel || '');
                                                                                     setSelectedDataset(null);
-                                                                                    setDocFileType('');
-                                                                                    setExcel('');
                                                                                 }}
                                                                             />
                                                                             <span className="ml-2 text-sm text-gray-700">Upload new document</span>
                                                                         </label>
 
-                                                                        {/* Select EXISTING */}
+
                                                                         <label className="inline-flex items-center">
                                                                             <input
                                                                                 type="radio"
@@ -3770,16 +3481,22 @@ const Dashboards = () => {
                                                                                 value="existing"
                                                                                 checked={datasetMode === 'existing'}
                                                                                 onChange={() => {
+                                                                                    // Remember new-upload data before switching to 'existing'
+                                                                                    setNewUploadData({
+                                                                                        docFileType: docFileType,
+                                                                                        excel: excel,
+                                                                                    });
                                                                                     setDatasetMode('existing');
-                                                                                    setSelectedDataset(null);
+                                                                                    // Restore existing document selection
+                                                                                    setSelectedDataset(existingDocData.selectedDataset || null);
+                                                                                    fetchExistingDatasets('Excel');
                                                                                     setDocFileType('');
                                                                                     setExcel('');
-                                                                                    /* lazy-load once per switch */
-                                                                                    fetchExistingDatasets('Excel');          // Excel/PDF live in the Excel asset table
                                                                                 }}
                                                                             />
                                                                             <span className="ml-2 text-sm text-gray-700">Select from configured</span>
                                                                         </label>
+
                                                                     </div>
 
                                                                     {/* Existing-document dropdown */}
