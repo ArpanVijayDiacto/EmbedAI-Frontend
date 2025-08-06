@@ -11,7 +11,7 @@ import { IoAnalytics, IoSettingsOutline, IoTicketOutline } from 'react-icons/io5
 import { IoInformationCircleOutline } from "react-icons/io5";
 
 import { PiWrench } from "react-icons/pi";
-import { LuUser2 } from "react-icons/lu";
+import { LuUser } from "react-icons/lu";
 import { HiOutlineUsers } from "react-icons/hi2";
 import { MdOutlineDashboardCustomize } from "react-icons/md";
 import { MdOutlineAttachEmail } from "react-icons/md";
@@ -27,10 +27,10 @@ import domoLogo from '../../assets/domo.png'
 
 import userIcon from "../../assets/user.png";
 import axios from 'axios';
-import { baseURL } from '../../constants';
+import { baseURL } from '../../constants.js';
 import jwt_decode from "jwt-decode";
 import toast, { Toaster } from 'react-hot-toast';
-import { useTheme } from '../../ThemeContext.js';
+import { useTheme } from '../../ThemeContext.jsx';
 // import CompanyLogo from '../../assets/companyLogo.png'
 
 const Branding = ({notfy}) => {
@@ -475,7 +475,7 @@ const Branding = ({notfy}) => {
                                                     {/* Icon and label */}
                                                     <div className="flex flex-col items-left">
                                                         <div className='flex flex-row gap-1'>
-                                                            <LuUser2 className="w-5 h-5 text-gray-700" />
+                                                            <LuUser className="w-5 h-5 text-gray-700" />
                                                             <span className="mx-2 text-sm font-medium">Manage Users</span>
                                                         </div>
                                                         {/* Description */}

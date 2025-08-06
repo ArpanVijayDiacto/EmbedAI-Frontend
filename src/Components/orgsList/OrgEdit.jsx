@@ -6,7 +6,7 @@ import ClientLogo from "./../../assets/org-logo-3.png";
 import userIcon from "../../assets/user1.png";
 
 import { Link } from 'react-router-dom';
-import { LuLayoutDashboard, LuUser2, LuTable2 } from 'react-icons/lu';
+import { LuLayoutDashboard, LuUser, LuTable2 } from 'react-icons/lu';
 import { MdOutlineEdit } from 'react-icons/md';
 import { PiWrench } from "react-icons/pi";
 import toast from "react-hot-toast";
@@ -18,7 +18,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { styled } from '@mui/material/styles';
-import { useTheme } from '../../ThemeContext.js'; // Import useTheme
+import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
 import { SiAwsorganizations } from "react-icons/si";
 import { HiOutlineUsers } from "react-icons/hi2";
 import Button from '@mui/material/Button';

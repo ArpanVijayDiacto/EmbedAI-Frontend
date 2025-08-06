@@ -22,7 +22,7 @@ import { useSnackbar } from 'notistack';
 import axios from 'axios';
 
 import { baseURL } from '../../constants.js';
-import VisualizationComponent from '../view-dashboard/VisualizationComponent.js';
+import VisualizationComponent from '../view-dashboard/VisualizationComponent.jsx';
 import Profile from "../../assets/man.png";
 import Robot from "../../assets/robot.png";
 

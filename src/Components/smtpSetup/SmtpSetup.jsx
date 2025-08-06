@@ -8,7 +8,7 @@ import { GrConfigure } from "react-icons/gr";
 import { HiOutlineEye, HiOutlineEyeOff } from 'react-icons/hi';
 import { FiEdit } from "react-icons/fi";
 import toast, { Toaster } from 'react-hot-toast';
-import { useTheme } from '../../ThemeContext.js'; // Import useTheme
+import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
 
 const SmtpSetup = () => {
   const { selectedColor } = useTheme();

@@ -8,7 +8,7 @@ import Select from "react-select";
 import { HiOutlineUsers } from "react-icons/hi2";
 import { LuLayoutDashboard } from "react-icons/lu";
 import { LuTable2 } from "react-icons/lu";
-import { LuUser2 } from "react-icons/lu";
+import { LuUser } from "react-icons/lu";
 import { MdOutlineEdit } from "react-icons/md";
 import { PiWrench } from "react-icons/pi";
 import toast from "react-hot-toast";
@@ -23,7 +23,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { styled } from '@mui/material/styles';
 import Button from '@mui/material/Button';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { useTheme } from '../../ThemeContext.js'; // Import useTheme
+import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
 import { FiEdit } from "react-icons/fi";
 
 const StyledDataGrid = styled(DataGrid)({
@@ -1055,7 +1055,7 @@ const EditGroups = () => {
               } bg-transparent sm:px-4 whitespace-nowrap focus:outline-none hover:border-gray-400`}
             onClick={() => handleTabClick('assignedUsers')}
           >
-            <LuUser2 className="w-4 h-4 mx-1 sm:w-5 sm:h-5" />
+            <LuUser className="w-4 h-4 mx-1 sm:w-5 sm:h-5" />
             <span className="mx-1 text-xs sm:text-sm font-medium">
               Assigned Users
             </span>

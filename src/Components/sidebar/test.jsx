@@ -11,7 +11,7 @@ import { LuLayoutDashboard } from 'react-icons/lu';
 import { IoAnalytics, IoSettingsOutline, IoTicketOutline, IoSearchOutline } from 'react-icons/io5';
 import { PiPaintBucket } from 'react-icons/pi';
 import { PiWrench } from "react-icons/pi";
-import { LuUser2 } from "react-icons/lu";
+import { LuUser } from "react-icons/lu";
 import { HiOutlineUsers } from "react-icons/hi2";
 import { MdOutlineDashboardCustomize } from "react-icons/md";
 import { MdOutlineAttachEmail } from "react-icons/md";
@@ -33,7 +33,7 @@ import tableauLogo from '../../assets/tableau.png'
 import powerbiLogo from '../../assets/powerbi.png'
 import domoLogo from '../../assets/domo.png'
 
-import { useTheme } from '../../ThemeContext.js'; // Import useTheme
+import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
 import { DashboardContext } from '../../DashboardContext.js';
 
 const Sidebar = () => {
@@ -199,7 +199,7 @@ const Sidebar = () => {
     //     settings: [
     //         { label: 'Branding', icon: PiPaintBucket, description: `Customize your app's color scheme, logo, and login page banner for a unified brand identity.` },
     //         { label: 'Configure', icon: PiWrench, description: 'Adjust app settings and credentials for importing assets, tailoring functionality to your needs.' },
-    //         { label: 'Manage Users', icon: LuUser2, description: 'Add, edit, or remove users and control their access permissions.' },
+    //         { label: 'Manage Users', icon: LuUser, description: 'Add, edit, or remove users and control their access permissions.' },
     //         { label: 'Manage Groups', icon: HiOutlineUsers, description: 'Organize users into groups and manage group-level permissions.' },
     //         { label: 'Add Dashboards', icon: MdOutlineDashboardCustomize, description: 'Add and manage assets like Dashboards and Tables.' },
     //         { label: 'SMTP Setup', icon: MdOutlineAttachEmail, description: 'Configure email server settings for sending notifications and alerts.' },
@@ -470,7 +470,7 @@ const Sidebar = () => {
         settings: [
             { label: 'Branding', icon: PiPaintBucket, description: `Customize your app's color scheme, logo, and login page banner for a unified brand identity.` },
             { label: 'Configure', icon: PiWrench, description: 'Adjust app settings and credentials for importing assets, tailoring functionality to your needs.' },
-            { label: 'Manage Users', icon: LuUser2, description: 'Add, edit, or remove users and control their access permissions.' },
+            { label: 'Manage Users', icon: LuUser, description: 'Add, edit, or remove users and control their access permissions.' },
             { label: 'Manage Groups', icon: HiOutlineUsers, description: 'Organize users into groups and manage group-level permissions.' },
             { label: 'Add Dashboards', icon: MdOutlineDashboardCustomize, description: 'Add and manage assets like Dashboards and Tables.' },
             { label: 'SMTP Setup', icon: MdOutlineAttachEmail, description: 'Configure email server settings for sending notifications and alerts.' },
@@ -1213,7 +1213,7 @@ const Sidebar = () => {
                                                 } bg-transparent sm:px-4 whitespace-nowrap focus:outline-none hover:border-gray-400`}
                                             onClick={() => handleTabClick('userProfile')}
                                         >
-                                            <LuUser2 className="w-4 h-4 mx-1 sm:w-5 sm:h-5" />
+                                            <LuUser className="w-4 h-4 mx-1 sm:w-5 sm:h-5" />
                                             <span className="mx-1 text-xs sm:text-sm font-medium">
                                                 User Information
                                             </span>

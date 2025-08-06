@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useTheme } from '../../ThemeContext.js'; // Import useTheme
+import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
 
 const About = () => {
     const { selectedColor } = useTheme();

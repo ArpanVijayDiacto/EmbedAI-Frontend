@@ -18,7 +18,7 @@ import { baseURL } from "../../constants.js";
 import jwt_decode from "jwt-decode";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
-import { useTheme } from '../../ThemeContext.js'; // Import useTheme
+import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
 
 const StyledDataGrid = styled(DataGrid)({
   '& .MuiDataGrid-columnHeader': {

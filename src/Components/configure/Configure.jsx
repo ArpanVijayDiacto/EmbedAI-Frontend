@@ -16,7 +16,7 @@ import axios from "axios";
 import { baseURL } from '../../constants.js'
 import { HiOutlineEye, HiOutlineEyeOff } from 'react-icons/hi';
 import toast, { Toaster } from 'react-hot-toast';
-import { useTheme } from '../../ThemeContext.js'; // Import useTheme
+import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
 import { BiNetworkChart } from "react-icons/bi";
 import { TbDatabase } from 'react-icons/tb';
 

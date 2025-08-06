@@ -49,7 +49,7 @@ import { TbMicrophoneOff } from "react-icons/tb";
 import VisualizationComponent from "./VisualizationComponent";
 import { Tooltip } from "@mui/material";
 import { IconInfoCircle, IconX } from "@tabler/icons-react";
-import { useTheme } from '../../ThemeContext.js';
+import { useTheme } from '../../ThemeContext.jsx';
 import { IoChevronBack } from "react-icons/io5";
 
 

@@ -1,35 +1,20 @@
-import { React, useState, useEffect } from 'react'
-import { IoSearchOutline } from "react-icons/io5";
-import { useDebounce } from 'use-debounce';
-import { IoGridOutline } from "react-icons/io5";
-import { IoTrashOutline } from 'react-icons/io5';
-import { IoIosAdd } from "react-icons/io";
-import { BsTable } from "react-icons/bs";
-import { IoEyeOutline } from 'react-icons/io5';
-import { FaUsers, FaRegCalendarAlt } from 'react-icons/fa';
-import { IoShareSocialOutline } from "react-icons/io5";
-import { BiEditAlt } from "react-icons/bi";
 import axios from "axios";
-import { baseURL } from "../../constants";
-import tableauLogo from '../../assets/tableau.png'
-import powerbiLogo from '../../assets/powerbi.png'
-import domoLogo from '../../assets/domo.png'
-import * as XLSX from "xlsx";
-import { useNavigate, useOutletContext } from "react-router-dom";
 import jwt_decode from "jwt-decode";
-import Select, { components, DropdownIndicatorProps } from "react-select";
+import { useEffect, useState } from 'react';
 import { CiBoxList } from "react-icons/ci";
-import { AiOutlinePlusCircle, AiOutlineMinusCircle } from 'react-icons/ai';
+import { FaRegCalendarAlt } from 'react-icons/fa';
+import { IoEyeOutline, IoGridOutline, IoSearchOutline } from "react-icons/io5";
+import { useNavigate } from "react-router-dom";
+import { useDebounce } from 'use-debounce';
+import * as XLSX from "xlsx";
+import { baseURL } from "../../constants";
 
-import { DataGrid, GridActionsCellItem } from '@mui/x-data-grid';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { styled } from '@mui/material/styles';
-import { useTheme } from '../../ThemeContext.js'; // Import useTheme
+import { DataGrid } from '@mui/x-data-grid';
+import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
 
-import Button from '@mui/material/Button';
 import VisibilityIcon from '@mui/icons-material/Visibility';
+import Button from '@mui/material/Button';
 
 const StyledDataGrid = styled(DataGrid)({
     '& .MuiDataGrid-columnHeader': {

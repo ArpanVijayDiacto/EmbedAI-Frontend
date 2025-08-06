@@ -48,7 +48,7 @@ import {
 } from '@tabler/icons-react';
 
 /* ─────────────── Project modules ───────────── */
-import { useTheme } from '../../ThemeContext.js';
+import { useTheme } from '../../ThemeContext.jsx';
 import { baseURL } from '../../constants';
 
 /* ───────────────── Assets ───────────────────── */

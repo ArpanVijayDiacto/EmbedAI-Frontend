@@ -15,7 +15,7 @@ import toast from "react-hot-toast";
 import * as XLSX from "xlsx";
 import { useNavigate } from "react-router-dom";
 import { FiTrash2 } from "react-icons/fi";
-import { useTheme } from '../../ThemeContext.js'; // Import useTheme
+import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
 import Switch from '@mui/material/Switch';
 import Button from '@mui/material/Button';
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';

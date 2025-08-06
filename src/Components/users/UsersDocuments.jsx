@@ -17,7 +17,7 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import Select from 'react-select';
 
 /* ─────────────── Project modules ───────────── */
-import { useTheme } from '../../ThemeContext.js';
+import { useTheme } from '../../ThemeContext.jsx';
 import { baseURL } from '../../constants';
 
 /* ───────────────────  Icons  ────────────────── */

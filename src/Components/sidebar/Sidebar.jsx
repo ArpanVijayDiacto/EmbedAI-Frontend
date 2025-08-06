@@ -13,7 +13,7 @@ import userIcon from '../../assets/user.png';
 import { baseURL } from '../../constants.js';
 
 import {
-    LuLayoutDashboard, LuChevronsLeft, LuChevronsRight, LuUser2
+    LuLayoutDashboard, LuChevronsLeft, LuChevronsRight, LuUser
 } from 'react-icons/lu';
 import {
     IoAnalytics, IoSettingsOutline, IoTicketOutline, IoSearchOutline,
@@ -37,7 +37,7 @@ import {
 } from 'react-router-dom';
 import { useDebounce } from 'use-debounce';
 
-import { useTheme } from '../../ThemeContext.js';
+import { useTheme } from '../../ThemeContext.jsx';
 
 //───────────────────────────────────────────────────────────────
 //  Helpers / constants
@@ -123,7 +123,7 @@ const Sidebar = ({ reRenderSidebar }) => {
     const SETTINGS_BASE = [
         { label: 'Branding', icon: PiPaintBucket, description: 'Customize your brand.', roles: [ROLES.SUPER, ROLES.ADMIN] },
         { label: 'Configure', icon: PiWrench, description: 'Adjust app settings.', roles: [ROLES.SUPER, ROLES.ADMIN] },
-        { label: 'Manage Users', icon: LuUser2, description: 'User management.', roles: [ROLES.SUPER, ROLES.ADMIN] },
+        { label: 'Manage Users', icon: LuUser, description: 'User management.', roles: [ROLES.SUPER, ROLES.ADMIN] },
         { label: 'Manage Groups', icon: HiOutlineUsers, description: 'Group management.', roles: [ROLES.SUPER, ROLES.ADMIN] },
         { label: 'Add Assets', icon: MdOutlineDashboardCustomize, description: 'Add dashboards.', roles: [ROLES.SUPER, ROLES.ADMIN] },
         { label: 'SMTP Setup', icon: MdOutlineAttachEmail, description: 'Email server.', roles: [ROLES.SUPER, ROLES.ADMIN] }
@@ -477,7 +477,7 @@ const Sidebar = ({ reRenderSidebar }) => {
                                         ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
                                         : 'text-gray-700 border-b-2 border-transparent'}`}
                                     onClick={() => setProfileTab('userProfile')}>
-                                    <LuUser2 className="w-4 h-4 mr-1" /> User Information
+                                    <LuUser className="w-4 h-4 mr-1" /> User Information
                                 </button>
                                 <button
                                     className={`h-10 px-4 -mb-px flex items-center ${profileTab === 'assignedDashboardsAndGroups'

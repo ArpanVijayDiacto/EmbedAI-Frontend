@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { LuLayoutDashboard, LuUser2, LuTable2 } from 'react-icons/lu';
+import { LuLayoutDashboard, LuUser, LuTable2 } from 'react-icons/lu';
 import { MdOutlineEdit } from 'react-icons/md';
 import { PiWrench } from "react-icons/pi";
 import axios from "axios";
@@ -14,7 +14,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { styled } from '@mui/material/styles';
-import { useTheme } from '../../ThemeContext.js'; // Import useTheme
+import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
 
 const StyledDataGrid = styled(DataGrid)({
   '& .MuiDataGrid-columnHeader': {
@@ -302,13 +302,30 @@ const EditUsers = () => {
     setFilterArray([...some_array]);
   }
 
+  // function handleChangeValue(event, i) {
+  //   const some_array = [...filterArray];
+  //   if (event.key === "Enter") {
+  //     event.preventDefault();
+  //     some_array[i].values.push(event.target.value);
+  //     setFilterArray([...some_array]);
+  //     ref.current.value = "";
+  //   }
+  // }
+
   function handleChangeValue(event, i) {
     const some_array = [...filterArray];
     if (event.key === "Enter") {
       event.preventDefault();
       some_array[i].values.push(event.target.value);
       setFilterArray([...some_array]);
-      ref.current.value = "";
+
+      // Safely clear the input value
+      if (ref.current) {
+        ref.current.value = "";
+      } else {
+        // If ref.current is null, we can clear the input value directly from the event target
+        event.target.value = "";
+      }
     }
   }
 
@@ -609,7 +626,7 @@ const EditUsers = () => {
 
 
   return (
-    <>
+    <div className="py-8 px-10">
       <label className="px-3 text-sm text-gray-900 capitalize py-1 flex items-center overflow-x-auto whitespace-nowrap">
         <Link to={'/dashboard/settings/manage-users'} className="text-gray-600 hover:underline">
           User Details
@@ -635,7 +652,7 @@ const EditUsers = () => {
               } bg-transparent sm:px-4 whitespace-nowrap focus:outline-none hover:border-gray-400`}
             onClick={() => handleTabClick('userInformation')}
           >
-            <LuUser2 className="w-4 h-4 mx-1 sm:w-5 sm:h-5" />
+            <LuUser className="w-4 h-4 mx-1 sm:w-5 sm:h-5" />
             <span className="mx-1 text-xs sm:text-sm font-medium">
               User Information
             </span>
@@ -717,40 +734,6 @@ const EditUsers = () => {
                   <p className="mt-2 text-base text-gray-900">{location}</p>
                 </div>
               </div>
-              {/* <div className="grid grid-cols-2 gap-6">
-                <div>
-                  <h3 className="text-xs font-semibold text-gray-500">First Name</h3>
-                  <p className="mt-2 text-base text-gray-900">Rajat</p>
-                </div>
-                <div>
-                  <h3 className="text-xs font-semibold text-gray-500">Last Name</h3>
-                  <p className="mt-2 text-base text-gray-900">Test</p>
-                </div>
-                <div>
-                  <h3 className="text-xs font-semibold text-gray-500">Job Title</h3>
-                  <p className="mt-2 text-base text-gray-900">Senior SE</p>
-                </div>
-                <div>
-                  <h3 className="text-xs font-semibold text-gray-500">Role</h3>
-                  <p className="mt-2 text-base text-gray-900">User</p>
-                </div>
-                <div>
-                  <h3 className="text-xs font-semibold text-gray-500">E-mail</h3>
-                  <p className="mt-2 text-base text-gray-900">123@gmail.com</p>
-                </div>
-                <div>
-                  <h3 className="text-xs font-semibold text-gray-500">Phone Number</h3>
-                  <p className="mt-2 text-base text-gray-900">1234567890</p>
-                </div>
-                <div>
-                  <h3 className="text-xs font-semibold text-gray-500">Department</h3>
-                  <p className="mt-2 text-base text-gray-900">Sales</p>
-                </div>
-                <div>
-                  <h3 className="text-xs font-semibold text-gray-500">Location (Optional)</h3>
-                  <p className="mt-2 text-base text-gray-900">Chennai</p>
-                </div>
-              </div>  */}
             </div>
           </>
         )}
@@ -1092,7 +1075,7 @@ const EditUsers = () => {
                           {error && (
                             <p className="text-red-500 text-sm mb-2">{error}</p>
                           )}
-                          <div className="flex flex-wrap gap-2 mt-2">
+                          {/* <div className="flex flex-wrap gap-2 mt-2">
                             {filterArray && filterArray.length && filterArray[i]?.values?.map((v, valueIndex) => (
                               <span
                                 key={`${i}-${valueIndex}`}
@@ -1113,7 +1096,30 @@ const EditUsers = () => {
                             onClick={() => removeFilterObject(i)}
                           >
                             Remove Filter
-                          </button>
+                          </button> */}
+
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            {filterArray && filterArray.length && filterArray[i]?.values?.map((v) => {
+                              return (
+                                <div className="flex items-center bg-gray-50 rounded px-3 py-1 text-sm">
+                                  <span className="text-black mr-1">{v}</span>
+                                  <CiCircleRemove
+                                    className="w-5 h-5 text-red-500 hover:text-red-700 cursor-pointer"
+                                    onClick={() => removeValues(v, i)}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div className="mt-2 text-red-500 hover:text-red-700 cursor-pointer">
+                            <span
+                              className="pb-1"
+                              onClick={() => removeFilterObject(i)}
+                            >
+                              Remove Filter
+                            </span>
+                          </div>
                         </div>
                       ))
                     }
@@ -1155,7 +1161,7 @@ const EditUsers = () => {
                           {error && (
                             <p className="text-red-500 text-sm mb-2">{error}</p>
                           )}
-                          <div className="flex flex-wrap gap-2 mt-2">
+                          {/* <div className="flex flex-wrap gap-2 mt-2">
                             {filterArray && filterArray.length && filterArray[i]?.values?.map((v, valueIndex) => (
                               <span
                                 key={`${i}-${valueIndex}`}
@@ -1176,7 +1182,30 @@ const EditUsers = () => {
                             onClick={() => removeFilterObject(i)}
                           >
                             Remove Filter
-                          </button>
+                          </button> */}
+
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            {filterArray && filterArray.length && filterArray[i]?.values?.map((v) => {
+                              return (
+                                <div className="flex items-center bg-gray-50 rounded px-3 py-1 text-sm">
+                                  <span className="text-black mr-1">{v}</span>
+                                  <CiCircleRemove
+                                    className="w-5 h-5 text-red-500 hover:text-red-700 cursor-pointer"
+                                    onClick={() => removeValues(v, i)}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div className="mt-2 text-red-500 hover:text-red-700 cursor-pointer">
+                            <span
+                              className="pb-1"
+                              onClick={() => removeFilterObject(i)}
+                            >
+                              Remove Filter
+                            </span>
+                          </div>
                         </div>
                       ))
                     }
@@ -1199,7 +1228,7 @@ const EditUsers = () => {
                               />
 
                             </div>
-                            <div className="flex-shrink-0">
+                            {/* <div className="flex-shrink-0">
                               {filterArray && filterArray.length && filterArray[i]?.values?.map((v) => (
                                 <span
                                   className="blue-pills"
@@ -1215,12 +1244,12 @@ const EditUsers = () => {
                               >
                                 <CiCircleRemove className="w-6 h-6" />
                               </span>
-                            </div>
+                            </div> */}
                           </div>
                           {error && (
                             <p className="text-red-500 text-sm mb-2">{error}</p>
                           )}
-                          <div className="flex flex-wrap gap-2 mt-2">
+                          {/* <div className="flex flex-wrap gap-2 mt-2">
                             {filterArray && filterArray.length && filterArray[i]?.values?.map((v, valueIndex) => (
                               <span
                                 key={`${i}-${valueIndex}`}
@@ -1241,7 +1270,30 @@ const EditUsers = () => {
                             onClick={() => removeFilterObject(i)}
                           >
                             Remove Filter
-                          </button>
+                          </button> */}
+
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            {filterArray && filterArray.length && filterArray[i]?.values?.map((v) => {
+                              return (
+                                <div className="flex items-center bg-gray-50 rounded px-3 py-1 text-sm">
+                                  <span className="text-black mr-1">{v}</span>
+                                  <CiCircleRemove
+                                    className="w-5 h-5 text-red-500 hover:text-red-700 cursor-pointer"
+                                    onClick={() => removeValues(v, i)}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div className="mt-2 text-red-500 hover:text-red-700 cursor-pointer">
+                            <span
+                              className="pb-1"
+                              onClick={() => removeFilterObject(i)}
+                            >
+                              Remove Filter
+                            </span>
+                          </div>
                         </div>
                       ))
                     }
@@ -1336,7 +1388,7 @@ const EditUsers = () => {
 
 
       </div>
-    </>
+    </div>
   );
 };
 
