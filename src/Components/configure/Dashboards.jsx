@@ -470,9 +470,23 @@ const Dashboards = () => {
                 setAssetGroups(grpOpts);
                 setExistingDatasets([]);
                 /* (optional) pre-select first group */
-                if (grpOpts.length) handleGroupPick(grpOpts[0]);
-                // not used for datasets any more
-                return;                           // 🔚
+                // if (grpOpts.length) handleGroupPick(grpOpts[0]);
+                // // not used for datasets any more
+                // return;                           // 🔚
+
+                if (grpOpts.length) {
+                    const first = grpOpts[0];
+                    setSelectedAssetGroup(first);
+
+                    // build rows directly from fresh 'data' / 'map', not assetsRaw (which is stale right now)
+                    const rows = map[first.value] || [];
+                    const tblOpts = rows.map(r => ({
+                        label: r.table_name,
+                        value: r, // keep your current shape
+                    }));
+                    setAssetTables(tblOpts);
+                }
+                return; // 🔚
             }
 
             /* ──────────────────────────────────────────────────────────────
@@ -1137,6 +1151,134 @@ const Dashboards = () => {
     /* ──────────────────────────────  DOMO CRUD  ────────────────────────────── */
 
 
+    // function saveDashboardInfo() {
+    //     /* ─────────────── EXCEL fast-path ─────────────── */
+    //     const excelSelected =
+    //         selectedDataSource === 'Documents' && docFileType === 'Excel';
+
+    //     if (excelSelected) {
+    //         /* basic form-validation */
+    //         const err = {};
+    //         if (!dashboardName) err.dashboardName = 'Dashboard Name is mandatory';
+    //         if (!dashboardEmbedId) err.dashboardEmbedId = 'Dashboard Embed Id is mandatory';
+    //         if (!excel) err.FileNotFound = 'Please select an Excel file.';
+    //         if (Object.keys(err).length) { setFormError(err); return; }
+
+    //         const fd = new FormData();
+    //         fd.append('excel', excel);
+    //         fd.append('dashboardName', dashboardName);
+    //         fd.append('dashboardEmbedId', dashboardEmbedId);
+    //         fd.append('databasePlatform', 'Excel');
+    //         fd.append('queryPrompt', queryPrompt ?? '');
+    //         fd.append('summaryPrompt', summaryPrompt ?? '');
+    //         fd.append('graphPrompt', graphPrompt ?? '');
+    //         fd.append('ai_is_enabled', isAiEnabled ? 1 : 0);
+
+    //         axios
+    //             .post(`${baseURL}/saveDashboardDetails`, fd)
+    //             .then((response) => {
+    //                 if (response.data.message?.includes('already')) {
+    //                     alert('Dashboard with same Embed Id already exists.');
+    //                     return;
+    //                 }
+    //                 const insertId = response.data.insertId;
+    //                 axios.post(`${baseURL}/logAdminEvent`, {
+    //                     eventType: 'dashboard saved',
+    //                     info: `dashboardId = ${insertId}`,
+    //                 });
+    //                 setAction({ action: 'Dashboard Added', value: dashboardEmbedId });
+    //                 getDashboards();
+    //                 handleDashboardModalClose();
+    //             })
+    //             .catch(console.error);
+
+    //         return; // Excel flow handled
+    //     }
+
+    //     /* ─────────────── ORIGINAL LOGIC (Snowflake/MySQL) ─────────────── */
+    //     if (isTrustedChecked) {
+    //         /* …unchanged trusted-attribute branch… */
+    //         if (dashboardName && dashboardEmbedId && trustedAttributeColumnName) {
+    //             setFormError({});
+    //             axios
+    //                 .post(`${baseURL}/saveDashboardDetailsWithAttributes`, {
+    //                     dashboardName,
+    //                     dashboardEmbedId,
+    //                     trustedAttributeColumnName,
+    //                     trustedAttributeValue: trustedAttributeValue?.length
+    //                         ? trustedAttributeValue
+    //                         : 'Email',
+    //                     excludeUsers,
+    //                     datasetId,
+    //                     queryPrompt,
+    //                     summaryPrompt,
+    //                     graphPrompt,
+    //                 })
+    //                 .then((response) => {
+    //                     if (response.data.message === 'Dashboard already exixts') {
+    //                         alert('Dashboard with same Embed Id already exists.');
+    //                     } else {
+    //                         const insertId = response.data.insertId;
+    //                         axios.post(`${baseURL}/logAdminEvent`, {
+    //                             eventType: 'dashboard saved',
+    //                             info: `dashboardId = ${insertId}`,
+    //                         });
+    //                         setAction({ action: 'Dashboard Added', value: dashboardEmbedId });
+    //                         getDashboards();
+    //                         handleDashboardModalClose();
+    //                         setReRenderSidebar((prev) => !prev);
+    //                     }
+    //                 })
+    //                 .catch(console.error);
+    //         } else {
+    //             const err = {};
+    //             if (!dashboardName) err.dashboardName = 'Dashboard Name is mandatory';
+    //             if (!dashboardEmbedId)
+    //                 err.dashboardEmbedId = 'Dashboard Embed Id is mandatory';
+    //             if (!trustedAttributeColumnName)
+    //                 err.trustedAttributeColumnName =
+    //                     'Trusted Attribute Column Name is mandatory';
+    //             setFormError(err);
+    //         }
+    //     } else {
+    //         /* …unchanged non-trusted branch… */
+    //         if (dashboardName && dashboardEmbedId) {
+    //             setFormError({});
+    //             axios
+    //                 .post(`${baseURL}/saveDashboardDetails`, {
+    //                     dashboardName,
+    //                     dashboardEmbedId,
+    //                     queryPrompt,
+    //                     summaryPrompt,
+    //                     graphPrompt,
+    //                     ai_is_enabled: isAiEnabled ? 1 : 0,
+    //                     ...buildDbPayload(),
+    //                 })
+    //                 .then((response) => {
+    //                     if (response.data.message === 'Dashboard already exixts') {
+    //                         alert('Dashboard with same Embed Id already exists.');
+    //                     } else {
+    //                         const insertId1 = response.data.insertId;
+    //                         axios.post(`${baseURL}/logAdminEvent`, {
+    //                             eventType: 'dashboard saved',
+    //                             info: `dashboardId = ${insertId1}`,
+    //                         });
+    //                         setAction({ action: 'Dashboard Added', value: dashboardEmbedId });
+    //                         getDashboards();
+    //                         handleDashboardModalClose();
+    //                     }
+    //                 })
+    //                 .catch(console.error);
+    //         } else {
+    //             const err = {};
+    //             if (!dashboardName) err.dashboardName = 'Dashboard Name is mandatory';
+    //             if (!dashboardEmbedId)
+    //                 err.dashboardEmbedId = 'Dashboard Embed Id is mandatory';
+    //             setFormError(err);
+    //         }
+    //     }
+    // }
+
     function saveDashboardInfo() {
         /* ─────────────── EXCEL fast-path ─────────────── */
         const excelSelected =
@@ -1181,9 +1323,9 @@ const Dashboards = () => {
             return; // Excel flow handled
         }
 
-        /* ─────────────── ORIGINAL LOGIC (Snowflake/MySQL) ─────────────── */
+        /* ─────────────── Snowflake/MySQL/MSSQL (and existing assets) ─────────────── */
         if (isTrustedChecked) {
-            /* …unchanged trusted-attribute branch… */
+            // 🔸 now also send AI flags + DB payload
             if (dashboardName && dashboardEmbedId && trustedAttributeColumnName) {
                 setFormError({});
                 axios
@@ -1196,9 +1338,13 @@ const Dashboards = () => {
                             : 'Email',
                         excludeUsers,
                         datasetId,
-                        queryPrompt,
-                        summaryPrompt,
-                        graphPrompt,
+                        // AI bits (same as non-trusted branch)
+                        queryPrompt: queryPrompt ?? '',
+                        summaryPrompt: summaryPrompt ?? '',
+                        graphPrompt: graphPrompt ?? '',
+                        ai_is_enabled: isAiEnabled ? 1 : 0,
+                        // DB payload (handles existing/new Snowflake/MySQL/MSSQL)
+                        ...buildDbPayload(),
                     })
                     .then((response) => {
                         if (response.data.message === 'Dashboard already exixts') {
@@ -1227,7 +1373,7 @@ const Dashboards = () => {
                 setFormError(err);
             }
         } else {
-            /* …unchanged non-trusted branch… */
+            // …unchanged non-trusted branch…
             if (dashboardName && dashboardEmbedId) {
                 setFormError({});
                 axios
@@ -2845,23 +2991,7 @@ const Dashboards = () => {
                                                                     <label className="text-gray-700 font-medium block mb-2">
                                                                         Select Platform <span className="text-red-500">*</span>
                                                                     </label>
-                                                                    {/* <Select
-                                                                id="dbPlatformSelect"
-                                                                options={tablePlatforms}                            
-                                                                value={tablePlatforms.find(p => p.value === selectedDbPlatform) || null}
-                                                               
-                                                                onChange={opt => {
-                                                                    const platform = opt?.value || '';
-                                                                    setSelectedDbPlatform(platform);
-                                                                    setDatasetMode('new');
-                                                                    setSelectedDataset(null);
-                                                                    setExistingDatasets([]);        
-                                                                }}
-                                                                isDisabled={dbCfgLocked || dsLocked}
-                                                                placeholder="Choose a database platform…"
-                                                                className="react-select-container w-full"
-                                                                classNamePrefix="react-select"
-                                                            /> */}
+
                                                                     <Select
                                                                         id="dbPlatformSelect"
                                                                         options={tablePlatforms}
@@ -6044,7 +6174,6 @@ const Dashboards = () => {
 }
 
 export default Dashboards
-
 
 
 
