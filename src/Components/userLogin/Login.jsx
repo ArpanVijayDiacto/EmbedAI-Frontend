@@ -159,7 +159,6 @@ const Login = () => {
                                     </div>
                                 )}
                             </div>
-                            <div className='p-7 w-full bg-gray-300 rounded'>Hello</div>
                             <div className="mt-6">
                                 <form onSubmit={logIn}>
                                     {/* <div>

@@ -1,208 +1,111 @@
-@import "tailwindcss";
-@config "../tailwind.config.js";
-/* Background Colors */
-@source inline("bg-{slate,red,orange,amber,yellow,lime,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,fuchsia,pink,rose,diactoGold,universalYellow}-{50,100,200,300,400,500,600,700,800,900}");
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-/* Text Colors */
-@source inline("text-{slate,red,orange,amber,yellow,lime,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,fuchsia,pink,rose,diactoGold,universalYellow}-{50,100,200,300,400,500,600,700,800,900}");
+@layer components {
 
-/* Border Colors */
-@source inline("border-{slate,red,orange,amber,yellow,lime,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,fuchsia,pink,rose,diactoGold,universalYellow}-{50,100,200,300,400,500,600,700,800,900}");
+    /* Background Gradient for Buttons */
+    .bg-gradient-app {
+        background-image: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
+        transition: background-image 0.3s ease;
+        border-top-right-radius: 3px;
+        border-top-left-radius: 3px;
+    }
 
-/* Ring Colors */
-@source inline("ring-{slate,red,orange,amber,yellow,lime,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,fuchsia,pink,rose,diactoGold,universalYellow}-{50,100,200,300,400,500,600,700,800,900}");
+    /* Define a distinctly different gradient for hover */
+    .hover-gradient-bg:hover {
+        background-image: linear-gradient(90deg, #9360ff 0%, #009Eff 100%) !important;
+        transition: background-image 0.3s ease;
+    }
 
-/* Hover Variants for text, bg, and border */
-@source inline("{hover:,}text-{slate,red,orange,amber,yellow,lime,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,fuchsia,pink,rose,diactoGold,universalYellow}-{400,500,600,700,800,900}");
-@source inline("{hover:,}bg-{slate,red,orange,amber,yellow,lime,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,fuchsia,pink,rose,diactoGold,universalYellow}-{400,500,600,700,800,900}");
-@source inline("{hover:,}border-{slate,red,orange,amber,yellow,lime,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,fuchsia,pink,rose,diactoGold,universalYellow}-{400,500,600,700,800,900}");
+    /* Create a new class that can be directly applied */
+    .btn-with-hover-effect {
+        @apply hover:hover-gradient-bg;
+    }
 
-/* Focus variant for ring */
-@source inline("{focus:}ring-{slate,red,orange,amber,yellow,lime,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,fuchsia,pink,rose,diactoGold,universalYellow}-{50,100,200,300,400,500,600,700,800,900}");
+    /* New second hover gradient class with transparent shades */
+    .hover-gradient-alt:hover {
+        background: linear-gradient(90deg, rgba(0, 158, 255, 0.20) 0%, rgba(147, 96, 255, 0.20) 100%);
+    }
 
-/* @component bg-gradient-app {
-    background-image: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-    transition: background-image 0.3s ease;
-    border-top-right-radius: 3px;
-    border-top-left-radius: 3px;
+    /* Apply directive for the second hover effect */
+    .btn-with-alt-hover-effect {
+        @apply hover:hover-gradient-alt;
+    }
+
+    /* Gradient Background for image */
+    .bg-gradient-image {
+        background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
+
+    }
+
+    /* Gradient Text for Headings */
+    .gradient-text {
+        background: linear-gradient(90deg, #009Eff 0%, #9360ff 50%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    /* Gradient Border Wrapper - Button style (fully rounded) */
+    .gradient-border {
+        display: inline-flex;
+        /* Use flex to easily manage inner content */
+        align-items: center;
+        justify-content: center;
+        padding: 2px;
+        border-radius: 9999px;
+        /* Fully rounded */
+        background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
+    }
+
+    .gradient-border-wrapper {
+        display: inline-block;
+        padding: 2px;
+        border-radius: 9999px;
+        /* Fully rounded */
+        background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
+    }
+
+    .gradient-border-inner {
+        border-radius: inherit;
+        background: white;
+        /* Or your desired inner background */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* NEW: Dropdown Gradient Border styles with smaller border radius */
+    .dropdown-gradient-wrapper {
+        display: inline-block;
+        padding: 1px;
+        border-radius: 6px;
+        /* Smaller radius for dropdowns */
+        background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
+    }
+
+    .dropdown-gradient-inner {
+        border-radius: 5px;
+        /* Slightly smaller to fit inside wrapper */
+        background: white;
+        display: flex;
+        width: 100%;
+    }
+
+    /* For dropdown menu with gradient border */
+    .dropdown-menu-gradient {
+        border-radius: 6px;
+        padding: 1px;
+        background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
+    }
+
+    .dropdown-menu-inner {
+        border-radius: 5px;
+        background: white;
+        width: 100%;
+    }
 }
-
-@component hover-gradient-bg:hover {
-    background-image: linear-gradient(90deg, #9360ff 0%, #009Eff 100%) !important;
-    transition: background-image 0.3s ease;
-}
-
-@component btn-with-hover-effect {
-    @apply hover:hover-gradient-bg;
-}
-
-@component hover-gradient-alt:hover {
-    background: linear-gradient(90deg, rgba(0, 158, 255, 0.20) 0%, rgba(147, 96, 255, 0.20) 100%);
-}
-
-@component btn-with-alt-hover-effect {
-    @apply hover:hover-gradient-alt;
-}
-
-@component bg-gradient-image {
-    background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-}
-
-@component gradient-text {
-    background: linear-gradient(90deg, #009Eff 0%, #9360ff 50%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
-
-@component gradient-border {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 2px;
-    border-radius: 9999px;
-    background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-}
-
-@component gradient-border-wrapper {
-    display: inline-block;
-    padding: 2px;
-    border-radius: 9999px;
-    background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-}
-
-@component gradient-border-inner {
-    border-radius: inherit;
-    background: white;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-@component dropdown-gradient-wrapper {
-    display: inline-block;
-    padding: 1px;
-    border-radius: 6px;
-    background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-}
-
-@component dropdown-gradient-inner {
-    border-radius: 5px;
-    background: white;
-    display: flex;
-    width: 100%;
-}
-
-@component dropdown-menu-gradient {
-    border-radius: 6px;
-    padding: 1px;
-    background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-}
-
-@component dropdown-menu-inner {
-    border-radius: 5px;
-    background: white;
-    width: 100%;
-} */
-
- @component bg-gradient-app {
-  background-image: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-  transition: background-image 0.3s ease;
-  border-top-right-radius: 3px;
-  border-top-left-radius: 3px;
-}
-
-@component hover-gradient-bg {
-  background-image: linear-gradient(90deg, #9360ff 0%, #009Eff 100%) !important;
-  transition: background-image 0.3s ease;
-}
-
-@component btn-with-hover-effect {
-  background-image: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-  transition: background-image 0.3s ease;
-  border-top-right-radius: 3px;
-  border-top-left-radius: 3px;
-}
-
-@component btn-with-hover-effect:hover {
-  background-image: linear-gradient(90deg, #9360ff 0%, #009Eff 100%) !important;
-}
-
-@component hover-gradient-alt {
-  background: linear-gradient(90deg, rgba(0, 158, 255, 0.20) 0%, rgba(147, 96, 255, 0.20) 100%);
-}
-
-@component btn-with-alt-hover-effect {
-  background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-  transition: background 0.3s ease;
-}
-
-@component btn-with-alt-hover-effect:hover {
-  background: linear-gradient(90deg, rgba(0, 158, 255, 0.20) 0%, rgba(147, 96, 255, 0.20) 100%);
-}
-
-@component bg-gradient-image {
-  background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-}
-
-@component gradient-text {
-  background: linear-gradient(90deg, #009Eff 0%, #9360ff 50%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-@component gradient-border {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  border-radius: 9999px;
-  background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-}
-
-@component gradient-border-wrapper {
-  display: inline-block;
-  padding: 2px;
-  border-radius: 9999px;
-  background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-}
-
-@component gradient-border-inner {
-  border-radius: inherit;
-  background: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-@component dropdown-gradient-wrapper {
-  display: inline-block;
-  padding: 1px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-}
-
-@component dropdown-gradient-inner {
-  border-radius: 5px;
-  background: white;
-  display: flex;
-  width: 100%;
-}
-
-@component dropdown-menu-gradient {
-  border-radius: 6px;
-  padding: 1px;
-  background: linear-gradient(90deg, #009Eff 0%, #9360ff 100%);
-}
-
-@component dropdown-menu-inner {
-  border-radius: 5px;
-  background: white;
-  width: 100%;
-}
-
-
 
 
 

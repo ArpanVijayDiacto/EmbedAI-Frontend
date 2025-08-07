@@ -1,7 +1,104 @@
-module.exports = {
-  mode: 'jit',
+/** @type {import('tailwindcss').Config} */
+
+
+const colors = [
+  'slate',
+  'red',
+  'orange',
+  'amber',
+  'yellow',
+  'lime',
+  'green',
+  'emerald',
+  'teal',
+  'cyan',
+  'sky',
+  'blue', // Default color
+  'indigo',
+  'violet',
+  'purple',
+  'fuchsia',
+  'pink',
+  'rose',
+  'diactoGold',
+  'universalYellow',
+];
+
+const shades = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900'];
+
+const generateSafelist = () => {
+  const safelist = [];
+
+  colors.forEach((color) => {
+    shades.forEach((shade) => {
+      safelist.push(`bg-${color}-${shade}`);
+      safelist.push(`text-${color}-${shade}`);
+      safelist.push(`border-${color}-${shade}`);
+    });
+  });
+
+  return safelist;
+};
+
+const generatePatternSafelist = () => {
+  const patterns = [];
+
+  colors.forEach((color) => {
+    patterns.push({
+      pattern: new RegExp(`from-${color}-(${shades.join('|')})`),
+    });
+    patterns.push({
+      pattern: new RegExp(`to-${color}-(${shades.join('|')})`),
+    });
+  });
+
+  return patterns;
+};
+
+const generateHoverSafelist = () => {
+  const hoverPatterns = [];
+
+  colors.forEach((color) => {
+    shades.forEach((shade) => {
+      if (shade === '400' || shade === '500' || shade === '600' || shade === '700'|| shade === '800'|| shade === '900'  ) {
+        hoverPatterns.push({
+          pattern: new RegExp(`text-${color}-${shade}`),
+          variants: ['hover'],
+        });
+        hoverPatterns.push({
+          pattern: new RegExp(`bg-${color}-${shade}`),
+          variants: ['hover'],
+        });
+        hoverPatterns.push({
+          pattern: new RegExp(`border-${color}-${shade}`),
+          variants: ['hover'],
+        });
+      }
+    });
+  });
+
+  return hoverPatterns;
+};
+
+const generateRingSafelist = () => {
+  const ringPatterns = [];
+
+  colors.forEach((color) => {
+    shades.forEach((shade) => {
+      ringPatterns.push({
+        pattern: new RegExp(`ring-${color}-${shade}`),
+        variants: ['focus'], // You can also add other variants like 'hover' if needed
+      });
+    });
+  });
+
+  return ringPatterns;
+};
+
+export default {
   content: [
-    './src/**/*.{js,jsx,ts,tsx,html}',
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
     extend: {
@@ -33,4 +130,12 @@ module.exports = {
       }
     }
   },
-};
+  plugins: [],
+  safelist: [
+    ...generateSafelist(),
+    ...generatePatternSafelist(),
+    ...generateHoverSafelist(),
+    ...generateRingSafelist(),
+  ],
+}
+
