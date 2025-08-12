@@ -445,7 +445,7 @@ const Sidebar = ({ reRenderSidebar }) => {
 
   //───────────────────── Render ───────────────────────────────
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen">
       {/* ── Primary sidebar ──────────────────────────────────── */}
       <aside className="flex flex-col items-center w-16 h-screen py-8 bg-white relative">
         <nav className="flex flex-col items-center flex-1 space-y-8">
@@ -466,6 +466,8 @@ const Sidebar = ({ reRenderSidebar }) => {
                   setActiveTab(item.id);
                   if (item.id === "analytics")
                     navigate("/dashboard/view-analytics-dashboard");
+
+                  if (!isSecondarySidebarOpen) setIsSecondarySidebarOpen(true);
                 }}
                 className={`p-1.5 inline-block rounded-lg transition-colors
                   ${
