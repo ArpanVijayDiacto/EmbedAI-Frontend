@@ -44,17 +44,6 @@ const AXIS_LABEL_PAD = 12;    // easier tweak for bottom padding
 /* ------------------------------------------------------------------ */
 /*                    🔵 colour palette for charts                    */
 /* ------------------------------------------------------------------ */
-// const chartColors = [
-//     "#5470c6",
-//     "#91cc75",
-//     "#fac858",
-//     "#ee6666",
-//     "#73c0de",
-//     "#3ba272",
-//     "#fc8452",
-//     "#9a60b4",
-//     "#ea7ccc",
-// ];
 
 // Pastel variants, auto-switch for dark / light
 // keep the *name* chartColors because the rest of the file uses it
@@ -83,13 +72,7 @@ const MONTHS = [
 const monthIdx = s => MONTHS.findIndex(m => m.toLowerCase() === String(s).slice(0, 3).toLowerCase());
 const isMonthLabel = s => monthIdx(s) !== -1;
 
-/**
- * natural smart sort
- *   • months ⇒ calendar order
- *   • numeric strings ⇒ numeric
- *   • everything else ⇒ localeCompare
- * dir = "ascending" | "descending"
- */
+
 const smartSort = (arr, dir = 'ascending') => {
     const mult = dir === 'ascending' ? 1 : -1;
 
@@ -102,79 +85,39 @@ const smartSort = (arr, dir = 'ascending') => {
     return [...arr].sort((a, b) => mult * String(a).localeCompare(String(b)));
 };
 
-// function abbreviateRaw(value) {
-//     // First, convert input to a number
-//     const num = Number(value);
 
-//     // Calculate the total number of items/characters we're dealing with
-//     const abs = Math.abs(num);
-//     const itemCount = abs;
-
-//     // Log the calculation for clarity
-//     console.log(`Calculating abbreviation for ${num} (${itemCount} items)`);
-
-//     // Now apply the abbreviation logic based on the calculated count
-//     if (itemCount >= 1e9) {
-//         // Billions
-//         return (num / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B";
-//     }
-//     if (itemCount >= 1e6) {
-//         // Millions
-//         return (num / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M";
-//     }
-//     if (itemCount >= 1e3) {
-//         // Thousands
-//         return (num / 1e3).toFixed(2).replace(/\.?0+$/, "") + "K";
-//     }
-
-//     // If less than 1000, return as is
-//     return num.toString();
-// }
 
 function abbreviateRaw(value, decimals = 2) {
-  const num = Number(value);
-  const abs = Math.abs(num);
-  const opts = { minimumFractionDigits: 0, maximumFractionDigits: decimals };
+    const num = Number(value);
+    const abs = Math.abs(num);
+    const opts = { minimumFractionDigits: 0, maximumFractionDigits: decimals };
 
-  if (abs >= 1e9) return (num / 1e9).toLocaleString('en-US', opts) + 'B';
-  if (abs >= 1e6) return (num / 1e6).toLocaleString('en-US', opts) + 'M';
-  if (abs >= 1e3) return (num / 1e3).toLocaleString('en-US', opts) + 'K';
+    if (abs >= 1e9) return (num / 1e9).toLocaleString('en-US', opts) + 'B';
+    if (abs >= 1e6) return (num / 1e6).toLocaleString('en-US', opts) + 'M';
+    if (abs >= 1e3) return (num / 1e3).toLocaleString('en-US', opts) + 'K';
 
-  // < 1000 → still clamp to 2 decimals
-  return num.toLocaleString('en-US', opts);
+    // < 1000 → still clamp to 2 decimals
+    return num.toLocaleString('en-US', opts);
 }
 
-// /* prefix $  /  suffix %  (uses abbreviateRaw for K/M/B) */
-// function formatValue(value, fmt, abbreviate = true) {
-//     if (value === null || value === undefined || value === "") return "";
-//     const num = Number(value);
-//     let n = abbreviate ? abbreviateRaw(num) : num.toLocaleString("en-US");
-
-//     if (fmt === "$") return `$ ${n}`;
-//     if (fmt === "%") {
-//         const pct = num > 1 ? num : num * 100;
-//         return `${pct.toFixed(2)}%`;
-//     }
-//     return n;
-// }
 
 
 /* prefix $ / suffix % and use the same 2‑decimals rule everywhere */
 function formatValue(value, fmt, abbreviate = true, decimals = 2) {
-  if (value === null || value === undefined || value === "") return "";
-  const num = Number(value);
-  const opts = { minimumFractionDigits: 0, maximumFractionDigits: decimals };
+    if (value === null || value === undefined || value === "") return "";
+    const num = Number(value);
+    const opts = { minimumFractionDigits: 0, maximumFractionDigits: decimals };
 
-  const n = abbreviate
-    ? abbreviateRaw(num, decimals)
-    : num.toLocaleString('en-US', opts); // <-- cap decimals even when not abbreviated
+    const n = abbreviate
+        ? abbreviateRaw(num, decimals)
+        : num.toLocaleString('en-US', opts); // <-- cap decimals even when not abbreviated
 
-  if (fmt === "$" || fmt?.toLowerCase() === "currency") return `$ ${n}`;
-  if (fmt === "%" || fmt?.toLowerCase() === "percent") {
-    const pct = Math.abs(num) <= 1 ? num * 100 : num; // 0–1 → scale to %
-    return `${pct.toLocaleString('en-US', opts)}%`;
-  }
-  return n; // number
+    if (fmt === "$" || fmt?.toLowerCase() === "currency") return `$ ${n}`;
+    if (fmt === "%" || fmt?.toLowerCase() === "percent") {
+        const pct = Math.abs(num) <= 1 ? num * 100 : num; // 0–1 → scale to %
+        return `${pct.toLocaleString('en-US', opts)}%`;
+    }
+    return n; // number
 }
 
 /* ------------------------------------------------------------------ */
@@ -244,8 +187,13 @@ export default function VisualizationComponent({
     sendMessage,
     messageIndex,
     chartsLoading,
-    onHistoryAdd,
-    initialSaved = false
+    // onHistoryAdd,
+    // initialSaved = false,
+    onSaveQuery,         // ⬅ parent callback
+    isSaving,            // ⬅ parent-controlled saving state for this card
+    isSaved,     // ⬅ parent-controlled saved state for this card
+    messageId,
+    onRefreshWithSQL
 }) {
 
     const theme = useTheme();
@@ -264,6 +212,25 @@ export default function VisualizationComponent({
         query,
 
     } = data || {};
+
+
+    const { noData: backendNoDataFlag, noVisual: backendNoVisualFlag, reason: backendReason } = data || {};
+
+    // ⬇️ add this helper
+    const isEmptyResult = (res) => {
+        if (!res) return true;
+        const { columns, rows } = res;
+        return (
+            !Array.isArray(columns) ||
+            !Array.isArray(rows) ||
+            columns.length === 0 ||
+            rows.length === 0
+        );
+    };
+
+    // ⬇️ compute once and reuse
+    const isEmptyAsk = Boolean(backendNoDataFlag || isEmptyResult(domoResult));
+
     const uniqueKey = data?.messageId || messageIndex;
     const token = localStorage.getItem("auth");
     const decoded = token ? jwt_decode(token) : null;
@@ -284,8 +251,8 @@ export default function VisualizationComponent({
     // const [isCopiedIns, setIsCopiedIns] = useState(false);
     const [isCopiedIns, setIsCopiedIns] = useState(false);   // still for “copy insights”
     // const [isSavedQuery, setIsSavedQuery] = useState(false); // 💡 new
-    const [isSavedQuery, setIsSavedQuery] = useState(initialSaved);
-    const [isSaving, setIsSaving] = useState(false);
+    // const [isSavedQuery, setIsSavedQuery] = useState(initialSaved);
+    // const [isSaving, setIsSaving] = useState(false);
 
     /* refs */
     const chartRef = useRef(null);
@@ -304,9 +271,9 @@ export default function VisualizationComponent({
     }, [chartsLoading, data])
 
     /* if chatHistory finished loading later and we now know it was saved */
-    useEffect(() => {
-        if (initialSaved && !isSavedQuery) setIsSavedQuery(true);
-    }, [initialSaved]);
+    // useEffect(() => {
+    //     if (initialSaved && !isSavedQuery) setIsSavedQuery(true);
+    // }, [initialSaved]);
 
     /* 1. build table rows & insight lists --------------- */
     useEffect(() => {
@@ -408,7 +375,8 @@ export default function VisualizationComponent({
                 renderCell: (params) => {
                     const value = params.value;
                     // Get format type from backend (business meaning)
-                    const columnFormat = domoResult.columns.find(c => c.name === params.field)?.format;
+                    // const columnFormat = domoResult.columns.find(c => c.name === params.field)?.format;
+                    const columnFormat = domoResult?.columns?.find(c => c.name === params.field)?.format;
                     const fieldName = params.field.toLowerCase();
 
                     // Handle null/empty cases
@@ -457,7 +425,8 @@ export default function VisualizationComponent({
 
             return column;
         });
-    }, [results, domoResult.columns]);
+        // }, [results, domoResult.columns]);
+    }, [results, domoResult?.columns]);
     const rowsDG = useMemo(
         () => results.map((row, index) => ({ id: index, ...row })),
         [results]
@@ -1117,768 +1086,6 @@ export default function VisualizationComponent({
 
 
 
-            // /* ─────────────────────  MULTI-AXIS BAR  ───────────────────── */
-            // if (type === "Multi Axis Bar Chart") {
-            //     const {
-            //         xAxis,
-            //         yAxes = [],
-            //         yAxisFormats = [],
-            //         series = [],
-            //         categories: catsFromMap,
-            //     } = mapping;
-
-            //     let categories = [];
-            //     if (Array.isArray(catsFromMap) && catsFromMap.length) categories = catsFromMap;
-            //     else if (series.length && typeof series[0].data[0] === "object")
-            //         categories = series[0].data.map((d) => d.name);
-            //     else if (results.length) categories = results.map((r) => String(r[xAxis]));
-            //     else if (series[0]?.data) categories = series[0].data.map((_, i) => `${i + 1}`);
-
-            //     if (!categories.length || series.length < 2)
-            //         return autoOption(type, chartName);
-
-            //     const getVal = (s, cat, idx) =>
-            //         typeof s.data[0] === "object"
-            //             ? Number(s.data.find((d) => d.name === cat)?.value ?? 0)
-            //             : Number(s.data[idx] ?? 0);
-
-            //     const sortedCats = sortData(
-            //         categories.map((c, i) => ({
-            //             category: c,
-            //             value: getVal(series[0], c, i),
-            //         })),
-            //         sortDirection,
-
-            //         type,
-            //         xAxis
-            //     ).map((p) => p.category);
-
-            //     const rotate = shouldRotateLabels(sortedCats);
-            //     const zoom = autoZoom(sortedCats, rotate, 'x');
-
-            //     const echartsSeries = series.map((s, idx) => ({
-            //         name: s.name || yAxes[idx] || `Series ${idx + 1}`,
-            //         type: "bar",
-            //         format: yAxisFormats[idx],
-            //         // yAxisIndex: idx,
-            //         yAxisIndex: s.yAxisIndex ?? idx,
-            //         data: sortedCats.map((cat, i) => getVal(s, cat, i)),
-            //         // label: {
-            //         //     show: true,
-            //         //     position: "top",
-            //         //     formatter: (p) => formatValue(p.value, yAxisFormats[p.seriesIndex])
-            //         // },
-
-            //         label: {
-            //             show: true,
-            //             position: 'inside',          // ← Changed from 'top' to 'inside'
-            //             rotate: 90,                  // ← Rotate labels 90 degrees
-            //             formatter: (p) => formatValue(p.value, yAxisFormats[p.seriesIndex]),
-            //             color: '#000',               
-            //             fontWeight: 'semibold',          // ← Bold text for better readability
-            //             fontSize: 12                 // ← Appropriate font size
-            //         }
-            //     }));
-
-            //     // const axisColors = chartColors.slice(0, echartsSeries.length);
-            //     const axisColors = paletteColors.slice(0, echartsSeries.length);
-            //     const yAxesObj = echartsSeries.map((s, idx) => ({
-            //         type: "value",
-            //         min : (mapping.yAxisMins?.[idx] ?? 0) >= 0 ? 0 : undefined,
-            //         name: s.name.length > 10 ? s.name.slice(0, 10) + "…" : s.name,
-            //         nameLocation: "end",
-            //         position: idx % 2 ? "right" : "left",
-            //         offset: idx > 1 ? 60 * (idx - 1) : 0,
-            //         alignTicks: true,
-            //         nameTextStyle: {
-            //             fontWeight: "bold",
-            //             fontSize: 6,
-            //             color: axisColors[idx],
-            //             overflow: "truncate",
-            //             width: 60,
-            //         },
-            //         axisLine: { show: true, lineStyle: { color: axisColors[idx] } },
-            //         axisLabel: {
-            //             color: axisColors[idx],
-            //             formatter: (v) => formatValue(v, yAxisFormats[idx]),
-            //         },
-            //     }));
-
-            //     return {
-            //         color: axisColors,
-            //         legend: { data: echartsSeries.map((s) => s.name), top: 20, left: "center" },
-            //         tooltip: {
-            //             trigger: "axis",
-            //             axisPointer: { type: "shadow" },
-            //             formatter: (params) => {
-            //                 const lines = params
-            //                     .map(
-            //                         (p) =>
-            //                             `${p.marker} ${p.seriesName}: ${formatValue(
-            //                                 p.value,
-            //                                 yAxisFormats[p.seriesIndex],
-            //                                 false
-            //                             )}`
-            //                     )
-            //                     .join("<br/>");
-            //                 return `${params[0].axisValue}<br/>${lines}`;
-            //             },
-            //         },
-            //         // grid: getStandardGridConfig(rotate, type),
-            //         grid: {
-            //             bottom: 130
-            //         },
-            //         ...(zoom.length && { dataZoom: zoom }),
-            //         xAxis: {
-            //             type: "category",
-            //             data: sortedCats,
-            //             name: xAxis,
-            //             nameLocation: "middle",
-            //             nameGap: rotate ? 85 : 45,
-            //             nameTextStyle: { fontWeight: "bold", padding: [20, 0, 0, 0] },
-            //             axisLabel: {
-            //                 interval: 0,
-            //                 rotate: rotate ? 45 : 0,
-            //                 margin: 16,
-            //                 formatter: wrapLabel,
-            //                 align: "right",
-            //             },
-            //             axisPointer: { type: "shadow" },
-            //         },
-            //         yAxis: yAxesObj,
-            //         series: echartsSeries,
-            //     };
-            // }
-
-            /* ─────────────────────  MULTI-AXIS BAR  ───────────────────── */
-            // if (type === "Multi Axis Bar Chart") {
-            //     const {
-            //         xAxis,
-            //         yAxes = [],
-            //         yAxisFormats = [],
-            //         series = [],
-            //         categories: catsFromMap,
-            //         yAxisMins = [] // ← Add this from backend
-            //     } = mapping;
-
-            //     let categories = [];
-            //     if (Array.isArray(catsFromMap) && catsFromMap.length) categories = catsFromMap;
-            //     else if (series.length && typeof series[0].data[0] === "object")
-            //         categories = series[0].data.map((d) => d.name);
-            //     else if (results.length) categories = results.map((r) => String(r[xAxis]));
-            //     else if (series[0]?.data) categories = series[0].data.map((_, i) => `${i + 1}`);
-
-            //     if (!categories.length || series.length < 2)
-            //         return autoOption(type, chartName);
-
-            //     const getVal = (s, cat, idx) =>
-            //         typeof s.data[0] === "object"
-            //             ? Number(s.data.find((d) => d.name === cat)?.value ?? 0)
-            //             : Number(s.data[idx] ?? 0);
-
-            //     const sortedCats = sortData(
-            //         categories.map((c, i) => ({
-            //             category: c,
-            //             value: getVal(series[0], c, i),
-            //         })),
-            //         sortDirection,
-            //         type,
-            //         xAxis
-            //     ).map((p) => p.category);
-
-            //     const rotate = shouldRotateLabels(sortedCats);
-            //     const zoom = autoZoom(sortedCats, rotate, 'x');
-
-            //     // ← KEY FIX: Determine if we're using single axis
-            //     const useSingleAxis = yAxes.length === 1;
-
-            //     const echartsSeries = series.map((s, idx) => ({
-            //         name: s.name || yAxes[useSingleAxis ? 0 : idx] || `Series ${idx + 1}`,
-            //         type: "bar",
-            //         format: yAxisFormats[useSingleAxis ? 0 : idx],
-            //         // ← KEY FIX: Use the yAxisIndex from backend, but default to 0 if single axis
-            //         yAxisIndex: useSingleAxis ? 0 : (s.yAxisIndex ?? idx),
-            //         data: sortedCats.map((cat, i) => getVal(s, cat, i)),
-            //         label: {
-            //             show: true,
-            //             position: 'inside',
-            //             rotate: 90,
-            //             formatter: (p) => formatValue(p.value, yAxisFormats[useSingleAxis ? 0 : p.seriesIndex]),
-            //             color: '#000',
-            //             fontWeight: 'semibold',
-            //             fontSize: 12
-            //         }
-            //     }));
-
-            //     const axisColors = paletteColors.slice(0, echartsSeries.length);
-
-            //     // ← KEY FIX: Create axes based on whether we're using single or multiple
-            //     const yAxesObj = useSingleAxis ? 
-            //         // Single axis - all series share same scale
-            //         [{
-            //             type: "value",
-            //             min: Math.min(...yAxisMins) >= 0 ? 0 : undefined, // ← Use min from all series
-            //             name: yAxes[0].length > 10 ? yAxes[0].slice(0, 10) + "…" : yAxes[0],
-            //             nameLocation: "end",
-            //             position: "left",
-            //             alignTicks: true,
-            //             nameTextStyle: {
-            //                 fontWeight: "bold",
-            //                 fontSize: 12,
-            //                 color: "#333", // ← Use neutral color for shared axis
-            //                 overflow: "truncate",
-            //                 width: 60,
-            //             },
-            //             axisLine: { show: true, lineStyle: { color: "#333" } }, // ← Neutral color
-            //             axisLabel: {
-            //                 color: "#333", // ← Neutral color
-            //                 formatter: (v) => formatValue(v, yAxisFormats[0]),
-            //             },
-            //         }] :
-            //         // Multiple axes - each series gets its own scale
-            //         echartsSeries.map((s, idx) => ({
-            //             type: "value",
-            //             min: (yAxisMins[idx] ?? 0) >= 0 ? 0 : undefined,
-            //             name: s.name.length > 10 ? s.name.slice(0, 10) + "…" : s.name,
-            //             nameLocation: "end",
-            //             position: idx % 2 ? "right" : "left",
-            //             offset: idx > 1 ? 60 * (idx - 1) : 0,
-            //             alignTicks: true,
-            //             nameTextStyle: {
-            //                 fontWeight: "bold",
-            //                 fontSize: 12,
-            //                 color: axisColors[idx],
-            //                 overflow: "truncate",
-            //                 width: 60,
-            //             },
-            //             axisLine: { show: true, lineStyle: { color: axisColors[idx] } },
-            //             axisLabel: {
-            //                 color: axisColors[idx],
-            //                 formatter: (v) => formatValue(v, yAxisFormats[idx]),
-            //             },
-            //         }));
-
-            //     return {
-            //         color: axisColors,
-            //         legend: { data: echartsSeries.map((s) => s.name), top: 20, left: "center" },
-            //         tooltip: {
-            //             trigger: "axis",
-            //             axisPointer: { type: "shadow" },
-            //             formatter: (params) => {
-            //                 const lines = params
-            //                     .map(
-            //                         (p) =>
-            //                             `${p.marker} ${p.seriesName}: ${formatValue(
-            //                                 p.value,
-            //                                 yAxisFormats[useSingleAxis ? 0 : p.seriesIndex],
-            //                                 false
-            //                             )}`
-            //                     )
-            //                     .join("<br/>");
-            //                 return `${params[0].axisValue}<br/>${lines}`;
-            //             },
-            //         },
-            //         grid: {
-            //             bottom: 130
-            //         },
-            //         ...(zoom.length && { dataZoom: zoom }),
-            //         xAxis: {
-            //             type: "category",
-            //             data: sortedCats,
-            //             name: xAxis,
-            //             nameLocation: "middle",
-            //             nameGap: rotate ? 85 : 45,
-            //             nameTextStyle: { fontWeight: "bold", padding: [20, 0, 0, 0] },
-            //             axisLabel: {
-            //                 interval: 0,
-            //                 rotate: rotate ? 45 : 0,
-            //                 margin: 16,
-            //                 formatter: wrapLabel,
-            //                 align: "right",
-            //             },
-            //             axisPointer: { type: "shadow" },
-            //         },
-            //         yAxis: yAxesObj,
-            //         series: echartsSeries,
-            //     };
-            // }
-            /* ─────────────────────  MULTI-AXIS BAR  ───────────────────── */
-            // if (type === "Multi Axis Bar Chart") {
-            //     const {
-            //         xAxis,
-            //         yAxes = [],
-            //         yAxisFormats = [],
-            //         series = [],
-            //         categories: catsFromMap,
-            //         yAxisMins = []
-            //     } = mapping;
-
-            //     let categories = [];
-            //     if (Array.isArray(catsFromMap) && catsFromMap.length) categories = catsFromMap;
-            //     else if (series.length && typeof series[0].data[0] === "object")
-            //         categories = series[0].data.map((d) => d.name);
-            //     else if (results.length) categories = results.map((r) => String(r[xAxis]));
-            //     else if (series[0]?.data) categories = series[0].data.map((_, i) => `${i + 1}`);
-
-            //     if (!categories.length || series.length < 2)
-            //         return autoOption(type, chartName);
-
-            //     const getVal = (s, cat, idx) =>
-            //         typeof s.data[0] === "object"
-            //             ? Number(s.data.find((d) => d.name === cat)?.value ?? 0)
-            //             : Number(s.data[idx] ?? 0);
-
-            //     const sortedCats = sortData(
-            //         categories.map((c, i) => ({
-            //             category: c,
-            //             value: getVal(series[0], c, i),
-            //         })),
-            //         sortDirection,
-            //         type,
-            //         xAxis
-            //     ).map((p) => p.category);
-
-            //     const rotate = shouldRotateLabels(sortedCats);
-            //     const zoom = autoZoom(sortedCats, rotate, 'x');
-
-            //     // ← KEY FIX: Calculate max values and group by scale
-            //     const seriesWithStats = series.map((s, idx) => {
-            //         const values = sortedCats.map((cat, i) => getVal(s, cat, i));
-            //         const maxVal = Math.max(...values);
-            //         const avgVal = values.reduce((a, b) => a + b, 0) / values.length;
-
-            //         return {
-            //             series: s,
-            //             originalIndex: idx,
-            //             maxValue: maxVal,
-            //             avgValue: avgVal,
-            //             scale: maxVal >= 1000000 ? 'millions' : maxVal >= 1000 ? 'thousands' : 'units'
-            //         };
-            //     });
-
-            //     // ← KEY FIX: Group series by scale, then sort by value within each scale
-            //     const scaleGroups = {
-            //         millions: seriesWithStats.filter(s => s.scale === 'millions').sort((a, b) => b.maxValue - a.maxValue),
-            //         thousands: seriesWithStats.filter(s => s.scale === 'thousands').sort((a, b) => b.maxValue - a.maxValue),
-            //         units: seriesWithStats.filter(s => s.scale === 'units').sort((a, b) => b.maxValue - a.maxValue)
-            //     };
-
-            //     // ← KEY FIX: Assign axis indices based on scale groups
-            //     const seriesWithAxisAssignment = [];
-            //     let currentAxisIndex = 0;
-
-            //     // Process each scale group
-            //     ['millions', 'thousands', 'units'].forEach(scale => {
-            //         if (scaleGroups[scale].length > 0) {
-            //             // All series in same scale group share the same axis
-            //             scaleGroups[scale].forEach((seriesInfo, groupIndex) => {
-            //                 seriesWithAxisAssignment.push({
-            //                     ...seriesInfo,
-            //                     yAxisIndex: currentAxisIndex
-            //                 });
-            //             });
-            //             currentAxisIndex++;
-            //         }
-            //     });
-
-            //     const useSingleAxis = yAxes.length === 1;
-
-            //     // ← KEY FIX: Create series with proper axis assignment
-            //     const echartsSeries = seriesWithAxisAssignment.map((seriesInfo) => {
-            //         const s = seriesInfo.series;
-            //         const originalIdx = seriesInfo.originalIndex;
-
-            //         return {
-            //             name: s.name || yAxes[useSingleAxis ? 0 : originalIdx] || `Series ${originalIdx + 1}`,
-            //             type: "bar",
-            //             format: yAxisFormats[useSingleAxis ? 0 : originalIdx],
-            //             yAxisIndex: useSingleAxis ? 0 : seriesInfo.yAxisIndex,
-            //             data: sortedCats.map((cat, i) => getVal(s, cat, i)),
-            //             label: {
-            //                 show: true,
-            //                 position: 'inside',
-            //                 rotate: 90,
-            //                 formatter: (p) => formatValue(p.value, yAxisFormats[useSingleAxis ? 0 : originalIdx]),
-            //                 color: '#000',
-            //                 fontWeight: 'semibold',
-            //                 fontSize: 12
-            //             }
-            //         };
-            //     });
-
-            //     const axisColors = paletteColors.slice(0, Math.min(3, series.length));
-
-            //     // ← KEY FIX: Create axes for each scale group
-            //     const yAxesObj = useSingleAxis ? 
-            //         [{
-            //             type: "value",
-            //             min: Math.min(...yAxisMins) >= 0 ? 0 : undefined,
-            //             name: yAxes[0].length > 10 ? yAxes[0].slice(0, 10) + "…" : yAxes[0],
-            //             nameLocation: "end",
-            //             position: "left",
-            //             alignTicks: true,
-            //             nameTextStyle: {
-            //                 fontWeight: "bold",
-            //                 fontSize: 12,
-            //                 color: "#333",
-            //                 overflow: "truncate",
-            //                 width: 60,
-            //             },
-            //             axisLine: { show: true, lineStyle: { color: "#333" } },
-            //             axisLabel: {
-            //                 color: "#333",
-            //                 formatter: (v) => formatValue(v, yAxisFormats[0]),
-            //             },
-            //         }] :
-            //         // Create axes for each scale group
-            //         Array.from(new Set(seriesWithAxisAssignment.map(s => s.yAxisIndex))).map((axisIndex) => {
-            //             const seriesInThisAxis = seriesWithAxisAssignment.filter(s => s.yAxisIndex === axisIndex);
-            //             const representativeSeries = seriesInThisAxis[0]; // Use first series for axis naming
-            //             const originalIdx = representativeSeries.originalIndex;
-
-            //             // Create axis name based on scale
-            //             let axisName = representativeSeries.scale === 'millions' ? 'Values (M)' : 
-            //                           representativeSeries.scale === 'thousands' ? 'Values (K)' : 'Values';
-
-            //             return {
-            //                 type: "value",
-            //                 min: (yAxisMins[originalIdx] ?? 0) >= 0 ? 0 : undefined,
-            //                 name: axisName,
-            //                 nameLocation: "end",
-            //                 position: axisIndex % 2 ? "right" : "left",
-            //                 offset: axisIndex > 1 ? 60 : 0,
-            //                 alignTicks: true,
-            //                 nameTextStyle: {
-            //                     fontWeight: "bold",
-            //                     fontSize: 12,
-            //                     color: axisColors[axisIndex],
-            //                     overflow: "truncate",
-            //                     width: 60,
-            //                 },
-            //                 axisLine: { show: true, lineStyle: { color: axisColors[axisIndex] } },
-            //                 axisLabel: {
-            //                     color: axisColors[axisIndex],
-            //                     formatter: (v) => formatValue(v, yAxisFormats[originalIdx]),
-            //                 },
-            //             };
-            //         });
-
-            //     return {
-            //         color: axisColors,
-            //         legend: { data: echartsSeries.map((s) => s.name), top: 20, left: "center" },
-            //         tooltip: {
-            //             trigger: "axis",
-            //             axisPointer: { type: "shadow" },
-            //             formatter: (params) => {
-            //                 const lines = params
-            //                     .map((p) => {
-            //                         const seriesInfo = seriesWithAxisAssignment.find(s => s.series.name === p.seriesName);
-            //                         const originalIdx = seriesInfo ? seriesInfo.originalIndex : 0;
-            //                         return `${p.marker} ${p.seriesName}: ${formatValue(
-            //                             p.value,
-            //                             yAxisFormats[useSingleAxis ? 0 : originalIdx],
-            //                             false
-            //                         )}`;
-            //                     })
-            //                     .join("<br/>");
-            //                 return `${params[0].axisValue}<br/>${lines}`;
-            //             },
-            //         },
-            //         grid: {
-            //             bottom: 130
-            //         },
-            //         ...(zoom.length && { dataZoom: zoom }),
-            //         xAxis: {
-            //             type: "category",
-            //             data: sortedCats,
-            //             name: xAxis,
-            //             nameLocation: "middle",
-            //             nameGap: rotate ? 85 : 45,
-            //             nameTextStyle: { fontWeight: "bold", padding: [20, 0, 0, 0] },
-            //             axisLabel: {
-            //                 interval: 0,
-            //                 rotate: rotate ? 45 : 0,
-            //                 margin: 16,
-            //                 formatter: wrapLabel,
-            //                 align: "right",
-            //             },
-            //             axisPointer: { type: "shadow" },
-            //         },
-            //         yAxis: yAxesObj,
-            //         series: echartsSeries,
-            //     };
-            // }
-
-            /* ─────────────────────  MULTI-AXIS BAR  ───────────────────── */
-            // if (type === "Multi Axis Bar Chart") {
-            //     const {
-            //         xAxis,
-            //         yAxes = [],
-            //         yAxisFormats = [],
-            //         series = [],
-            //         categories: catsFromMap,
-            //         yAxisMins = []
-            //     } = mapping;
-
-            //     let categories = [];
-            //     if (Array.isArray(catsFromMap) && catsFromMap.length) categories = catsFromMap;
-            //     else if (series.length && typeof series[0].data[0] === "object")
-            //         categories = series[0].data.map((d) => d.name);
-            //     else if (results.length) categories = results.map((r) => String(r[xAxis]));
-            //     else if (series[0]?.data) categories = series[0].data.map((_, i) => `${i + 1}`);
-
-            //     if (!categories.length || series.length < 2)
-            //         return autoOption(type, chartName);
-
-            //     const getVal = (s, cat, idx) =>
-            //         typeof s.data[0] === "object"
-            //             ? Number(s.data.find((d) => d.name === cat)?.value ?? 0)
-            //             : Number(s.data[idx] ?? 0);
-
-            //     const sortedCats = sortData(
-            //         categories.map((c, i) => ({
-            //             category: c,
-            //             value: getVal(series[0], c, i),
-            //         })),
-            //         sortDirection,
-            //         type,
-            //         xAxis
-            //     ).map((p) => p.category);
-
-            //     const rotate = shouldRotateLabels(sortedCats);
-            //     const zoom = autoZoom(sortedCats, rotate, 'x');
-
-            //     // ← KEY FIX: Calculate max values and group by scale
-            //     const seriesWithStats = series.map((s, idx) => {
-            //         const values = sortedCats.map((cat, i) => getVal(s, cat, i));
-            //         const maxVal = Math.max(...values);
-            //         const avgVal = values.reduce((a, b) => a + b, 0) / values.length;
-
-            //         // ← IMPROVED: Better scale detection based on typical values, not just max
-            //         const typicalVal = Math.max(maxVal, avgVal);
-            //         let scale, scaleLabel;
-
-            //         if (typicalVal >= 1000000) {
-            //             scale = 'millions';
-            //             scaleLabel = 'M';
-            //         } else if (typicalVal >= 1000) {
-            //             scale = 'thousands'; 
-            //             scaleLabel = 'K';
-            //         } else {
-            //             scale = 'units';
-            //             scaleLabel = '';
-            //         }
-
-            //         return {
-            //             series: s,
-            //             originalIndex: idx,
-            //             maxValue: maxVal,
-            //             avgValue: avgVal,
-            //             scale: scale,
-            //             scaleLabel: scaleLabel
-            //         };
-            //     });
-
-            //     // ← IMPROVED: Group series by scale, then sort by value within each scale
-            //     const scaleGroups = {
-            //         millions: seriesWithStats.filter(s => s.scale === 'millions').sort((a, b) => b.maxValue - a.maxValue),
-            //         thousands: seriesWithStats.filter(s => s.scale === 'thousands').sort((a, b) => b.maxValue - a.maxValue),
-            //         units: seriesWithStats.filter(s => s.scale === 'units').sort((a, b) => b.maxValue - a.maxValue)
-            //     };
-
-            //     // ← DEBUG: Log the scale groupings to help debug
-            //     console.log('Scale groupings:', {
-            //         millions: scaleGroups.millions.map(s => ({ name: s.series.name, maxValue: s.maxValue })),
-            //         thousands: scaleGroups.thousands.map(s => ({ name: s.series.name, maxValue: s.maxValue })),
-            //         units: scaleGroups.units.map(s => ({ name: s.series.name, maxValue: s.maxValue }))
-            //     });
-
-            //     // ← KEY FIX: Assign axis indices based on scale groups
-            //     const seriesWithAxisAssignment = [];
-            //     let currentAxisIndex = 0;
-
-            //     // Process each scale group
-            //     ['millions', 'thousands', 'units'].forEach(scale => {
-            //         if (scaleGroups[scale].length > 0) {
-            //             // All series in same scale group share the same axis
-            //             scaleGroups[scale].forEach((seriesInfo, groupIndex) => {
-            //                 seriesWithAxisAssignment.push({
-            //                     ...seriesInfo,
-            //                     yAxisIndex: currentAxisIndex
-            //                 });
-            //             });
-            //             currentAxisIndex++;
-            //         }
-            //     });
-
-            //     const useSingleAxis = yAxes.length === 1;
-
-            //     // ← FIXED: Create axis color mapping - each axis gets color from the most appropriate series
-            //     const axisColorMapping = new Map();
-
-            //     // For each unique axis, assign the color strategically
-            //     const uniqueAxes = [...new Set(seriesWithAxisAssignment.map(s => s.yAxisIndex))];
-
-            //     uniqueAxes.forEach(axisIndex => {
-            //         // Find all series that use this axis
-            //         const seriesOnThisAxis = seriesWithAxisAssignment.filter(s => s.yAxisIndex === axisIndex);
-
-            //         if (seriesOnThisAxis.length > 0) {
-            //             if (seriesOnThisAxis.length === 1) {
-            //                 // Single series on this axis - use its color
-            //                 axisColorMapping.set(axisIndex, paletteColors[seriesOnThisAxis[0].originalIndex]);
-            //             } else {
-            //                 // Multiple series on this axis - use the first series color (lowest original index)
-            //                 const firstSeries = seriesOnThisAxis.sort((a, b) => a.originalIndex - b.originalIndex)[0];
-            //                 axisColorMapping.set(axisIndex, paletteColors[firstSeries.originalIndex]);
-            //             }
-            //         }
-            //     });
-
-            //     // ← KEY FIX: Create series with proper axis assignment
-            //     const echartsSeries = seriesWithAxisAssignment.map((seriesInfo) => {
-            //         const s = seriesInfo.series;
-            //         const originalIdx = seriesInfo.originalIndex;
-
-            //         return {
-            //             name: s.name || yAxes[useSingleAxis ? 0 : originalIdx] || `Series ${originalIdx + 1}`,
-            //             type: "bar",
-            //             format: yAxisFormats[useSingleAxis ? 0 : originalIdx],
-            //             yAxisIndex: useSingleAxis ? 0 : seriesInfo.yAxisIndex,
-            //             data: sortedCats.map((cat, i) => getVal(s, cat, i)),
-            //             label: {
-            //                 show: true,
-            //                 position: 'inside',
-            //                 rotate: 90,
-            //                 formatter: (p) => formatValue(p.value, yAxisFormats[useSingleAxis ? 0 : originalIdx]),
-            //                 color: '#000',
-            //                 fontWeight: 'semibold',
-            //                 fontSize: 12
-            //             }
-            //         };
-            //     });
-
-            //     // const axisColors = paletteColors.slice(0, Math.min(3, series.length));
-
-            //     const seriesColors = paletteColors.slice(0, seriesWithAxisAssignment.length);
-            //     // ← KEY FIX: Create axes for each scale group with correct colors
-            //     const yAxesObj = useSingleAxis ? 
-            //         [{
-            //             type: "value",
-            //             min: Math.min(...yAxisMins) >= 0 ? 0 : undefined,
-            //             name: yAxes[0].length > 10 ? yAxes[0].slice(0, 10) + "…" : yAxes[0],
-            //             nameLocation: "end",
-            //             position: "left",
-            //             alignTicks: true,
-            //             nameTextStyle: {
-            //                 fontWeight: "bold",
-            //                 fontSize: 12,
-            //                 color: "#333",
-            //                 overflow: "truncate",
-            //                 width: 60,
-            //             },
-            //             axisLine: { show: true, lineStyle: { color: "#333" } },
-            //             axisLabel: {
-            //                 color: "#333",
-            //                 formatter: (v) => formatValue(v, yAxisFormats[0]),
-            //             },
-            //         }] :
-            //         // Create axes for each scale group with correct colors
-            //         Array.from(new Set(seriesWithAxisAssignment.map(s => s.yAxisIndex))).map((axisIndex) => {
-            //             const seriesInThisAxis = seriesWithAxisAssignment.filter(s => s.yAxisIndex === axisIndex);
-            //             const representativeSeries = seriesInThisAxis[0]; // Use first series for axis naming
-            //             const originalIdx = representativeSeries.originalIndex;
-
-            //             // ← FIXED: Get the correct color for this axis
-            //             const axisColor = axisColorMapping.get(axisIndex) || axisColors[axisIndex];
-
-            //             // ← IMPROVED: Create axis name based on the series in this axis
-            //             const seriesNamesInAxis = seriesInThisAxis.map(s => s.series.name || yAxes[s.originalIndex] || `Series ${s.originalIndex + 1}`);
-            //             const scaleLabel = representativeSeries.scaleLabel;
-
-            //             let axisName;
-            //             if (seriesNamesInAxis.length === 1) {
-            //                 // Single series on this axis - use series name with scale
-            //                 const singleName = seriesNamesInAxis[0];
-            //                 axisName = scaleLabel ? `${singleName} (${scaleLabel})` : singleName;
-            //             } else {
-            //                 // Multiple series on this axis - use generic name with scale
-            //                 axisName = scaleLabel ? `Values (${scaleLabel})` : 'Values';
-            //             }
-
-            //             // Truncate if too long
-            //             if (axisName.length > 15) {
-            //                 axisName = axisName.substring(0, 12) + '...';
-            //             }
-
-            //             return {
-            //                 type: "value",
-            //                 min: (yAxisMins[originalIdx] ?? 0) >= 0 ? 0 : undefined,
-            //                 name: axisName,
-            //                 nameLocation: "end",
-            //                 position: axisIndex % 2 ? "right" : "left",
-            //                 offset: axisIndex > 1 ? 60 : 0,
-            //                 alignTicks: true,
-            //                 nameTextStyle: {
-            //                     fontWeight: "bold",
-            //                     fontSize: 12,
-            //                     color: axisColor,
-            //                     overflow: "truncate",
-            //                     width: 60,
-            //                 },
-            //                 axisLine: { show: true, lineStyle: { color: axisColor } },
-            //                 axisLabel: {
-            //                     color: axisColor,
-            //                     formatter: (v) => formatValue(v, yAxisFormats[originalIdx]),
-            //                 },
-            //             };
-            //         });
-
-            //     return {
-            //         color: axisColors,
-            //         legend: { data: echartsSeries.map((s) => s.name), top: 20, left: "center" },
-            //         tooltip: {
-            //             trigger: "axis",
-            //             axisPointer: { type: "shadow" },
-            //             formatter: (params) => {
-            //                 const lines = params
-            //                     .map((p) => {
-            //                         const seriesInfo = seriesWithAxisAssignment.find(s => s.series.name === p.seriesName);
-            //                         const originalIdx = seriesInfo ? seriesInfo.originalIndex : 0;
-            //                         return `${p.marker} ${p.seriesName}: ${formatValue(
-            //                             p.value,
-            //                             yAxisFormats[useSingleAxis ? 0 : originalIdx],
-            //                             false
-            //                         )}`;
-            //                     })
-            //                     .join("<br/>");
-            //                 return `${params[0].axisValue}<br/>${lines}`;
-            //             },
-            //         },
-            //         grid: {
-            //             bottom: 130
-            //         },
-            //         ...(zoom.length && { dataZoom: zoom }),
-            //         xAxis: {
-            //             type: "category",
-            //             data: sortedCats,
-            //             name: xAxis,
-            //             nameLocation: "middle",
-            //             nameGap: rotate ? 85 : 45,
-            //             nameTextStyle: { fontWeight: "bold", padding: [20, 0, 0, 0] },
-            //             axisLabel: {
-            //                 interval: 0,
-            //                 rotate: rotate ? 45 : 0,
-            //                 margin: 16,
-            //                 formatter: wrapLabel,
-            //                 align: "right",
-            //             },
-            //             axisPointer: { type: "shadow" },
-            //         },
-            //         yAxis: yAxesObj,
-            //         series: echartsSeries,
-            //     };
-            // }
 
             /* ─────────────────────  MULTI-AXIS BAR  ───────────────────── */
             if (type === "Multi Axis Bar Chart") {
@@ -2581,73 +1788,66 @@ export default function VisualizationComponent({
     };
 
 
-    const saveQuery = async () => {
-        // Prevent saving if the query is empty
-        // if (!data.query || !data.query.trim()) {
-        //     return;
-        // }
-        if (isSavedQuery || !data.query?.trim()) return;
+    // const saveQuery = async () => {
+    //     // Prevent saving if the query is empty
+    //     // if (!data.query || !data.query.trim()) {
+    //     //     return;
+    //     // }
+    //     if (isSavedQuery || !data.query?.trim()) return;
 
-        setIsSaving(true); // Set the saving state to true to show loading state
+    //     setIsSaving(true); // Set the saving state to true to show loading state
 
-        try {
-            const response = await axios.post(`${baseURL}/saveQuery`, {
-                userDetails: { adminId: decoded?.adminId },
-                dashboardId: id,
-                question: data.question, // Include the question here
-                query: data.query,
-            });
+    //     try {
+    //         const response = await axios.post(`${baseURL}/saveQuery`, {
+    //             userDetails: { adminId: decoded?.adminId },
+    //             dashboardId: id,
+    //             question: data.question, // Include the question here
+    //             query: data.query,
+    //         });
 
-            // console.log('Query saved:', response.data);
-            // if (onHistoryAdd && response.data?.historyItem) {
-            //     onHistoryAdd(response.data.historyItem);
-            // }
-            // if (onHistoryAdd && response.data?.historyItem) {
-            //     onHistoryAdd(response.data.historyItem);
-            // } else {
-            //     // fallback while the API rolls out
-            //     onHistoryAdd?.({
-            //         id: Date.now(),                // temp key
-            //         title: data.question,
-            //         query: data.query,
-            //         timestamp: Date.now()
-            //     });
-            // }
-            // setIsCopiedIns(true); // Mark as saved
-            // setTimeout(() => setIsCopiedIns(false), 3000); // Reset after 3 seconds
-            setIsSavedQuery(true);
-            setIsCopiedIns(false);          // keep copy-insight flag separate
 
-            /* let parent drawer know (first response or duplicate) */
-            if (onHistoryAdd && response.data?.historyItem) {
-                onHistoryAdd(response.data.historyItem);
-            } else {
-                // fallback while the API rolls out
-                onHistoryAdd?.({
-                    id: Date.now(),                // temp key
-                    title: data.question,
-                    query: data.query,
-                    timestamp: Date.now()
-                });
-            }
-        } catch (error) {
-            console.error('Error saving query:', error);
-            // Handle error, for example, show a notification to the user
-        } finally {
-            setIsSaving(false); // Reset saving state
-        }
-    };
+    //         setIsSavedQuery(true);
+    //         setIsCopiedIns(false);          // keep copy-insight flag separate
+
+    //         /* let parent drawer know (first response or duplicate) */
+    //         if (onHistoryAdd && response.data?.historyItem) {
+    //             onHistoryAdd(response.data.historyItem);
+    //         } else {
+    //             // fallback while the API rolls out
+    //             onHistoryAdd?.({
+    //                 id: Date.now(),                // temp key
+    //                 title: data.question,
+    //                 query: data.query,
+    //                 timestamp: Date.now()
+    //             });
+    //         }
+    //     } catch (error) {
+    //         console.error('Error saving query:', error);
+    //         // Handle error, for example, show a notification to the user
+    //     } finally {
+    //         setIsSaving(false); // Reset saving state
+    //     }
+    // };
     /* ---------------------------- guards --------------------------------- */
-    if (!domoResult)
-        return <p className="text-sm text-gray-600">No data from AI.</p>;
 
-    // const isBuildingCharts =
+    if (!domoResult) {
+        if (chartsLoading) {
+            return (
+                <div className="flex items-center gap-2 text-sm text-gray-600 italic max-w-max">
+                    <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin"></div>
+                    AI is thinking...
+                </div>
+            );
+        }
+        return <p className="text-sm text-gray-600 max-w-max">No data from AI.</p>;
+    }
 
-    // chartsLoading && (!chart_types.length || !chart_type_mappings.length);
-    // build-in-progress flags (separate for charts vs. insights)
+
     const isBuildingCharts = chartsLoading && !chart_type_mappings.length;
     const isBuildingInsights = chartsLoading && !insightPoints.length
     /* ----------------------------- JSX ----------------------------------- */
+
+
     return (
         <div
             ref={fullScreenRef}
@@ -2659,22 +1859,29 @@ export default function VisualizationComponent({
                 <h3 className="font-medium text-gray-800 text-sm">Answer</h3>
                 <div className="flex items-center space-x-2">
                     {/* export */}
-                    <Tooltip title={isSavedQuery ? "Saved" : "Save Query"}>
+                    {/* <Tooltip title={isSavedQuery ? "Saved" : "Save Query"}> */}
+                    <Tooltip title={isSaved  ? "Saved" : "Save Query"}>
                         <button
-                            onClick={saveQuery} // Trigger the saveQuery function on click
-                            // className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
-                            disabled={isSavedQuery}
-                            className={`p-1.5 border rounded-md ${isSavedQuery
+                            // onClick={saveQuery} // Trigger the saveQuery function on click
+                            // // className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
+                            // disabled={isSavedQuery}
+                            // className={`p-1.5 border rounded-md ${isSavedQuery
+                            //     ? "text-white bg-green-600 cursor-not-allowed"
+                            //     : "text-gray-600 hover:text-blue-600 hover:bg-blue-50"
+                            //     }`}
+                            onClick={() => onSaveQuery?.(messageId, data)}
+                            disabled={isSaved}
+                            className={`p-1.5 border rounded-md ${isSaved
                                 ? "text-white bg-green-600 cursor-not-allowed"
                                 : "text-gray-600 hover:text-blue-600 hover:bg-blue-50"
                                 }`}
                         >
-
                             {isSaving ? (
                                 <div className="flex items-center">
                                     <span>Saving...</span>
                                 </div>
-                            ) : isSavedQuery ? (
+                            // ) : isSavedQuery ? (
+                            ) : isSaved ? (
                                 <div className="flex items-center gap-1">
                                     <IconCheck size={16} />
                                     <span>Saved</span>
@@ -2743,236 +1950,221 @@ export default function VisualizationComponent({
             </div>
 
             {/* ---- Table ---- */}
-            <div className="bg-white border shadow-sm rounded mb-6">
-                <StripedDataGrid
-                    rows={rowsDG}
-                    columns={columnsDG}
-                    initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
-                    pageSizeOptions={[5, 10, 25, 50]}
-                    autoHeight
-                    disableSelectionOnClick
-                    disableRowSelectionOnClick
-                    rowHeight={40}
-                    columnHeaderHeight={48}
-                    components={{ Toolbar: GridToolbar }}
-                    componentsProps={{
-                        toolbar: { showQuickFilter: true, quickFilterProps: { debounceMs: 500 } },
-                    }}
-                    getRowClassName={(p) => (p.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd")}
-                    sx={{ "& .MuiDataGrid-cell:focus": { outline: "none" } }}
-                />
-            </div>
+            {/* <div className="bg-white border shadow-sm rounded mb-6">
+        <StripedDataGrid
+            rows={rowsDG}
+            columns={columnsDG}
+            initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
+            pageSizeOptions={[5, 10, 25, 50]}
+            autoHeight
+            disableSelectionOnClick
+            disableRowSelectionOnClick
+            rowHeight={40}
+            columnHeaderHeight={48}
+            components={{ Toolbar: GridToolbar }}
+            componentsProps={{
+                toolbar: { showQuickFilter: true, quickFilterProps: { debounceMs: 500 } },
+            }}
+            getRowClassName={(p) => (p.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd")}
+            sx={{ "& .MuiDataGrid-cell:focus": { outline: "none" } }}
+        />
+    </div> */}
 
-            {/* // When loading */}
-            {/* {chartsLoading && ( */}
-            {  /*
-            {(isBuildingCharts || isBuildingInsights) && (
-                <div className="bg-white border shadow-sm rounded mb-6 p-4">
-                    <div className="flex items-center space-x-3">
-                        <div className="relative">
-                            <div className="animate-spin h-6 w-6 border-3 border-blue-200 border-t-blue-500 rounded-full"></div>
-                            <div className="absolute inset-0 flex items-center justify-center">
-                                <div className="h-3 w-3 bg-white rounded-full"></div>
-                            </div>
-                        </div>
-                        <div className="flex-1">
-                            <p className="text-gray-700 text-sm font-medium">
-                                {isBuildingCharts && isBuildingInsights
-                                    ? "Building charts and extracting key insights"
-                                    : isBuildingCharts
-                                        ? "Building charts"
-                                        : "Extracting key insights"}
-                                <span className="animate-pulse">…</span>
-                            </p>
-                        </div>
-                    </div>
+            {/* ---- Table / Empty State ---- */}
+            {isEmptyAsk ? (
+                <div className="bg-white border shadow-sm rounded mb-6 p-6 text-center">
+                    <p className="text-gray-800 font-medium mb-1">No data available</p>
+                    <p className="text-gray-600 text-sm">
+                        {backendReason === "single_cell"
+                            ? "This question returns a single value — no visual needed."
+                            : "Try a different question, adjust filters, or broaden your query."}
+                    </p>
                 </div>
-            )}
-*/}
-
-            {isBuildingCharts && <TinyLoader msg="Building charts" />}
-
-
-            {/* // When not loading but no chart data */}
-            {/* {!chartsLoading && (!chart_types.length || !chart_type_mappings.length) && ( */}
-            {!isBuildingCharts && (!chart_types.length || !chart_type_mappings.length) && (
-                <div className="bg-white border shadow-sm rounded mb-6 p-4 text-center">
-                    <p className="text-gray-700">No chart data available for this query.</p>
-                </div>
-            )}
-            {/* ---- Charts ---- */}
-            {!isBuildingCharts && chart_types.length > 0 && chart_type_mappings.length > 0 && (
-                <div className="bg-white border shadow-sm rounded mb-6 p-4">
-                    <div className="flex items-center justify-between p-4 border-b border-gray-200">
-                        {/* View dropdown */}
-                        <div className="relative" ref={viewDropdownRef}>
-                            <button
-                                onClick={() => setIsViewDropdownOpen(o => !o)}
-                                className="flex items-center px-4 py-2 text-sm font-medium text-gray-800 bg-white border border-gray-300 rounded-md hover:bg-gray-100 transition"
-                            >
-                                <IconChartBar size={16} className="mr-2 text-gray-600" />
-                                Charts
-                                <IconChevronDown size={16} className="ml-2 text-gray-600" />
-                            </button>
-
-                            {isViewDropdownOpen && (
-                                <div className="absolute left-0 mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-10">
-                                    <div className="py-1">
-                                        {chart_types.map((ct) => (
-                                            <button
-                                                key={ct}
-                                                onClick={() => {
-                                                    setChartType(ct);
-                                                    setIsViewDropdownOpen(false);
-                                                }}
-                                                className="block w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-100 transition"
-                                            >
-                                                {ct}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Controls on the right side */}
-                        <div className="flex items-center space-x-4">
-
-                            {/* Sort Button with Text */}
-                            {!noSortButton.includes(chartType) && (
-                                <Tooltip title={`Sort ${sortDirection === 'ascending' ? 'Ascending' : 'Descending'}`}>
-                                    <button
-                                        onClick={() => setSortDirection(sortDirection === 'descending' ? 'ascending' : 'descending')}
-                                        className="flex items-center px-4 py-2 text-xs font-medium text-gray-900 bg-white border border-gray-300 rounded-md hover:bg-gray-100 transition"
-                                    >
-                                        {sortDirection === 'ascending' ? (
-                                            <IconSortAscending className="h-4 w-4 mr-2 text-gray-900" />
-                                        ) : (
-                                            <IconSortDescending className="h-4 w-4 mr-2 text-gray-900" />
-                                        )}
-                                        SORT
-                                    </button>
-                                </Tooltip>
-                            )}
-
-                            {/* Chart Height Control */}
-                            <div className="flex items-center space-x-2">
-                                <label className="text-sm text-gray-600">Height:</label>
-                                <input
-                                    type="range"
-                                    min="200"
-                                    max="800"
-                                    step="50"
-                                    value={chartHeight}
-                                    onChange={(e) => setChartHeight(parseInt(e.target.value))}
-                                    className="w-24"
-                                />
-                                <span className="text-sm text-gray-600">{chartHeight}px</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <ReactEcharts
-                        key={chartKey}
-                        ref={chartRef}
-                        option={generateChartOption(chartType)}
-                        notMerge
-                        style={{
-                            height: chartHeight,
-                            width: "100%",
-                            minHeight: 400, // Ensures minimum visible area
-                            maxHeight: 800  // Preoverscroll
+            ) : (
+                <div className="bg-white border shadow-sm rounded mb-6">
+                    <StripedDataGrid
+                        rows={rowsDG}
+                        columns={columnsDG}
+                        initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
+                        pageSizeOptions={[5, 10, 25, 50]}
+                        autoHeight
+                        disableSelectionOnClick
+                        disableRowSelectionOnClick
+                        rowHeight={40}
+                        columnHeaderHeight={48}
+                        components={{ Toolbar: GridToolbar }}
+                        componentsProps={{
+                            toolbar: { showQuickFilter: true, quickFilterProps: { debounceMs: 500 } },
                         }}
-                        opts={{ renderer: "canvas" }}
+                        getRowClassName={(p) =>
+                            p.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"
+                        }
+                        sx={{ "& .MuiDataGrid-cell:focus": { outline: "none" } }}
                     />
                 </div>
             )}
 
+            {/* ---- Charts + Insights only when we have data ---- */}
+            {!isEmptyAsk && (
+                <>
+                    {isBuildingCharts && <TinyLoader msg="Building charts" />}
 
-            {/* ---- Insights ----
-            {!chartsLoading && insightPoints.length > 0 && (
-                <div className="mb-6 px-4">
-                    <div className="flex justify-between items-start mb-3">
-                        <div className="flex items-center">
-                            <IconBulb size={18} className={`mr-2 text-yellow-500`} />
-                            <h3 className={`font-medium text-gray-900`}>
-                                Key Insights
-                            </h3>
+                    {/* // When not loading but no chart data */}
+                    {!isBuildingCharts &&
+                        (!chart_types.length || !chart_type_mappings.length) && (
+                            <div className="bg-white border shadow-sm rounded mb-6 p-4 text-center">
+                                <p className="text-gray-700">
+                                    No chart data available for this query.
+                                </p>
+                            </div>
+                        )}
+
+                    {/* ---- Charts ---- */}
+                    {!isBuildingCharts &&
+                        chart_types.length > 0 &&
+                        chart_type_mappings.length > 0 && (
+                            <div className="bg-white border shadow-sm rounded mb-6 p-4">
+                                <div className="flex items-center justify-between p-4 border-b border-gray-200">
+                                    {/* View dropdown */}
+                                    <div className="relative" ref={viewDropdownRef}>
+                                        <button
+                                            onClick={() => setIsViewDropdownOpen((o) => !o)}
+                                            className="flex items-center px-4 py-2 text-sm font-medium text-gray-800 bg-white border border-gray-300 rounded-md hover:bg-gray-100 transition"
+                                        >
+                                            <IconChartBar size={16} className="mr-2 text-gray-600" />
+                                            Charts
+                                            <IconChevronDown size={16} className="ml-2 text-gray-600" />
+                                        </button>
+
+                                        {isViewDropdownOpen && (
+                                            <div className="absolute left-0 mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-10">
+                                                <div className="py-1">
+                                                    {chart_types.map((ct) => (
+                                                        <button
+                                                            key={ct}
+                                                            onClick={() => {
+                                                                setChartType(ct);
+                                                                setIsViewDropdownOpen(false);
+                                                            }}
+                                                            className="block w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-100 transition"
+                                                        >
+                                                            {ct}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Controls on the right side */}
+                                    <div className="flex items-center space-x-4">
+                                        {/* Sort Button with Text */}
+                                        {!noSortButton.includes(chartType) && (
+                                            <Tooltip
+                                                title={`Sort ${sortDirection === "ascending" ? "Ascending" : "Descending"
+                                                    }`}
+                                            >
+                                                <button
+                                                    onClick={() =>
+                                                        setSortDirection(
+                                                            sortDirection === "descending"
+                                                                ? "ascending"
+                                                                : "descending"
+                                                        )
+                                                    }
+                                                    className="flex items-center px-4 py-2 text-xs font-medium text-gray-900 bg-white border border-gray-300 rounded-md hover:bg-gray-100 transition"
+                                                >
+                                                    {sortDirection === "ascending" ? (
+                                                        <IconSortAscending className="h-4 w-4 mr-2 text-gray-900" />
+                                                    ) : (
+                                                        <IconSortDescending className="h-4 w-4 mr-2 text-gray-900" />
+                                                    )}
+                                                    SORT
+                                                </button>
+                                            </Tooltip>
+                                        )}
+
+                                        {/* Chart Height Control */}
+                                        <div className="flex items-center space-x-2">
+                                            <label className="text-sm text-gray-600">Height:</label>
+                                            <input
+                                                type="range"
+                                                min="200"
+                                                max="800"
+                                                step="50"
+                                                value={chartHeight}
+                                                onChange={(e) =>
+                                                    setChartHeight(parseInt(e.target.value))
+                                                }
+                                                className="w-24"
+                                            />
+                                            <span className="text-sm text-gray-600">
+                                                {chartHeight}px
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <ReactEcharts
+                                    key={chartKey}
+                                    ref={chartRef}
+                                    option={generateChartOption(chartType)}
+                                    notMerge
+                                    style={{
+                                        height: chartHeight,
+                                        width: "100%",
+                                        minHeight: 400, // Ensures minimum visible area
+                                        maxHeight: 800, // Preoverscroll
+                                    }}
+                                    opts={{ renderer: "canvas" }}
+                                />
+                            </div>
+                        )}
+
+                    {/* ---- Insights ---- */}
+                    {isBuildingInsights && <TinyLoader msg="Extracting key insights" />}
+
+                    {!isBuildingInsights && insightPoints.length > 0 && (
+                        <div className="mb-6 px-4">
+                            <div className="flex justify-between items-start mb-3">
+                                <div className="flex items-center">
+                                    <IconBulb size={18} className="mr-2 text-yellow-500" />
+                                    <h3 className="font-medium text-gray-900">Key Insights</h3>
+                                </div>
+
+                                <Tooltip title={isCopiedIns ? "Copied" : "Copy insights"}>
+                                    <button
+                                        onClick={() => {
+                                            navigator.clipboard
+                                                .writeText(insightPoints.join("\n"))
+                                                .then(() => {
+                                                    setIsCopiedIns(true);
+                                                    setTimeout(() => setIsCopiedIns(false), 3000);
+                                                });
+                                        }}
+                                        className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
+                                    >
+                                        {isCopiedIns ? (
+                                            <IconCheck size={16} />
+                                        ) : (
+                                            <IconCopy size={16} />
+                                        )}
+                                    </button>
+                                </Tooltip>
+                            </div>
+
+                            <ul className="list-none space-y-1 text-sm">
+                                {insightPoints.map((insight, index) => (
+                                    <li key={index} className="flex">
+                                        <span className="text-blue-600 mr-2">-</span>
+                                        <span>{insight}</span>
+                                    </li>
+                                ))}
+                            </ul>
                         </div>
-                        <Tooltip title={isCopiedIns ? "Copied" : "Copy insights"}>
-                            <button
-                                onClick={() => {
-                                    navigator.clipboard
-                                        .writeText(insightPoints.join("\n"))
-                                        .then(() => {
-                                            setIsCopiedIns(true);
-                                            setTimeout(() => setIsCopiedIns(false), 3000);
-                                        });
-                                }}
-                                className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
-                            >
-                                {isCopiedIns ? <IconCheck size={16} /> : <IconCopy size={16} />}
-                            </button>
-                        </Tooltip>
-                    </div>
-                    <ul className="list-none space-y-1 text-sm">
-                        {insightPoints.map((insight, index) => (
-                            <li key={index} className="flex">
-                                <span className="text-blue-600 mr-2">-</span>
-                                <span>{insight}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )} */}
-
-            {/* ---- Insights ---- */}
-            {isBuildingInsights && <TinyLoader msg="Extracting key insights" />}
-
-            {!isBuildingInsights && insightPoints.length > 0 && (
-                <div className="mb-6 px-4">
-                    <div className="flex justify-between items-start mb-3">
-                        <div className="flex items-center">
-                            <IconBulb size={18} className="mr-2 text-yellow-500" />
-                            <h3 className="font-medium text-gray-900">Key Insights</h3>
-                        </div>
-
-                        <Tooltip title={isCopiedIns ? 'Copied' : 'Copy insights'}>
-                            <button
-                                onClick={() => {
-                                    navigator.clipboard
-                                        .writeText(insightPoints.join('\n'))
-                                        .then(() => {
-                                            setIsCopiedIns(true);
-                                            setTimeout(() => setIsCopiedIns(false), 3000);
-                                        });
-                                }}
-                                className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
-                            >
-                                {isCopiedIns ? <IconCheck size={16} /> : <IconCopy size={16} />}
-                            </button>
-                        </Tooltip>
-                    </div>
-
-                    <ul className="list-none space-y-1 text-sm">
-                        {insightPoints.map((insight, index) => (
-                            <li key={index} className="flex">
-                                <span className="text-blue-600 mr-2">-</span>
-                                <span>{insight}</span>
-                            </li>
-                        ))}
-                    </ul>
-                    {/* <ul className="list-none space-y-1 text-sm">
-                        {insightPoints.map((insight, idx) => (
-                            <li key={idx} className="flex">
-                                <span className="text-blue-600 mr-2">-</span>
-                                <span>{enhanceInsight(insight)}</span>
-                            </li>
-                        ))}
-                    </ul> */}
-                </div>
+                    )}
+                </>
             )}
-
 
             {/* ---- collapsible SQL panel ---- */}
             <div className="border-t">
@@ -3004,7 +2196,8 @@ export default function VisualizationComponent({
                                             setIsEditing(false);
                                             setIsOpen(false);
                                             //    sendMessage?.(messageIndex, editedQuery);
-                                            sendMessage(e, editedQuery);
+                                            // sendMessage(e, editedQuery);
+                                            onRefreshWithSQL?.(messageId, editedQuery); // ✅ refresh same bubble
                                         }
                                     }}
                                     className="p-1.5 border rounded-md text-gray-600 hover:text-green-600 hover:bg-green-50 flex items-center"
@@ -3024,7 +2217,9 @@ export default function VisualizationComponent({
                         ))}
                 </div>
                 <div
-                    className={`transition-all origin-top ${isOpen ? "max-h-[500px] opacity-100 scale-y-100 mb-4" : "max-h-0 opacity-0 scale-y-0"
+                    className={`transition-all origin-top ${isOpen
+                        ? "max-h-[500px] opacity-100 scale-y-100 mb-4"
+                        : "max-h-0 opacity-0 scale-y-0"
                         }`}
                 >
                     <div className="bg-gray-900 text-gray-100 p-4">
@@ -3065,6 +2260,7 @@ export default function VisualizationComponent({
             </div>
         </div>
     );
+
 }
 
 

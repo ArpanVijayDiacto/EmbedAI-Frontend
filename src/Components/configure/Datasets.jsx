@@ -5,13 +5,16 @@ import React, { useEffect, useState, useMemo } from 'react';
 import SnowflakeIcon from '../../assets/snowflake.png';
 import MySQLIcon from '../../assets/mysqllogo3.png';
 import MssqlIcon from '../../assets/MsSql.png';
-
+import ExcelIcon from '../../assets/excel.png'
+import DatabaseIcon from '../../assets/database-icon.jpg'
 
 /* ───────────── Third-party hooks & utils ───── */
 import { useDebounce } from 'use-debounce';
 import axios from 'axios';
 import jwt_decode from 'jwt-decode';
 import { useSnackbar } from 'notistack';
+
+import { Tooltip } from '@mui/material';
 
 /* ───────────────  Routing & forms ──────────── */
 import { useNavigate, useOutletContext } from 'react-router-dom';
@@ -27,7 +30,6 @@ import { IoIosAdd } from 'react-icons/io';
 
 
 
-
 import {
   IconEdit,
   IconSearch,
@@ -35,6 +37,7 @@ import {
   IconShare,
   IconTable,
   IconTrash,
+  IconBlendMode
 
 } from '@tabler/icons-react';
 import { AiOutlineMinusCircle, AiOutlinePlusCircle } from 'react-icons/ai';
@@ -104,6 +107,10 @@ const Datasets = () => {
   const [isMssqlTableLoading, setIsMssqlTableLoading] = useState(false);
 
 
+  const [snowflakeNameMap, setSnowflakeNameMap] = useState({});
+  const [mysqlNameMap, setMysqlNameMap] = useState({});
+  const [mssqlNameMap, setMssqlNameMap] = useState({});
+
   /* ─────────────── UI controls ─────────────── */
   const [searchText, setSearchText] = useState('');
   const [debouncedSearchText] = useDebounce(searchText, 300);
@@ -137,6 +144,8 @@ const Datasets = () => {
   const [selectedTableForDescription, setSelectedTableForDescription] = useState(null);
   const [tableDescriptions, setTableDescriptions] = useState({});
 
+
+
   /* ───── Upload-mode & optional dataset name ───── */
   const [uploadMode, setUploadMode] = useState('single');   // 'single' | 'combine'
   const [datasetName, setDatasetName] = useState('');
@@ -146,76 +155,111 @@ const Datasets = () => {
   const [tableAssets, setTableAssets] = useState([]);
   const [isLoadingTables, setIsLoadingTables] = useState(false);
 
+  /* ─────────────── Combine modal state ─────────────── */
+  const [showCombineModal, setShowCombineModal] = useState(false);
+  const [combineSourceAsset, setCombineSourceAsset] = useState(null);
+  const [combineCandidates, setCombineCandidates] = useState([]);
+  const [combineSearch, setCombineSearch] = useState('');
+  const [selectedCombineIds, setSelectedCombineIds] = useState(new Set());
+  // Name for the new combined dataset
+  const [combineDatasetName, setCombineDatasetName] = useState('');
+
+
+  const MAX_COMBINE = 3;
+
+  const [isCombining, setIsCombining] = useState(false);
+
+  // robustly pull user ids from JWT (so backend tx can pass)
+  const getUserDetails = () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return {};
+      const d = jwt_decode(token);
+      return {
+        adminId: d.adminId ?? d.id ?? d.userId ?? d.user_id,
+        organisationId: d.organisationId ?? d.orgId ?? d.organisation_id ?? d.org_id,
+      };
+    } catch {
+      return {};
+    }
+  };
+
   /* ─────────────── Constants ─────────────── */
   const tablePlatforms = [
     { value: 'Snowflake', label: 'Snowflake' },
     { value: 'MySQL', label: 'MySQL' },
     { value: 'MSSQL', label: 'MSSQL' },
+    { value: 'Excel', label: 'Excel' },
   ];
 
+  /* exact match on backend values + tolerant aliases */
+  const platformIcon = (p) => {
+    switch (p) {
+      case 'Snowflake': return SnowflakeIcon;
+      case 'MySQL': return MySQLIcon;
+      case 'MSSQL': return MssqlIcon;
+      case 'Excel': return ExcelIcon;
 
-  // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-  // Fetch user assets from the backend
-  // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      /* tolerate older values if any slipped through */
+      case 'Mysql': return MySQLIcon;
+      case 'Mssql': return MssqlIcon;
+
+      default: return DatabaseIcon;
+    }
+  };
+
+  /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     Fetch user assets from the backend
+     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
   useEffect(() => {
     fetchUserAssets();
   }, []);
-
 
   /* ──────────────────────────────────────────────────────────────── *
    *  Helpers
    * ──────────────────────────────────────────────────────────────── */
 
-  /** 1️⃣  Coerce anything into a JS array (stringified JSON, null, etc.) */
+  /** Coerce anything into an array */
   const toArray = (v) =>
     Array.isArray(v) ? v :
       typeof v === 'string' ? JSON.parse(v || '[]') :
-        v == null ? [] :
-          [v];               // wrap single primitive (e.g. 44 → [44])
+        v == null ? [] : [v];
 
-  /** 2️⃣  Normalise raw rows from /getUserAssets into UI-friendly objects */
+  /** Normalise rows from /getUserAssets (centralized schema) */
   const normalise = (rows) =>
     rows.map((a) => {
-      const isCombined = a.combined_asset_id !== null;
+      const isCombined = a.combined_asset_id != null;
+      const memberIds = isCombined ? toArray(a.member_asset_ids) : [a.id];
+      const reactKey = isCombined ? `combo_${a.combined_asset_id}` : String(a.id);
 
-      /* --- parse / wrap ---------------------------------------------------- */
-      const uuidArr = isCombined ? toArray(a.asset_uuid) : [a.asset_uuid];
-      const dbIdArr = isCombined ? toArray(a.member_db_ids) : [a.id];
-
-      /* --- deterministic React key (must be string & unique) -------------- */
-      const reactKey = isCombined
-        ? `combo_${a.combined_asset_id}`        // “combo_1”, “combo_3”, …
-        : a.asset_uuid;                         // single-table UUID
+      const platform = a.database_type;           // Snowflake | MSSQL | MySQL | Excel
+      const Icon = platformIcon(platform);
 
       return {
-        /* identifiers */
-        id: reactKey,              // used ONLY for React’s `key`
-        assetUuids: uuidArr,       // ↳ full list of UUIDs (combined or single)
-        dbId: dbIdArr,             // ↳ list (combined) or single number
+        id: reactKey,
+        assetUuids: [a.id],                         // using asset IDs as before
+        memberAssetIds: memberIds,
         combinedAssetId: a.combined_asset_id,
         isCombined,
 
-        /* shared metadata */
-        platform: a.platform,
-        name: a.table_name,
+        platform,
+        assetType: a.asset_type,                    // 'single' | 'combined'
+        name: a.name ?? a.table_name,
+        tableName: a.table_name ?? null,
         createdAt: a.created_at,
 
-        /* platform-specific extras */
-        username: a.username,
-        account: a.account_id,
-        host: a.host,
-        warehouse: a.warehouse_name,
-        database: a.database_name,
-        schema: a.schema_name,
-        tableDescription: a.table_description,
+        // platform-specific fields (may be null)
+        snowflake_config_id: a.snowflake_config_id ?? null,
+        warehouse: a.warehouse_name ?? null,
+        database: a.database_name ?? null,
+        schema: a.schema_name ?? null,
+        tableDescription: a.table_description ?? null,
+        account: a.account_id ?? null,
+        username: a.username ?? null,
+        host: a.host ?? a.server_name ?? null,
+        s3_key: a.s3_key ?? null,
 
-        /* icon */
-        // icon: a.platform === 'Snowflake' ? SnowflakeIcon : MySQLIcon,
-        icon: a.platform === 'Snowflake'
-          ? SnowflakeIcon
-          : a.platform === 'MySQL'
-            ? MySQLIcon
-            : MssqlIcon,
+        icon: Icon,
       };
     });
 
@@ -225,28 +269,87 @@ const Datasets = () => {
   const fetchUserAssets = async () => {
     try {
       const { data } = await axios.get(`${baseURL}/getUserAssets`);
-      // const { snowflakeAssets = [], mysqlAssets = [] } = data;
-      const { snowflakeAssets = [], mysqlAssets = [], mssqlAssets = [] } = data;
+      const {
+        snowflakeAssets = [],
+        mysqlAssets = [],
+        mssqlAssets = [],
+        excelAssets = [],
+      } = data || {};
 
-      /* 1. merge raw rows */
-      // const raw = [...snowflakeAssets, ...mysqlAssets];
-      const raw = [...snowflakeAssets, ...mysqlAssets, ...mssqlAssets];
+      const raw = [
+        ...snowflakeAssets,
+        ...mysqlAssets,
+        ...mssqlAssets,  // ← MSSQL now matches filter values
+        ...excelAssets,
+      ];
 
-      /* 2. normalise once */
       let assets = [];
-      try { assets = normalise(raw); }
-      catch (parseErr) {
+      try {
+        assets = normalise(raw);
+      } catch (parseErr) {
         console.error('Failed to normalise asset rows', parseErr);
         enqueueSnackbar('Malformed data received from server', { variant: 'error' });
       }
 
-      /* 3. store in state */
       setDatabaseAssets(assets);
     } catch (err) {
       console.error('Error fetching user assets:', err);
       enqueueSnackbar('Failed to fetch user assets', { variant: 'error' });
     }
   };
+
+  // // helper: extract the newly created asset id from various API shapes
+  // const getCreatedAssetId = (data) => {
+  //   if (!data) return null;
+  //   return (
+  //     data.assetId ??
+  //     data.id ??
+  //     data.newAssetId ??
+  //     data.dbId ??
+  //     (Array.isArray(data.assetIds) ? data.assetIds[0] : null) ??
+  //     (Array.isArray(data.insertedIds) ? data.insertedIds[0] : null) ??
+  //     (Array.isArray(data.ids) ? data.ids[0] : null) ??
+  //     (Array.isArray(data.createdAssets)
+  //       ? (data.createdAssets[0]?.id ?? data.createdAssets[0])
+  //       : null) ??
+  //     null
+  //   );
+  // };
+
+const getCreatedAssetId = (data) => {
+  console.log('getCreatedAssetId input:', data);
+  
+  if (!data) {
+    console.log('No data provided');
+    return null;
+  }
+
+  // Check each possible location and log what we find
+  const checks = [
+    { name: 'data.assetId', value: data.assetId },
+    { name: 'data.id', value: data.id },
+    { name: 'data.newAssetId', value: data.newAssetId },
+    { name: 'data.dbId', value: data.dbId },
+    { name: 'data.assetIds[0]', value: Array.isArray(data.assetIds) ? data.assetIds[0] : null },
+    { name: 'data.insertedIds[0]', value: Array.isArray(data.insertedIds) ? data.insertedIds[0] : null },
+    { name: 'data.ids[0]', value: Array.isArray(data.ids) ? data.ids[0] : null },
+    { name: 'data.createdAssets[0]?.id', value: Array.isArray(data.createdAssets) ? (data.createdAssets[0]?.id ?? data.createdAssets[0]) : null },
+    // Add this new check for your API structure
+    { name: 'data.inserted[0]?.assetId', value: Array.isArray(data.inserted) && data.inserted[0] ? data.inserted[0].assetId : null }
+  ];
+
+  for (const check of checks) {
+    console.log(`Checking ${check.name}:`, check.value);
+    if (check.value) {
+      console.log(`Found ID in ${check.name}:`, check.value);
+      return check.value;
+    }
+  }
+
+  console.log('No ID found in any expected location');
+  return null;
+};
+
 
 
 
@@ -634,48 +737,176 @@ const Datasets = () => {
     }));
   }
 
+  function pickTableNames(selected) {
+    if (!selected) return [];
+    const arr = Array.isArray(selected) ? selected : [selected];
+    return arr
+      .map(item => {
+        if (typeof item === 'string') return item;
+        if (typeof item?.value === 'string') return item.value;
+        if (typeof item?.tableName === 'string') return item.tableName;
+        if (typeof item?.label === 'string') return item.label;
+        return String(item || '');
+      })
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+
+
+  // function buildDbPayload() {
+  //   /* base shared by both platforms */
+  //   const base = {
+  //     uploadMode,                              // 'single' | 'combine'
+  //   };
+  //   if (datasetName.trim()) base.datasetName = datasetName.trim();
+
+  //   if (selectedDbPlatform === 'Snowflake') {
+  //     return {
+  //       ...base,
+  //       platform: 'Snowflake',
+  //       accountId: acctId,
+  //       warehouseName: selectedWarehouse?.value,
+  //       databaseName: selectedDatabase?.value,
+  //       schemaName: selectedSchema?.value,
+  //       tables: toTableArray(selectedTables, tableDescriptions)
+  //     };
+  //   }
+  //   if (selectedDbPlatform === 'MySQL') {
+  //     return {
+  //       ...base,
+  //       platform: 'MySQL',
+  //       host: selectedMysqlHost?.value?.host,
+  //       mysqlConfigId: selectedMysqlHost?.value?.id,
+  //       mysqlDatabaseName: selectedMysqlDatabase?.value,
+  //       tables: toTableArray(selectedMysqlTables, tableDescriptions)
+  //     };
+  //   }
+  //   /* ─── MSSQL ─── */
+  //   if (selectedDbPlatform === 'MSSQL') {
+  //     return {
+  //       ...base,
+  //       platform: 'MSSQL',
+  //       serverName: selectedMssqlServer?.value,
+  //       databaseName: selectedMssqlDatabase?.value,
+  //       schemaName: selectedMssqlSchema?.value,
+  //       tables: toTableArray(selectedMssqlTables, tableDescriptions)
+  //     };
+  //   }
+  //   return base;
+  // }
+
+  function getItemTableName(item) {
+    if (!item) return '';
+    if (typeof item === 'string') return item;
+    return item.value ?? item.tableName ?? item.label ?? '';
+  }
+
+  function pickTableNames(selected) {
+    if (!selected) return [];
+    const arr = Array.isArray(selected) ? selected : [selected];
+    return arr
+      .map(getItemTableName)
+      .map(s => String(s).trim())
+      .filter(Boolean);
+  }
+
+  /**
+   * Keeps selected tables in sync AND maintains a {tableName: customName} map.
+   * - Newly selected tables default to their own name as the display name.
+   * - Deselected tables are removed from the map.
+   */
+  function handleTablesChange(setSelected, nextOptions, nameMap, setNameMap) {
+    const next = Array.isArray(nextOptions) ? nextOptions : (nextOptions ? [nextOptions] : []);
+    setSelected(next);
+
+    const names = next.map(getItemTableName).filter(Boolean);
+    setNameMap(prev => {
+      const updated = { ...prev };
+      // add defaults
+      names.forEach(n => { if (!updated[n]) updated[n] = n; });
+      // purge removed
+      Object.keys(updated).forEach(k => { if (!names.includes(k)) delete updated[k]; });
+      return updated;
+    });
+  }
+
+  // function buildDbPayload() {
+  //   if (selectedDbPlatform === 'Snowflake') {
+  //     return {
+  //       platform: 'Snowflake',
+  //       accountId: acctId,
+  //       warehouseName: selectedWarehouse?.value,
+  //       databaseName: selectedDatabase?.value,
+  //       schemaName: selectedSchema?.value,
+  //       tableNames: pickTableNames(selectedTables)     // ← array of names
+  //     };
+  //   }
+  //   if (selectedDbPlatform === 'MySQL') {
+  //     return {
+  //       platform: 'MySQL',
+  //       host: selectedMysqlHost?.value?.host,
+  //       mysqlConfigId: selectedMysqlHost?.value?.id,
+  //       mysqlDatabaseName: selectedMysqlDatabase?.value,
+  //       tableNames: pickTableNames(selectedMysqlTables) // ← array of names
+  //     };
+  //   }
+  //   if (selectedDbPlatform === 'MSSQL') {
+  //     return {
+  //       platform: 'MSSQL',
+  //       serverName: selectedMssqlServer?.value,
+  //       databaseName: selectedMssqlDatabase?.value,
+  //       schemaName: selectedMssqlSchema?.value,
+  //       tableNames: pickTableNames(selectedMssqlTables) // ← array of names
+  //     };
+  //   }
+  //   return {};
+  // }
+
+
+  function namesWithDisplay(selected, nameMap) {
+    const tableNames = pickTableNames(selected);
+    const assetNames = tableNames.map(n => (nameMap[n] || n).trim());
+    return { tableNames, assetNames };
+  }
 
   function buildDbPayload() {
-    /* base shared by both platforms */
-    const base = {
-      uploadMode,                              // 'single' | 'combine'
-    };
-    if (datasetName.trim()) base.datasetName = datasetName.trim();
-
     if (selectedDbPlatform === 'Snowflake') {
+      const { tableNames, assetNames } = namesWithDisplay(selectedTables, snowflakeNameMap);
       return {
-        ...base,
         platform: 'Snowflake',
         accountId: acctId,
         warehouseName: selectedWarehouse?.value,
         databaseName: selectedDatabase?.value,
         schemaName: selectedSchema?.value,
-        tables: toTableArray(selectedTables, tableDescriptions)
+        tableNames,
+        assetNames, // ← aligned display names for assets.name
       };
     }
     if (selectedDbPlatform === 'MySQL') {
+      const { tableNames, assetNames } = namesWithDisplay(selectedMysqlTables, mysqlNameMap);
       return {
-        ...base,
         platform: 'MySQL',
         host: selectedMysqlHost?.value?.host,
         mysqlConfigId: selectedMysqlHost?.value?.id,
         mysqlDatabaseName: selectedMysqlDatabase?.value,
-        tables: toTableArray(selectedMysqlTables, tableDescriptions)
+        tableNames,
+        assetNames,
       };
     }
-    /* ─── MSSQL ─── */
     if (selectedDbPlatform === 'MSSQL') {
+      const { tableNames, assetNames } = namesWithDisplay(selectedMssqlTables, mssqlNameMap);
       return {
-        ...base,
         platform: 'MSSQL',
         serverName: selectedMssqlServer?.value,
         databaseName: selectedMssqlDatabase?.value,
         schemaName: selectedMssqlSchema?.value,
-        tables: toTableArray(selectedMssqlTables, tableDescriptions)
+        tableNames,
+        assetNames,
       };
     }
-    return base;
+    return {};
   }
+
 
   const handleEdit = (asset) => {
     if (asset.platform === 'Snowflake') {
@@ -691,42 +922,128 @@ const Datasets = () => {
   /* ──────────────────────────────  Snowflake Save / Update / Delete ────────────────────────────── */
 
 
-  function saveSnowflakeCredentials() {
-    axios
-      .post(`${baseURL}/saveSnowflakeTableAssetCredentials`, {
-        ...buildDbPayload(),
-      })
-      .then((response) => {
-        handleCloseModal();
-        enqueueSnackbar("Configuration Saved Successfully", { variant: 'success' });
-        handleDashboardModalClose();
-        fetchUserAssets();
-      })
-      .catch((error) => {
-        console.error("Error saving Snowflake credentials:", error);
 
-        // Handle specific dataset already exists error
-        if (error.response && error.response.status === 400) {
-          const errorMessage = error.response.data?.message;
 
-          if (errorMessage && errorMessage.includes("Dataset already exists")) {
-            enqueueSnackbar("Dataset already exists! Please choose a different table or check existing datasets.", { variant: 'warning' });
-          } else {
-            enqueueSnackbar(errorMessage || 'Failed to save configuration', { variant: 'error' });
-          }
-        } else if (error.response) {
-          // Other server errors
-          const errorMessage = error.response.data?.message || 'Failed to save configuration';
-          enqueueSnackbar(errorMessage, { variant: 'error' });
-        } else if (error.request) {
-          // Network error
-          enqueueSnackbar("Network error. Please check your connection.", { variant: 'error' });
-        } else {
-          // Other errors
-          enqueueSnackbar("An unexpected error occurred. Please try again.", { variant: 'error' });
-        }
-      });
-  }
+  // function saveSnowflakeCredentials() {
+  //   const payload = buildDbPayload();
+  //   axios.post(`${baseURL}/saveSnowflakeTableAssetCredentials`, payload)
+  //     .then(({ data }) => {
+  //       handleCloseModal();
+  //       handleDashboardModalClose();
+  //       fetchUserAssets();
+
+  //       // Feedback with counts
+  //       const { insertedCount = 0, skippedCount = 0 } = data || {};
+  //       if (insertedCount && skippedCount) {
+  //         enqueueSnackbar(`Saved ${insertedCount} tables; ${skippedCount} already existed.`, { variant: 'info' });
+  //       } else if (insertedCount) {
+  //         enqueueSnackbar(`Saved ${insertedCount} table(s) successfully.`, { variant: 'success' });
+  //       } else {
+  //         enqueueSnackbar(`All selected tables already exist.`, { variant: 'warning' });
+  //       }
+  //     })
+  //     .catch((error) => {
+  //       console.error("Error saving Snowflake credentials:", error);
+  //       const status = error.response?.status;
+  //       const msg = error.response?.data?.message || 'Failed to save configuration';
+  //       if ((status === 400 || status === 409) && /exist/i.test(msg)) {
+  //         enqueueSnackbar(msg, { variant: 'warning' });
+  //       } else if (error.response) {
+  //         enqueueSnackbar(msg, { variant: 'error' });
+  //       } else if (error.request) {
+  //         enqueueSnackbar("Network error. Please check your connection.", { variant: 'error' });
+  //       } else {
+  //         enqueueSnackbar("An unexpected error occurred. Please try again.", { variant: 'error' });
+  //       }
+  //     });
+  // }
+
+//   function saveSnowflakeCredentials() {
+//   const payload = buildDbPayload();
+//   axios.post(`${baseURL}/saveSnowflakeTableAssetCredentials`, payload)
+//     .then(({ data }) => {
+//       // Only close modal and navigate on successful save
+//       handleCloseModal();
+//       handleDashboardModalClose();
+//       fetchUserAssets();
+
+//       // // navigate to the newly created asset
+//       // const newId = getCreatedAssetId(data);
+//       // if (newId) navigate(`settings/add-assets/view/${newId}`);
+
+//       const newId = getCreatedAssetId(data);
+//       console.log('Extracted ID:', newId); // Add this
+      
+//       if (newId) {
+//         console.log('Navigating to:', `settings/add-assets/view/${newId}`); // Add this
+//         navigate(`/view/${newId}`);
+//       } else {
+//         console.log('No ID found, not navigating'); // Add this
+//       }
+
+//       // (optional) keep feedback
+//       const { insertedCount = 0, skippedCount = 0 } = data || {};
+//       if (insertedCount && skippedCount) {
+//         enqueueSnackbar(`Saved ${insertedCount} tables; ${skippedCount} already existed.`, { variant: 'info' });
+//       } else if (insertedCount) {
+//         enqueueSnackbar(`Saved ${insertedCount} table(s) successfully.`, { variant: 'success' });
+//       } else {
+//         // No tables were saved - don't close modal, just show warning
+//         enqueueSnackbar(`All selected tables already exist.`, { variant: 'warning' });
+//       }
+//     })
+//     .catch((error) => {
+//       // Handle the 409 Conflict case specifically
+//       if (error.response && error.response.status === 409) {
+//         // DON'T close the modal - just show the warning
+//         enqueueSnackbar(`Dataset already exists.`, { variant: 'warning' });
+//       } else {
+//         // Handle other errors - also don't close modal so user can retry
+//         console.error('Error saving credentials:', error);
+//         enqueueSnackbar(`Failed to save credentials. Please try again.`, { variant: 'error' });
+//       }
+//     });
+// }
+
+function saveSnowflakeCredentials() {
+  const payload = buildDbPayload();
+  const singleSelection =
+    Array.isArray(selectedTables) && selectedTables.length === 1;
+
+  axios.post(`${baseURL}/saveSnowflakeTableAssetCredentials`, payload)
+    .then(({ data }) => {
+      // close + refresh (same for single/multi)
+      handleCloseModal();
+      handleDashboardModalClose();
+      fetchUserAssets();
+
+      // feedback unchanged
+      const { insertedCount = 0, skippedCount = 0 } = data || {};
+      if (insertedCount && skippedCount) {
+        enqueueSnackbar(`Saved ${insertedCount} tables; ${skippedCount} already existed.`, { variant: 'info' });
+      } else if (insertedCount) {
+        enqueueSnackbar(`Saved ${insertedCount} table(s) successfully.`, { variant: 'success' });
+      } else {
+        enqueueSnackbar(`All selected tables already exist.`, { variant: 'warning' });
+      }
+
+      // only navigate when saving exactly one table AND we got a new id back
+      if (singleSelection) {
+        const newId = getCreatedAssetId(data);
+        if (newId) navigate(`view/${newId}`);
+      }
+    })
+    .catch((error) => {
+      if (error.response && error.response.status === 409) {
+        enqueueSnackbar(`Dataset already exists.`, { variant: 'warning' });
+      } else {
+        console.error('Error saving credentials:', error);
+        enqueueSnackbar(`Failed to save credentials. Please try again.`, { variant: 'error' });
+      }
+    });
+}
+
+
 
   const updateSnowflakeCredentials = async (dashboard = null) => {
     /* ---------- 1. EDIT MODE (pre-populate) ---------- */
@@ -824,42 +1141,87 @@ const Datasets = () => {
       .catch(console.error);
   };
 
+//  const saveMysqlCredentials = () => {
+//   axios.post(`${baseURL}/saveMysqlTableAsset`, buildDbPayload())
+//     .then(({ data }) => {
+//       // Only close modal on successful save
+//       handleCloseModal();
+//       handleDashboardModalClose();
+//       fetchUserAssets(); // refresh list
+//       enqueueSnackbar("MySQL Configuration Saved Successfully", { variant: 'success' });
+      
+//       const newId = getCreatedAssetId(data);
+//       if (newId) navigate(`settings/add-assets/view/${newId}`);
+//     })
+//     .catch((error) => {
+//       console.log('error:', error);
+//       const status = error.response?.status;
+//       const errorMessage = error.response?.data?.message
+//         || error.response?.data?.error
+//         || 'Failed to save MySQL configuration';
+        
+//       // Handle 409 Conflict and 400 with duplicate message
+//       if ((status === 400 || status === 409) && errorMessage.includes("Dataset already exists")) {
+//         // DON'T close the modal - just show the warning
+//         enqueueSnackbar(
+//           "Dataset already exists! Please choose a different table or check existing datasets.",
+//           { variant: 'warning' }
+//         );
+//         return;
+//       }
+      
+//       // Handle other errors - also don't close modal so user can retry
+//       if (error.response) {
+//         enqueueSnackbar(errorMessage, { variant: 'error' });
+//       } else if (error.request) {
+//         enqueueSnackbar("Network error. Please check your connection.", { variant: 'error' });
+//       } else {
+//         enqueueSnackbar("An unexpected error occurred. Please try again.", { variant: 'error' });
+//       }
+//     });
+// };
 
-  const saveMysqlCredentials = () => {
-    axios.post(`${baseURL}/saveMysqlTableAsset`, {
-      ...buildDbPayload(),
+
+const saveMysqlCredentials = () => {
+  const singleSelection =
+    Array.isArray(selectedMysqlTables) && selectedMysqlTables.length === 1;
+
+  axios.post(`${baseURL}/saveMysqlTableAsset`, buildDbPayload())
+    .then(({ data }) => {
+      handleCloseModal();
+      handleDashboardModalClose();
+      fetchUserAssets();
+      enqueueSnackbar("MySQL Configuration Saved Successfully", { variant: 'success' });
+
+      if (singleSelection) {
+        const newId = getCreatedAssetId(data);
+        if (newId) navigate(`view/${newId}`);
+      }
     })
-      .then((response) => {
-        handleCloseModal();
-        enqueueSnackbar("MySQL Configuration Saved Successfully", { variant: 'success' });
-        handleDashboardModalClose();
-        fetchUserAssets(); // refresh list
-      })
-      .catch((error) => {
-        console.log('error:', error);
+    .catch((error) => {
+      const status = error.response?.status;
+      const errorMessage = error.response?.data?.message
+        || error.response?.data?.error
+        || 'Failed to save MySQL configuration';
 
-        // Handle specific dataset already exists error
-        if (error.response && error.response.status === 400) {
-          const errorMessage = error.response.data?.message;
+      if ((status === 400 || status === 409) && errorMessage.includes("Dataset already exists")) {
+        enqueueSnackbar(
+          "Dataset already exists! Please choose a different table or check existing datasets.",
+          { variant: 'warning' }
+        );
+        return;
+      }
 
-          if (errorMessage && errorMessage.includes("Dataset already exists")) {
-            enqueueSnackbar("Dataset already exists! Please choose a different table or check existing datasets.", { variant: 'warning' });
-          } else {
-            enqueueSnackbar(errorMessage || 'Failed to save MySQL configuration', { variant: 'error' });
-          }
-        } else if (error.response) {
-          // Other server errors
-          const errorMessage = error.response.data?.message || error.response.data?.error || 'Failed to save MySQL configuration';
-          enqueueSnackbar(errorMessage, { variant: 'error' });
-        } else if (error.request) {
-          // Network error
-          enqueueSnackbar("Network error. Please check your connection.", { variant: 'error' });
-        } else {
-          // Other errors
-          enqueueSnackbar("An unexpected error occurred. Please try again.", { variant: 'error' });
-        }
-      });
-  };
+      if (error.response) {
+        enqueueSnackbar(errorMessage, { variant: 'error' });
+      } else if (error.request) {
+        enqueueSnackbar("Network error. Please check your connection.", { variant: 'error' });
+      } else {
+        enqueueSnackbar("An unexpected error occurred. Please try again.", { variant: 'error' });
+      }
+    });
+};
+
 
   const updateMysqlCredentials = async (dashboard = null) => {
     /* ---------- 1. EDIT MODE (pre-populate) ---------- */
@@ -967,23 +1329,64 @@ const Datasets = () => {
 
   /* ───────────────────────── MSSQL  SAVE / UPDATE / DELETE ───────────────────── */
 
-  function saveMssqlCredentials() {
-    axios
-      .post(`${baseURL}/saveMssqlTableAssetCredentials`, buildDbPayload())
-      .then(() => {
-        handleCloseModal();
-        enqueueSnackbar('MSSQL Configuration Saved Successfully', { variant: 'success' });
-        handleDashboardModalClose();
-        fetchUserAssets();
-      })
-      .catch((error) => {
-        console.error('Error saving MSSQL credentials:', error);
+
+//  function saveMssqlCredentials() {
+//   axios
+//     .post(`${baseURL}/saveMssqlTableAssetCredentials`, buildDbPayload())
+//     .then(({ data }) => {
+//       // Only close modal on successful save
+//       handleCloseModal();
+//       handleDashboardModalClose();
+//       fetchUserAssets();
+//       enqueueSnackbar('MSSQL Configuration Saved Successfully', { variant: 'success' });
+
+//       // navigate to the newly created asset
+//       const newId = getCreatedAssetId(data);
+//       if (newId) navigate(`settings/add-assets/view/${newId}`);
+//     })
+//     .catch((error) => {
+//       console.error('Error saving MSSQL credentials:', error);
+      
+//       // Handle 409 Conflict case specifically
+//       if (error.response && error.response.status === 409) {
+//         // DON'T close the modal - just show the warning
+//         enqueueSnackbar('Dataset already exists', { variant: 'warning' });
+//       } else {
+//         // Handle other errors - also don't close modal so user can retry
+//         const msg = error.response?.data?.message || 'Failed to save configuration';
+//         enqueueSnackbar(msg, { variant: 'error' });
+//       }
+//     });
+// }
+
+function saveMssqlCredentials() {
+  const singleSelection =
+    Array.isArray(selectedMssqlTables) && selectedMssqlTables.length === 1;
+
+  axios
+    .post(`${baseURL}/saveMssqlTableAssetCredentials`, buildDbPayload())
+    .then(({ data }) => {
+      handleCloseModal();
+      handleDashboardModalClose();
+      fetchUserAssets();
+      enqueueSnackbar('MSSQL Configuration Saved Successfully', { variant: 'success' });
+
+      if (singleSelection) {
+        const newId = getCreatedAssetId(data);
+        if (newId) navigate(`view/${newId}`);
+      }
+    })
+    .catch((error) => {
+      console.error('Error saving MSSQL credentials:', error);
+      if (error.response && error.response.status === 409) {
+        enqueueSnackbar('Dataset already exists', { variant: 'warning' });
+      } else {
         const msg = error.response?.data?.message || 'Failed to save configuration';
-        enqueueSnackbar(msg, {
-          variant: msg.includes('Dataset already exists') ? 'warning' : 'error'
-        });
-      });
-  }
+        enqueueSnackbar(msg, { variant: 'error' });
+      }
+    });
+}
+
 
   const updateMssqlCredentials = async (dashboard = null) => {
     /* ---------- EDIT MODE ---------- */
@@ -1126,6 +1529,153 @@ const Datasets = () => {
     setShowModal(false);     // legacy / other modals
   };
 
+  const closeCombineModal = () => {
+    setShowCombineModal(false);
+    setCombineSourceAsset(null);
+    setCombineCandidates([]);
+    setCombineSearch('');
+    setCombineDatasetName('');
+    setSelectedCombineIds(new Set());
+  };
+
+  const isSingleAsset = (a) => (a.assetType ? a.assetType === 'single' : !a.isCombined);
+
+  /** Open modal & compute eligible rows:
+   * same platform; same database (and same schema for MSSQL); only single; exclude itself
+   */
+  const openCombineModal = (asset) => {
+    if (!asset) return;
+    if (asset.platform === 'Excel') {
+      enqueueSnackbar('Combining Excel uploads is not supported.', { variant: 'warning' });
+      return;
+    }
+    const candidates = (databaseAssets || []).filter((a) => {
+      if (!isSingleAsset(a)) return false;
+      if (a.id === asset.id) return false;
+      if (a.platform !== asset.platform) return false;
+      if (asset.platform === 'MSSQL') {
+        return a.database === asset.database && a.schema === asset.schema;
+      }
+      return a.database === asset.database;
+    });
+    setCombineSourceAsset(asset);
+    setCombineCandidates(candidates);
+    setSelectedCombineIds(new Set());
+    setCombineSearch('');
+    setCombineDatasetName('');
+    setShowCombineModal(true);
+  };
+
+  const filteredCombineCandidates = useMemo(() => {
+    const q = combineSearch.trim().toLowerCase();
+    if (!q) return combineCandidates;
+    return combineCandidates.filter(c => {
+      const name = (c.name || c.tableName || '').toLowerCase();
+      const db = (c.database || '').toLowerCase();
+      return name.includes(q) || db.includes(q);
+    });
+  }, [combineCandidates, combineSearch]);
+
+  const toggleCombineRow = (rowId, shouldSelect) => {
+    setSelectedCombineIds(prev => {
+      const next = new Set(prev);
+      if (shouldSelect) {
+        // if (next.size >= MAX_COMBINE) {
+        // allow only (MAX_COMBINE - 1) candidates because source is always included
+        if (next.size >= (MAX_COMBINE - 1)) {
+          enqueueSnackbar(`Only ${MAX_COMBINE} tables can be combined.`, { variant: 'warning' });
+          return next; // block the 4th
+        }
+        next.add(rowId);
+      } else {
+        next.delete(rowId);
+      }
+      return next;
+    });
+  };
+
+
+  // const handleCreateCombined = async () => {
+  //   if (!combineSourceAsset) return;
+  //   const ids = [combineSourceAsset.id, ...Array.from(selectedCombineIds)];
+  //   if (ids.length < 2) {
+  //     enqueueSnackbar('Select at least one more table to combine.', { variant: 'warning' });
+  //     return;
+  //   }
+  //   if (ids.length > MAX_COMBINE) {
+  //     enqueueSnackbar(`Only ${MAX_COMBINE} tables can be combined.`, { variant: 'warning' });
+  //     return;
+  //   }
+
+  //   // nice default name: join the member names
+  //   const selectedAssets = databaseAssets.filter(a => ids.includes(a.id));
+  //   const defaultName = selectedAssets.map(a => a.name || a.tableName || '').filter(Boolean).join('  ').slice(0, 255);
+
+  //   const payload = {
+  //     platform: combineSourceAsset.platform,
+  //     assetIds: ids,
+  //     name: defaultName,                 // optional; backend will derive if omitted
+  //     userDetails: getUserDetails(),     // keeps parity with your other endpoints
+  //   };
+
+  //   try {
+  //     setIsCombining(true);
+  //     const { data } = await axios.post(`${baseURL}/createCombinedAsset`, payload);
+  //     enqueueSnackbar('Combined asset created.', { variant: 'success' });
+  //     closeCombineModal();
+  //     fetchUserAssets(); // refresh grid to show the new "Combined • N Tables" card
+  //   } catch (err) {
+  //     const status = err.response?.status;
+  //     const msg = err.response?.data?.message || 'Failed to create combined asset';
+  //     enqueueSnackbar(msg, { variant: status === 400 ? 'warning' : 'error' });
+  //   } finally {
+  //     setIsCombining(false);
+  //   }
+  // };
+
+  const handleCreateCombined = async () => {
+    if (!combineSourceAsset) return;
+
+    const ids = [combineSourceAsset.id, ...Array.from(selectedCombineIds)];
+
+    if (ids.length < 2) {
+      enqueueSnackbar('Select at least one more table to combine.', { variant: 'warning' });
+      return;
+    }
+
+    const trimmedName = combineDatasetName.trim();
+    if (!trimmedName) {
+      enqueueSnackbar('Please enter a Dataset Name.', { variant: 'warning' });
+      return;
+    }
+
+    if (ids.length > MAX_COMBINE) {
+      enqueueSnackbar(`Only ${MAX_COMBINE} tables can be combined.`, { variant: 'warning' });
+      return;
+    }
+
+    const payload = {
+      platform: combineSourceAsset.platform,
+      assetIds: ids,
+      name: trimmedName,                  // ← REQUIRED name sent to backend
+      userDetails: getUserDetails(),
+    };
+
+    try {
+      setIsCombining(true);
+      await axios.post(`${baseURL}/createCombinedAsset`, payload);
+      enqueueSnackbar('Combined asset created.', { variant: 'success' });
+      closeCombineModal();
+      fetchUserAssets();
+    } catch (err) {
+      const status = err.response?.status;
+      const msg = err.response?.data?.message || 'Failed to create combined asset';
+      enqueueSnackbar(msg, { variant: status === 400 ? 'warning' : 'error' });
+    } finally {
+      setIsCombining(false);
+    }
+  };
+
 
 
   const handleShareAssetClick = (asset) => {
@@ -1260,14 +1810,6 @@ const Datasets = () => {
   // ~~~~~~~~~~~~~~~~~~~~~
   //    OTHER HANDLERS
   // ~~~~~~~~~~~~~~~~~~~~~
-  // const handleToggleInteract = (asset) => {
-  //   // Log the asset details as before
-  //   console.log("Selected platform numeric ID:", asset.dbId);
-  //   console.log("Asset details:", asset);
-
-  //   // Navigate to /interact and pass the asset details in state
-  //   navigate("/dashboard/interact", { state: { asset } });
-  // };
 
   const handleToggleInteract = (asset) => {
     // asset.id is now ALWAYS a UUID-like string
@@ -1308,12 +1850,61 @@ const Datasets = () => {
   };
 
 
+
+  /* ─────────────── Pagination (15 per page) ─────────────── */
+  const PAGE_SIZE = 15;
+  const [page, setPage] = useState(1);
+
+  const total = currentAssets.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  /* Clamp page when results or filters change */
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearchText]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [totalPages]); // also runs when currentAssets changes
+
+  /* Slice the currentAssets for the current page */
+  const pagedAssets = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return currentAssets.slice(start, start + PAGE_SIZE);
+  }, [currentAssets, page]);
+
+  const showingFrom = total ? (page - 1) * PAGE_SIZE + 1 : 0;
+  const showingTo = Math.min(total, page * PAGE_SIZE);
+
+  const goToPage = (p) => setPage(Math.min(Math.max(1, p), totalPages));
+  const goPrev = () => goToPage(page - 1);
+  const goNext = () => goToPage(page + 1);
+
+  /* Compact page list like: 1 … 4 5 6 … 10 */
+  const pageButtons = useMemo(() => {
+    const out = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) out.push(i);
+      return out;
+    }
+    out.push(1);
+    if (page > 3) out.push('…');
+    const start = Math.max(2, page - 1);
+    const stop = Math.min(totalPages - 1, page + 1);
+    for (let i = start; i <= stop; i++) out.push(i);
+    if (page < totalPages - 2) out.push('…');
+    out.push(totalPages);
+    return out;
+  }, [page, totalPages]);
+
+
+
   return (
     <>
       {/* ----------------  primaryActiveTab === 'Datasets' START ----------------*/}
 
+      {/* HEADER */}
       {primaryActiveTab === 'Datasets' && (
-
         <div className="mt-3 flex justify-between items-center border-b border-gray-200">
           {/* Search Bar */}
           <div className="flex items-center space-x-1 rounded-md text-sm transition border border-gray-200 bg-white shadow-sm mb-3">
@@ -1335,162 +1926,260 @@ const Datasets = () => {
           </div>
 
           {/* Tabs */}
-
           <div className="flex items-center space-x-4 mb-3">
-
             <button
               type="button"
               className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white shadow-sm`}
               onClick={() => {
                 handleDashboardModalClose();
-                setIsDatasetEdit(false);          // add-mode
-                setIsDbPlatformLocked(false);     // unlock the platform picker
+                setIsDatasetEdit(false);
+                setIsDbPlatformLocked(false);
                 handleShow();
               }}
-
             >
               <IoIosAdd className="w-5 h-5" />
               <span className="text-sm">Add Datasets</span>
             </button>
           </div>
-
-
         </div>
       )}
 
       {/* Grid View - only visible when activeTab === 'dashboard' */}
-
       {primaryActiveTab === 'Datasets' && activeTab === 'datasets' && (
-
-        <div className="flex-1 overflow-y-auto py-4">
-          {/* Assets Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 4xl:grid-cols-6 gap-5">
-            {currentAssets.map((asset) => (
-              <div
-                key={asset.id}
-                className="bg-white border border-gray-100 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden group"
-              >
-                {/* Header */}
-                <div className="bg-gray-50 p-3 border-b flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="bg-white p-1.5 border border-gray-200 rounded-md flex items-center justify-center w-9 h-9 shadow-sm">
-                      <img src={asset.icon} alt={asset.platform} className="w-6 h-6 object-contain" />
+        <>
+          <div className="flex-1 overflow-y-auto py-4">
+            {/* Assets Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 4xl:grid-cols-6 gap-5">
+              {pagedAssets.map((asset) => (
+                <div
+                  key={asset.id}
+                  className={`relative bg-white rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden group
+                    border ${asset.isCombined ? 'border-amber-300 ring-1 ring-amber-200' : 'border-gray-100'}`}
+                >
+                  {/* Header */}
+                  <div className={`${asset.isCombined ? 'bg-amber-50' : 'bg-gray-50'} p-3 border-b flex items-center justify-between`}>
+                    <div className="flex items-center space-x-3">
+                      <div className="bg-white p-1.5 border border-gray-200 rounded-md flex items-center justify-center w-9 h-9 shadow-sm">
+                        <img src={asset.icon} alt={asset.platform} className="w-6 h-6 object-contain" />
+                      </div>
+                      <div>
+                        <h3 className="font-medium text-sm text-gray-800">{asset.platform}</h3>
+                        <p className="text-xs text-gray-500">Database</p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="font-medium text-sm text-gray-800">
-                        {asset.platform}
-                      </h3>
-                      <p className="text-xs text-gray-500">
-                        {/* Might rename if you have something else */}
-                        Database
+
+                    {/* Right side content - either combine button or combined badge */}
+                    {asset.isCombined ? (
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold
+       bg-amber-100 text-amber-700 border border-amber-200"
+                        title="This dataset is a combined asset"
+                      >
+                        Combined • {asset.memberAssetIds?.length ?? 0} Tables
+                      </span>
+                    ) : (
+                      /* Combine button (single assets only; not for Excel) */
+                      (asset.assetType === 'single') && asset.platform !== 'Excel' && (
+                        <Tooltip
+                          title="Combine with other assets"
+                          placement="top"
+                          arrow
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openCombineModal(asset)}
+                            className="p-1.5 rounded-md border border-gray-200 text-gray-600 hover:text-gray-800 hover:bg-white transition"
+                          >
+                            <IconBlendMode size={16} />
+                          </button>
+                        </Tooltip>
+                      )
+                    )}
+                  </div>
+
+                  {/* Main content */}
+                  <div className="p-4 flex-grow bg-white">
+                    <div className="mb-4 w-11/12">
+                      <h4 className={`font-bold bg-transparent text-${selectedColor}-500 mb-1 break-words whitespace-normal`}>
+                        {removeExtensionAndTruncate(asset.name)}
+                      </h4>
+                      <div className="h-px w-16 bg-gray-200 mb-3"></div>
+                    </div>
+
+                    {asset.platform === 'Excel' ? (
+                      <p className="text-sm text-gray-700 mb-2">
+                        Date: <span className="text-gray-500 font-normal">{formatDate(asset.createdAt)}</span>
                       </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Main content */}
-                <div className="p-4 flex-grow bg-white">
-                  <div className="mb-4 w-11/12">
-                    <h4
-                      className={`font-bold bg-transparent text-${selectedColor}-500  mb-1 break-words whitespace-normal`}
-                    >
-                      {removeExtensionAndTruncate(asset.name)}
-                    </h4>
-                    <div className="h-px w-16 bg-gray-200 mb-3"></div>
-                  </div>
-
-                  {asset.platform === 'Excel' ? (
-                    <p className="text-sm text-gray-700 mb-2">
-                      Date: <span className="text-gray-500 font-normal">{formatDate(asset.createdAt)}</span>
-                    </p>
-                  ) : (
-                    <>
-                      {asset.database && (
+                    ) : (
+                      <>
+                        {asset.database && (
+                          <p className="text-sm font-semibold text-gray-700 mb-2">
+                            Database:{' '}
+                            <span className="text-gray-500 font-normal">
+                              {asset.database}
+                            </span>
+                          </p>
+                        )}
+                        {asset.platform === 'Snowflake' && asset.schema && (
+                          <span className="text-sm font-semibold text-gray-700 mb-1">
+                            Schema:{' '}
+                            <span className="text-gray-500 font-normal">
+                              {asset.schema}
+                            </span>
+                          </span>
+                        )}
                         <p className="text-sm font-semibold text-gray-700 mb-2">
-                          Database:{' '}
+                          Date:{' '}
                           <span className="text-gray-500 font-normal">
-                            {/* {truncateString(asset.database)} */}
-                            {asset.database}
+                            {formatDate(asset.createdAt)}
                           </span>
                         </p>
-                      )}
-                      {asset.platform === 'Snowflake' && asset.schema && (
-                        <span className="text-sm font-semibold text-gray-700 mb-1">
-                          Schema:{' '}
-                          <span className="text-gray-500 font-normal">
-                            {asset.schema}
-                          </span>
-                        </span>
-                      )}
-                      <p className="text-sm font-semibold text-gray-700 mb-2">
-                        Date:{' '}
-                        <span className="text-gray-500 font-normal">
-                          {formatDate(asset.createdAt)}
-                        </span>
-                      </p>
-                    </>
-                  )}
-                </div>
+                      </>
+                    )}
+                  </div>
 
-                {/* Footer */}
-                <div className="bg-gray-50 px-3 py-2.5 border-t mt-auto">
-                  <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
-                        title="Share"
-                        onClick={() => handleShareAssetClick(asset)}
-
-                      >
-                        <IconShare size={17} />
-                      </button>
-
-                      {/* Edit: only for Snowflake / MySQL */}
-                      {asset.platform !== 'Excel' && (
+                  {/* Footer */}
+                  <div className="bg-gray-50 px-3 py-2.5 border-t mt-auto">
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center gap-1.5">
                         <button
                           className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
-                          title="Edit"
-                          onClick={() => handleEdit(asset)}
+                          title="Share"
+                          onClick={() => handleShareAssetClick(asset)}
                         >
-                          <IconEdit size={17} />
+                          <IconShare size={17} />
                         </button>
-                      )}
 
-                      <button
-                        className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
-                        title="Delete"
-                        onClick={() => handleDelete(asset)}
-                      >
-                        <IconTrash rash size={17} />
-                      </button>
-                    </div>
+                        {/* Edit: only for Snowflake / MySQL */}
+                        {asset.platform !== 'Excel' && (
+                          <button
+                            className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
+                            title="Edit"
+                            onClick={() => handleEdit(asset)}
+                          >
+                            <IconEdit size={17} />
+                          </button>
+                        )}
 
+                        <button
+                          className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
+                          title="Delete"
+                          onClick={() => handleDelete(asset)}
+                        >
+                          <IconTrash size={17} />
+                        </button>
+                      </div>
 
-                    <div className={`p-[2px] rounded-full bg-${selectedColor}-600`}>
-                      <button
-                        className={`bg-white text-gray-800 flex items-center gap-1.5 px-6 py-1.5 text-md transition-all duration-200 font-medium rounded-full`}
-                        onClick={() => handleToggleInteract(asset)}
-                      >
-                        <span>Interact</span>
-                      </button>
-
+                      <div className={`p-[2px] rounded-full bg-${selectedColor}-600`}>
+                        <button
+                          className={`bg-white text-gray-800 flex items-center gap-1.5 px-6 py-1.5 text-md transition-all duration-200 font-medium rounded-full`}
+                          onClick={() => handleToggleInteract(asset)}
+                        >
+                          <span>Interact</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
+              ))}
+            </div>
+
+            {/* If no assets in the array */}
+            {pagedAssets.length === 0 && currentAssets.length === 0 && (
+              <div className="flex flex-col items-center justify-center p-10 bg-gray-50 rounded-lg mt-4 border border-dashed border-gray-300">
+                <div className="text-gray-400 mb-4">
+                  <IconTable size={48} />
+                </div>
+                <h3 className="text-gray-600 font-medium mb-2">No assets found</h3>
               </div>
-            ))}
+            )}
           </div>
 
-          {/* If no assets in the array */}
-          {currentAssets.length === 0 && (
-            <div className="flex flex-col items-center justify-center p-10 bg-gray-50 rounded-lg mt-4 border border-dashed border-gray-300">
-              <div className="text-gray-400 mb-4">
-                <IconTable size={48} />
+          {/* PAGINATION - Only show if there are results */}
+          {total > 0 && (
+            <div className="mt-8 border-t border-gray-200 bg-white px-4 py-3">
+              <div className="flex items-center justify-between">
+                {/* Mobile pagination */}
+                <div className="flex flex-1 justify-between sm:hidden">
+                  <button
+                    onClick={goPrev}
+                    disabled={page === 1}
+                    className="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    onClick={goNext}
+                    disabled={page === totalPages}
+                    className="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Next
+                  </button>
+                </div>
+
+                {/* Desktop pagination */}
+                <div className="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm text-gray-700">
+                      Showing{' '}
+                      <span className="font-medium">{showingFrom}</span>{' '}
+                      to{' '}
+                      <span className="font-medium">{showingTo}</span>{' '}
+                      of <span className="font-medium">{total}</span> results
+                    </p>
+                  </div>
+                  <div>
+                    <nav aria-label="Pagination" className="isolate inline-flex -space-x-px rounded-md shadow-sm">
+                      <button
+                        onClick={goPrev}
+                        disabled={page === 1}
+                        className="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-400 ring-1 ring-gray-300 ring-inset hover:bg-gray-50 focus:z-20 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <span className="sr-only">Previous</span>
+                        <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                        </svg>
+                      </button>
+
+                      {pageButtons.map((btn, idx) => (
+                        btn === '…' ? (
+                          <span
+                            key={`ellipsis-${idx}`}
+                            className="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-gray-700 ring-1 ring-gray-300 ring-inset"
+                          >
+                            …
+                          </span>
+                        ) : (
+                          <button
+                            key={btn}
+                            onClick={() => goToPage(btn)}
+                            className={`relative inline-flex items-center px-4 py-2 text-sm font-semibold focus:z-20 ${btn === page
+                              ? 'z-10 bg-indigo-600 text-white'
+                              : 'text-gray-900 ring-1 ring-gray-300 ring-inset hover:bg-gray-50'
+                              }`}
+                          >
+                            {btn}
+                          </button>
+                        )
+                      ))}
+
+                      <button
+                        onClick={goNext}
+                        disabled={page === totalPages}
+                        className="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-400 ring-1 ring-gray-300 ring-inset hover:bg-gray-50 focus:z-20 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <span className="sr-only">Next</span>
+                        <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                        </svg>
+                      </button>
+                    </nav>
+                  </div>
+                </div>
               </div>
-              <h3 className="text-gray-600 font-medium mb-2">No assets found</h3>
             </div>
           )}
-        </div>
+        </>
       )}
 
       {/* ----------------  primaryActiveTab === 'Datasets' END ----------------*/}
@@ -1502,7 +2191,7 @@ const Datasets = () => {
       {
         show && (
           <div className="fixed inset-0 flex items-center justify-center bg-gray-900 bg-opacity-50 transition-opacity duration-300 z-50">
-            <div className="bg-white rounded shadow-xl w-full max-w-xl h-[600px] flex flex-col transition-transform transform duration-300">
+            <div className="bg-white rounded shadow-xl w-full max-w-2xl h-[600px] flex flex-col transition-transform transform duration-300">
 
               {/* Fixed Header */}
               <div className="px-6 py-4 flex justify-between items-center border-b flex-shrink-0">
@@ -1704,173 +2393,147 @@ const Datasets = () => {
 
 
                                 {/* ───────── Upload mode ───────── */}
-                                {/* <div className="flex items-center space-x-6">
-                                  <label className="inline-flex items-center">
-                                    <input
-                                      type="radio"
-                                      className="h-4 w-4 text-blue-600 border-gray-300"
-                                      name="sfUploadMode"
-                                      value="single"
-                                      checked={uploadMode === 'single'}
-                                      onChange={() => setUploadMode('single')}
-                                    />
-                                    <span className="ml-2 text-sm text-gray-700">Just upload tables</span>
-                                  </label>
-
-                                  <label className="inline-flex items-center">
-                                    <input
-                                      type="radio"
-                                      className="h-4 w-4 text-blue-600 border-gray-300"
-                                      name="sfUploadMode"
-                                      value="combine"
-                                      checked={uploadMode === 'combine'}
-                                      onChange={() => setUploadMode('combine')}
-                                    />
-                                    <span className="ml-2 text-sm text-gray-700">
-                                      Upload &amp; combine tables
-                                    </span>
-                                  </label>
-                                </div> */}
-
-                                {selectedSchema && (
-                                  <div className="flex items-center space-x-6">
-                                    <label className="inline-flex items-center">
-                                      <input
-                                        type="radio"
-                                        className="h-4 w-4 text-blue-600 border-gray-300"
-                                        name="sfUploadMode"
-                                        value="single"
-                                        checked={uploadMode === 'single'}
-                                        onChange={() => setUploadMode('single')}
-                                      />
-                                      <span className="ml-2 text-sm text-gray-700">Just upload tables</span>
-                                    </label>
-
-                                    <label className="inline-flex items-center">
-                                      <input
-                                        type="radio"
-                                        className="h-4 w-4 text-blue-600 border-gray-300"
-                                        name="sfUploadMode"
-                                        value="combine"
-                                        checked={uploadMode === 'combine'}
-                                        onChange={() => setUploadMode('combine')}
-                                      />
-                                      <span className="ml-2 text-sm text-gray-700">
-                                        Upload&nbsp;&amp;&nbsp;combine tables
-                                      </span>
-                                    </label>
-                                  </div>
-                                )}
-
-                                {uploadMode === 'combine' && (
-                                  <div className="mt-4">
-                                    <label className="text-gray-700 font-medium block mb-2">
-                                      Dataset Name <span className="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                      type="text"
-                                      className="block w-full px-4 py-2 border border-gray-300 rounded-md
-                 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                      placeholder="e.g. Finance Roll-up"
-                                      value={datasetName}
-                                      onChange={(e) => setDatasetName(e.target.value)}
-                                      required                                   // ← makes the field compulsory
-                                    />
-                                  </div>
-                                )}
 
 
-                                {/* Table */}
-                                <div>
+
+
+                                {/* <div className="mb-2">
                                   <label htmlFor="snowflakeTable" className="text-gray-700 font-medium block mb-2">
                                     Table <span className="text-red-500">*</span>
                                   </label>
-                                  <Select
-                                    id="snowflakeTable"
-                                    options={snowflakeTables}
-                                    value={selectedTables}
-                                    /* 🔄 multi-select handler */
-                                    onChange={opts => handleTablesChange(setSelectedTables, opts)}
-                                    isMulti
-                                    closeMenuOnSelect={false}
-                                    placeholder={selectedSchema ? "Select a table…" : "First select a schema"}
-                                    className="snowflake-select w-full"
-                                    isDisabled={!selectedSchema}
-                                    isClearable
-                                    isSearchable
-                                    onMenuOpen={() =>
-                                      selectedSchema &&
-                                      fetchTables(selectedWarehouse.value, selectedDatabase.value, selectedSchema.value)
-                                    }
-                                    isLoading={isTablesLoading}
-                                    loadingMessage={() => "Loading tables…"}
-                                    noOptionsMessage={() => "No tables available"}
-                                  />
-                                </div>
+                                  <div className="flex items-center">
+                                    <div className="flex-1">
+                                      <Select
+                                        id="snowflakeTable"
+                                        options={snowflakeTables}
+                                        value={selectedTables}
+                                        onChange={opts => handleTablesChange(setSelectedTables, opts)}
+                                        isMulti
+                                        closeMenuOnSelect={false}
+                                        placeholder={selectedSchema ? "Select a table…" : "First select a schema"}
+                                        className="snowflake-select w-full"
+                                        isDisabled={!selectedSchema}
+                                        isClearable
+                                        isSearchable
+                                        onMenuOpen={() =>
+                                          selectedSchema &&
+                                          fetchTables(selectedWarehouse.value, selectedDatabase.value, selectedSchema.value)
+                                        }
+                                        isLoading={isTablesLoading}
+                                        loadingMessage={() => "Loading tables…"}
+                                        noOptionsMessage={() => "No tables available"}
+                                      />
+                                    </div>
+                                    <div className="flex items-center ml-4">
+                                      <input
+                                        type="checkbox"
+                                        id="selectAllTables"
+                                        checked={
+                                          Array.isArray(selectedTables) &&
+                                          Array.isArray(snowflakeTables) &&
+                                          selectedTables.length === snowflakeTables.length &&
+                                          snowflakeTables.length > 0
+                                        }
+                                        onChange={e => {
+                                          if (e.target.checked) {
+                                            handleTablesChange(setSelectedTables, snowflakeTables || []);
+                                          } else {
+                                            handleTablesChange(setSelectedTables, []);
+                                          }
+                                        }}
+                                        disabled={!selectedSchema || !(snowflakeTables && snowflakeTables.length > 0)}
+                                        className="accent-indigo-600 cursor-pointer"
+                                      />
 
-                                {/* Table Description */}
-                                <div>
-                                  <label className="text-gray-700 font-medium block mb-2">Table Description</label>
+                                      <label htmlFor="selectAllTables" className="ml-1 text-sm text-gray-700">Select All</label>
+                                    </div>
+                                  </div>
+                                </div> */}
 
-                                  {/* clickable badges */}
-                                  {selectedTables?.length > 0 && (
-                                    <div className="flex flex-wrap gap-2 mb-4">
-                                      {selectedTables.map(t => (
-                                        <div
-                                          key={t.value}
-                                          onClick={() => setSelectedTableForDescription(t)}
-                                          className={`
-            inline-flex items-center px-3 py-1.5 border rounded-md text-sm font-medium shadow-sm
-            cursor-pointer transition-all duration-200 ease-in-out transform
-            hover:scale-105 active:scale-95
-            ${selectedTableForDescription?.value === t.value
-                                              ? 'bg-blue-100 border-blue-300 text-blue-800 shadow-md ring-2 ring-blue-200'
-                                              : 'bg-gray-100 border-gray-300 text-gray-800 hover:bg-gray-300'}
-          `}
-                                        >
-                                          {t.label}
-                                        </div>
-                                      ))}
+                                {/* Table */}
+                                <div className="mb-2">
+                                  <label className="text-gray-700 font-medium block mb-2">
+                                    Table <span className="text-red-500">*</span>
+                                  </label>
+
+                                  <div className="flex items-center">
+                                    <div className="flex-1">
+                                      <Select
+                                        id="snowflakeTable"
+                                        options={snowflakeTables}
+                                        value={selectedTables}
+                                        onChange={opts => handleTablesChange(setSelectedTables, opts, snowflakeNameMap, setSnowflakeNameMap)}
+                                        isMulti
+                                        closeMenuOnSelect={false}
+                                        placeholder={selectedSchema ? "Select a table…" : "First select a schema"}
+                                        className="snowflake-select w-full"
+                                        isDisabled={!selectedSchema}
+                                        isClearable
+                                        isSearchable
+                                        onMenuOpen={() =>
+                                          selectedSchema &&
+                                          fetchTables(selectedWarehouse.value, selectedDatabase.value, selectedSchema.value)
+                                        }
+                                        isLoading={isTablesLoading}
+                                        loadingMessage={() => "Loading tables…"}
+                                        noOptionsMessage={() => "No tables available"}
+                                      />
+                                    </div>
+
+                                    <div className="flex items-center ml-4">
+                                      <input
+                                        type="checkbox"
+                                        id="selectAllTables"
+                                        checked={
+                                          Array.isArray(selectedTables) &&
+                                          Array.isArray(snowflakeTables) &&
+                                          selectedTables.length === snowflakeTables.length &&
+                                          snowflakeTables.length > 0
+                                        }
+                                        onChange={e => {
+                                          if (e.target.checked) {
+                                            handleTablesChange(
+                                              setSelectedTables,
+                                              snowflakeTables || [],
+                                              snowflakeNameMap,
+                                              setSnowflakeNameMap
+                                            );
+                                          } else {
+                                            handleTablesChange(setSelectedTables, [], snowflakeNameMap, setSnowflakeNameMap);
+                                          }
+                                        }}
+                                        disabled={!selectedSchema || !(snowflakeTables && snowflakeTables.length > 0)}
+                                        className="accent-indigo-600 cursor-pointer"
+                                      />
+                                      <label htmlFor="selectAllTables" className="ml-1 text-sm text-gray-700">Select All</label>
+                                    </div>
+                                  </div>
+
+                                  {/* Name dataset(s) — only when some tables are selected */}
+                                  {Array.isArray(selectedTables) && selectedTables.length > 0 && (
+                                    <div className="mt-4">
+                                      <label className="text-gray-700 font-medium block mb-2">Name table(s)</label>
+                                      <div className="space-y-2">
+                                        {pickTableNames(selectedTables).map(tn => (
+                                          <div key={tn} className="flex items-center gap-3">
+                                            <span className="text-xs px-2 py-2 bg-gray-100 rounded border border-gray-200 leading-normal">{tn}</span>
+                                            <input
+                                              type="text"
+                                              className="flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs leading-normal"
+                                              placeholder={`Name for ${tn}`}
+                                              value={snowflakeNameMap[tn] ?? tn}
+                                              onChange={e => setSnowflakeNameMap(prev => ({ ...prev, [tn]: e.target.value }))}
+                                            />
+                                          </div>
+                                        ))}
+                                      </div>
                                     </div>
                                   )}
-
-                                  <textarea
-                                    id="snowflakeTableDesc"
-                                    rows="9"
-                                    className={`block w-full px-4 py-3 text-gray-700 border border-gray-200 rounded-lg
-      focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none resize-none transition-all
-      ${!selectedTables?.length ? 'cursor-not-allowed opacity-60 bg-gray-100' : 'bg-white'}`}
-                                    placeholder={
-                                      selectedTableForDescription
-                                        ? `Enter description for ${selectedTableForDescription.label} table…`
-                                        : selectedTables?.length
-                                          ? "Select a table badge above to write its description…"
-                                          : "Enter description…"
-                                    }
-                                    /* ↩️   show the correct string */
-                                    value={
-                                      selectedTableForDescription
-                                        ? tableDescriptions[selectedTableForDescription.value] || ''
-                                        : ''
-                                    }
-                                    onChange={handleDescChange}
-                                    disabled={!selectedTables?.length}
-                                  />
                                 </div>
 
-                                {/* Dataset name (optional) */}
-                                {/* <div className="mt-4">
-                                  <label className="text-gray-700 font-medium block mb-2">
-                                    Dataset Name <span className="text-gray-400 text-xs">(optional)</span>
-                                  </label>
-                                  <input
-                                    type="text"
-                                    className="block w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                    placeholder="e.g. Finance Roll-up"
-                                    value={datasetName}
-                                    onChange={e => setDatasetName(e.target.value)}
-                                  />
-                                </div> */}
+
+
+
 
                               </div>
 
@@ -1934,137 +2597,79 @@ const Datasets = () => {
 
 
                                 {/* ───────── Upload mode (only after database picked) ───────── */}
-                                {selectedMysqlDatabase && (
-                                  <div className="flex items-center space-x-6">
-                                    <label className="inline-flex items-center">
-                                      <input
-                                        type="radio"
-                                        className="h-4 w-4 text-blue-600 border-gray-300"
-                                        name="myUploadMode"
-                                        value="single"
-                                        checked={uploadMode === 'single'}
-                                        onChange={() => setUploadMode('single')}
-                                      />
-                                      <span className="ml-2 text-sm text-gray-700">Just upload tables</span>
-                                    </label>
 
-                                    <label className="inline-flex items-center">
-                                      <input
-                                        type="radio"
-                                        className="h-4 w-4 text-blue-600 border-gray-300"
-                                        name="myUploadMode"
-                                        value="combine"
-                                        checked={uploadMode === 'combine'}
-                                        onChange={() => setUploadMode('combine')}
-                                      />
-                                      <span className="ml-2 text-sm text-gray-700">
-                                        Upload&nbsp;&amp;&nbsp;combine tables
-                                      </span>
-                                    </label>
-                                  </div>
-                                )}
-
-                                {uploadMode === 'combine' && (
-                                  <div className="mt-4">
-                                    <label className="text-gray-700 font-medium block mb-2">
-                                      Dataset Name <span className="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                      type="text"
-                                      className="block w-full px-4 py-2 border border-gray-300 rounded-md
-                 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                      placeholder="e.g. Finance Roll-up"
-                                      value={datasetName}
-                                      onChange={(e) => setDatasetName(e.target.value)}
-                                      required                                   // ← makes the field compulsory
-                                    />
-                                  </div>
-                                )}
 
 
 
                                 {/* Table */}
-                                <div>
+                                <div className="mb-2">
                                   <label className="text-gray-700 font-medium block mb-2">
                                     Table <span className="text-red-500">*</span>
                                   </label>
-                                  <Select
-                                    id="mysqlTableSelect"
-                                    options={mysqlTables}
-                                    value={selectedMysqlTables}
-                                    /* 🔄 multi-select handler */
-                                    onChange={opts => handleTablesChange(setSelectedMysqlTables, opts)}
-                                    isMulti
-                                    closeMenuOnSelect={false}
-                                    isDisabled={!selectedMysqlDatabase}
-                                    isClearable
-                                    isSearchable
-                                    isLoading={isMysqlTblLoading}
-                                    placeholder={selectedMysqlDatabase ? "Select a table…" : "First select a database"}
-                                    noOptionsMessage={() => "No tables"}
-                                  />
-                                </div>
+                                  <div className="flex items-center">
+                                    <div className="flex-1">
+                                      <Select
+                                        id="mysqlTableSelect"
+                                        options={mysqlTables}
+                                        value={selectedMysqlTables}
+                                        onChange={opts => handleTablesChange(setSelectedMysqlTables, opts, mysqlNameMap, setMysqlNameMap)}
+                                        isMulti
+                                        closeMenuOnSelect={false}
+                                        isDisabled={!selectedMysqlDatabase}
+                                        isClearable
+                                        isSearchable
+                                        isLoading={isMysqlTblLoading}
+                                        placeholder={selectedMysqlDatabase ? "Select a table…" : "First select a database"}
+                                        noOptionsMessage={() => "No tables"}
+                                      />
+                                    </div>
+                                    <div className="flex items-center ml-4">
+                                      <input
+                                        type="checkbox"
+                                        id="selectAllMysqlTables"
+                                        checked={
+                                          Array.isArray(selectedMysqlTables) &&
+                                          Array.isArray(mysqlTables) &&
+                                          selectedMysqlTables.length === mysqlTables.length &&
+                                          mysqlTables.length > 0
+                                        }
+                                        onChange={e => {
+                                          if (e.target.checked) {
+                                            handleTablesChange(setSelectedMysqlTables, mysqlTables || [], mysqlNameMap, setMysqlNameMap);
+                                          } else {
+                                            handleTablesChange(setSelectedMysqlTables, [], mysqlNameMap, setMysqlNameMap);
+                                          }
+                                        }}
+                                        disabled={!selectedMysqlDatabase || !(mysqlTables && mysqlTables.length > 0)}
+                                        className="accent-indigo-600 cursor-pointer"
+                                      />
 
-                                {/* Table Description */}
-                                <div>
-                                  <label className="text-gray-700 font-medium block mb-2">Table Description</label>
-
-                                  {selectedMysqlTables?.length > 0 && (
-                                    <div className="flex flex-wrap gap-2 mb-4">
-                                      {selectedMysqlTables.map(t => (
-                                        <div
-                                          key={t.value}
-                                          onClick={() => setSelectedTableForDescription(t)}
-                                          className={`
-            inline-flex items-center px-3 py-1.5 border rounded-md text-sm font-medium shadow-sm
-            cursor-pointer transition-all duration-200 ease-in-out transform
-            hover:scale-105 active:scale-95
-            ${selectedTableForDescription?.value === t.value
-                                              ? 'bg-blue-100 border-blue-300 text-blue-800 shadow-md ring-2 ring-blue-200'
-                                              : 'bg-gray-100 border-gray-300 text-gray-800 hover:bg-gray-300'}
-          `}
-                                        >
-                                          {t.label}
-                                        </div>
-                                      ))}
+                                      <label htmlFor="selectAllMysqlTables" className="ml-1 text-sm text-gray-700">
+                                        Select All
+                                      </label>
+                                    </div>
+                                  </div>
+                                  {Array.isArray(selectedMysqlTables) && selectedMysqlTables.length > 0 && (
+                                    <div className="mt-4">
+                                      <label className="text-gray-700 font-medium block mb-2">Name table(s)</label>
+                                      <div className="space-y-2">
+                                        {pickTableNames(selectedMysqlTables).map(tn => (
+                                          <div key={tn} className="flex items-center gap-3">
+                                            <span className="text-xs px-2 py-2 bg-gray-100 rounded border border-gray-200 leading-normal">{tn}</span>
+                                            <input
+                                              type="text"
+                                              className="flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs leading-normal"
+                                              placeholder={`Name for ${tn}`}
+                                              value={mysqlNameMap[tn] ?? tn}
+                                              onChange={e => setMysqlNameMap(prev => ({ ...prev, [tn]: e.target.value }))}
+                                            />
+                                          </div>
+                                        ))}
+                                      </div>
                                     </div>
                                   )}
-
-                                  <textarea
-                                    id="mysqlTableDesc"
-                                    rows="9"
-                                    className={`block w-full px-4 py-3 border border-gray-300 rounded-md
-      focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-vertical min-h-[100px] transition-all
-      ${!selectedMysqlTables?.length ? 'cursor-not-allowed opacity-60 bg-gray-100' : 'bg-white'}`}
-                                    placeholder={
-                                      selectedTableForDescription
-                                        ? `Enter description for ${selectedTableForDescription.label} table…`
-                                        : "Select a table badge above to write its description…"
-                                    }
-                                    /* ↩️   show the correct string */
-                                    value={
-                                      selectedTableForDescription
-                                        ? tableDescriptions[selectedTableForDescription.value] || ''
-                                        : ''
-                                    }
-                                    onChange={handleDescChange}
-                                    disabled={!selectedMysqlTables?.length}
-                                  />
                                 </div>
 
-                                {/* Dataset name (optional) */}
-                                {/* <div className="mt-4">
-                                  <label className="text-gray-700 font-medium block mb-2">
-                                    Dataset Name <span className="text-gray-400 text-xs">(optional)</span>
-                                  </label>
-                                  <input
-                                    type="text"
-                                    className="block w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                    placeholder="e.g. Finance Roll-up"
-                                    value={datasetName}
-                                    onChange={e => setDatasetName(e.target.value)}
-                                  />
-                                </div> */}
 
 
 
@@ -2177,122 +2782,74 @@ const Datasets = () => {
                                 />
                               </div>
 
-                              {/* ───────── Upload‑mode radio (appears after DB picked) ───────── */}
-                              {selectedMssqlDatabase && (
-                                <div className="flex items-center space-x-6">
-                                  <label className="inline-flex items-center">
-                                    <input
-                                      type="radio"
-                                      className="h-4 w-4 text-blue-600 border-gray-300"
-                                      name="mssqlUploadMode"
-                                      value="single"
-                                      checked={uploadMode === 'single'}
-                                      onChange={() => setUploadMode('single')}
-                                    />
-                                    <span className="ml-2 text-sm text-gray-700">Just upload tables</span>
-                                  </label>
-
-                                  <label className="inline-flex items-center">
-                                    <input
-                                      type="radio"
-                                      className="h-4 w-4 text-blue-600 border-gray-300"
-                                      name="mssqlUploadMode"
-                                      value="combine"
-                                      checked={uploadMode === 'combine'}
-                                      onChange={() => setUploadMode('combine')}
-                                    />
-                                    <span className="ml-2 text-sm text-gray-700">
-                                      Upload&nbsp;&amp;&nbsp;combine tables
-                                    </span>
-                                  </label>
-                                </div>
-                              )}
-
-                              {/* ───────── Dataset name (only when combine) ───────── */}
-                              {uploadMode === 'combine' && selectedMssqlDatabase && (
-                                <div className="mt-4">
-                                  <label className="text-gray-700 font-medium block mb-2">
-                                    Dataset Name <span className="text-red-500">*</span>
-                                  </label>
-                                  <input
-                                    type="text"
-                                    className="block w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                    placeholder="e.g. Finance Roll‑up"
-                                    value={datasetName}
-                                    onChange={(e) => setDatasetName(e.target.value)}
-                                    required
-                                  />
-                                </div>
-                              )}
 
                               {/* ───────── Table list ───────── */}
-                              <div>
+                              <div className="mb-2">
                                 <label className="text-gray-700 font-medium block mb-2">
                                   Table <span className="text-red-500">*</span>
                                 </label>
-                                <Select
-                                  id="mssqlTable"
-                                  options={mssqlTables}
-                                  value={selectedMssqlTables}
-                                  onChange={(opts) => handleTablesChange(setSelectedMssqlTables, opts)}
-                                  isMulti
-                                  closeMenuOnSelect={false}
-                                  isDisabled={!selectedMssqlSchema}
-                                  isLoading={isMssqlTableLoading}
-                                  isClearable
-                                  isSearchable
-                                  placeholder={
-                                    selectedMssqlSchema ? 'Select a table…' : 'First select a schema'
-                                  }
-                                  noOptionsMessage={() => 'No tables available'}
-                                  className="mssql-select w-full"
-                                />
-                              </div>
-
-                              {/* ───────── Per‑table description ───────── */}
-                              <div>
-                                <label className="text-gray-700 font-medium block mb-2">
-                                  Table Description
-                                </label>
-
-                                {selectedMssqlTables?.length > 0 && (
-                                  <div className="flex flex-wrap gap-2 mb-4">
-                                    {selectedMssqlTables.map((t) => (
-                                      <div
-                                        key={t.value}
-                                        onClick={() => setSelectedTableForDescription(t)}
-                                        className={`inline-flex items-center px-3 py-1.5 border rounded-md text-sm font-medium shadow-sm cursor-pointer transition-all duration-200 ease-in-out transform hover:scale-105 active:scale-95 ${selectedTableForDescription?.value === t.value
-                                          ? 'bg-blue-100 border-blue-300 text-blue-800 shadow-md ring-2 ring-blue-200'
-                                          : 'bg-gray-100 border-gray-300 text-gray-800 hover:bg-gray-300'
-                                          }`}
-                                      >
-                                        {t.label}
-                                      </div>
-                                    ))}
+                                <div className="flex items-center">
+                                  <div className="flex-1">
+                                    <Select
+                                      id="mssqlTable"
+                                      options={mssqlTables}
+                                      value={selectedMssqlTables}
+                                      onChange={opts => handleTablesChange(setSelectedMssqlTables, opts, mssqlNameMap, setMssqlNameMap)}
+                                      isMulti
+                                      closeMenuOnSelect={false}
+                                      isDisabled={!selectedMssqlSchema}
+                                      isLoading={isMssqlTableLoading}
+                                      isClearable
+                                      isSearchable
+                                      placeholder={selectedMssqlSchema ? 'Select a table…' : 'First select a schema'}
+                                      noOptionsMessage={() => 'No tables available'}
+                                      className="mssql-select w-full"
+                                    />
+                                  </div>
+                                  <div className="flex items-center ml-4">
+                                    <input
+                                      type="checkbox"
+                                      id="selectAllMssqlTables"
+                                      checked={selectedMssqlTables.length === mssqlTables.length && mssqlTables.length > 0}
+                                      onChange={e => {
+                                        if (e.target.checked) {
+                                          handleTablesChange(setSelectedMssqlTables, mssqlTables, mssqlNameMap, setMssqlNameMap);
+                                        } else {
+                                          handleTablesChange(setSelectedMssqlTables, [], mssqlNameMap, setMssqlNameMap);
+                                        }
+                                      }}
+                                      disabled={!selectedMssqlSchema || mssqlTables.length === 0}
+                                      className="accent-indigo-600 cursor-pointer"
+                                    />
+                                    <label htmlFor="selectAllMssqlTables" className="ml-1 text-sm text-gray-700">
+                                      Select All
+                                    </label>
+                                  </div>
+                                </div>
+                                {Array.isArray(selectedMssqlTables) && selectedMssqlTables.length > 0 && (
+                                  <div className="mt-4">
+                                    <label className="text-gray-700 font-medium block mb-2">Name table(s)</label>
+                                    <div className="space-y-2">
+                                      {pickTableNames(selectedMssqlTables).map(tn => (
+                                        <div key={tn} className="flex items-center gap-3">
+                                          <span className="text-xs px-2 py-2 bg-gray-100 rounded border border-gray-200 leading-normal">{tn}</span>
+                                          <input
+                                            type="text"
+                                            className="flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs leading-normal"
+                                            placeholder={`Name for ${tn}`}
+                                            value={mssqlNameMap[tn] ?? tn}
+                                            onChange={e => setMssqlNameMap(prev => ({ ...prev, [tn]: e.target.value }))}
+                                          />
+                                        </div>
+                                      ))}
+                                    </div>
                                   </div>
                                 )}
-
-                                <textarea
-                                  id="mssqlTableDesc"
-                                  rows="9"
-                                  className={`block w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-vertical min-h-[100px] transition-all ${!selectedMssqlTables?.length
-                                    ? 'cursor-not-allowed opacity-60 bg-gray-100'
-                                    : 'bg-white'
-                                    }`}
-                                  placeholder={
-                                    selectedTableForDescription
-                                      ? `Enter description for ${selectedTableForDescription.label} table…`
-                                      : 'Select a table badge above to write its description…'
-                                  }
-                                  value={
-                                    selectedTableForDescription
-                                      ? tableDescriptions[selectedTableForDescription.value] || ''
-                                      : ''
-                                  }
-                                  onChange={handleDescChange}
-                                  disabled={!selectedMssqlTables?.length}
-                                />
                               </div>
+
+
+
+
                             </div>
                           )}
 
@@ -2318,13 +2875,7 @@ const Datasets = () => {
                 </button>
                 <button
                   className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
-                  // onClick={() => {
-                  //   if (selectedDbPlatform === "Snowflake") {
-                  //     isDatasetEdit ? updateSnowflakeCredentials() : saveSnowflakeCredentials();
-                  //   } else if (selectedDbPlatform === "MySQL") {
-                  //     isDatasetEdit ? updateMysqlCredentials() : saveMysqlCredentials();
-                  //   }
-                  // }}
+
                   onClick={() => {
                     if (selectedDbPlatform === 'Snowflake') {
                       isDatasetEdit ? updateSnowflakeCredentials()
@@ -2345,6 +2896,184 @@ const Datasets = () => {
           </div>
         )
       }
+
+      {/* ----------------  Combine Datasets Modal START --------------------------- */}
+      {/* ----------------  Combine Datasets Modal START --------------------------- */}
+      {showCombineModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900 bg-opacity-50">
+          <div className="bg-white rounded shadow-xl w-full max-w-3xl h-[560px] flex flex-col">
+            {/* Header (fixed) */}
+            <div className="px-6 py-4 flex justify-between items-center border-b flex-shrink-0">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-800">Select tables to combine</h3>
+                {combineSourceAsset && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Platform: <span className="font-medium">{combineSourceAsset.platform}</span> •
+                    Database: <span className="font-medium">{combineSourceAsset.database || '-'}</span>
+                    {combineSourceAsset.platform === 'MSSQL' && (
+                      <> • Schema: <span className="font-medium">{combineSourceAsset.schema || '-'}</span></>
+                    )}
+                  </p>
+                )}
+              </div>
+              <button
+                className="text-gray-400 hover:text-gray-600"
+                onClick={closeCombineModal}
+                aria-label="Close"
+              >
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 011.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Body (scrollable) */}
+            <div className="p-4 flex-1 overflow-auto">
+              {/* Search */}
+              <div className="mb-3">
+                <div className="flex items-center gap-2 border rounded-md px-3 py-2 bg-white">
+                  <IconSearch size={16} className="text-gray-500" />
+                  <input
+                    value={combineSearch}
+                    onChange={(e) => setCombineSearch(e.target.value)}
+                    placeholder="Search"
+                    className="flex-1 text-sm focus:outline-none bg-transparent"
+                  />
+                </div>
+              </div>
+
+              {selectedCombineIds.size > 0 && (
+                <div className="my-4">
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Dataset Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    className="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    placeholder="Enter a name for the combined dataset"
+                    value={combineDatasetName}
+                    onChange={(e) => setCombineDatasetName(e.target.value)}
+                  />
+                  <p className="mt-1 text-xs text-gray-500">This name will be saved with the combined dataset.</p>
+                </div>
+              )}
+
+              {/* Table */}
+              <div className="border rounded-md overflow-hidden">
+                <table className="min-w-full">
+                  <thead className="bg-gray-50 border-b">
+                    <tr>
+                      <th className="px-4 py-2 w-10">
+                        {/* spacer for checkboxes */}
+                      </th>
+                      <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                        Table Name
+                      </th>
+                      <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                        Database Name
+                      </th>
+                    </tr>
+                  </thead>
+             
+                  <tbody className="divide-y divide-gray-100">
+                    {/* pinned source row — always visible, checked & disabled */}
+                    {combineSourceAsset && (
+                      <tr key={`src_${combineSourceAsset.id}`} className={`bg-${selectedColor}-50`}>
+                        <td className="px-4 py-2 align-middle">
+                          <input
+                            type="checkbox"
+                            className="accent-indigo-600 cursor-not-allowed"
+                            checked
+                            disabled
+                            readOnly
+                            aria-label="Source table (preselected)"
+                          />
+                        </td>
+                        <td className="px-4 py-2 text-sm text-gray-800">
+                          {combineSourceAsset.name || combineSourceAsset.tableName || '-'}
+                        </td>
+                        <td className="px-4 py-2 text-sm text-gray-700">
+                          {combineSourceAsset.database || '-'}
+                        </td>
+                      </tr>
+                    )}
+
+                    {/* other selectable candidates */}
+                    {filteredCombineCandidates.map((row) => {
+                      const id = row.id;
+                      const checked = selectedCombineIds.has(id);
+                      // allow only (MAX_COMBINE - 1) selectable rows; source is pinned above
+                      const disableUnchecked = !checked && selectedCombineIds.size >= (MAX_COMBINE - 1);
+
+                      return (
+                        <tr key={id} className="hover:bg-gray-50">
+                          <td className="px-4 py-2 align-middle">
+                            <input
+                              type="checkbox"
+                              className="accent-indigo-600 cursor-pointer"
+                              checked={checked}
+                              disabled={disableUnchecked}
+                              onChange={(e) => toggleCombineRow(id, e.target.checked)}
+                            />
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.name || row.tableName || '-'}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-700">
+                            {row.database || '-'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+
+                    {/* empty state when there are no *other* rows */}
+                    {combineSourceAsset && filteredCombineCandidates.length === 0 && (
+                      <tr>
+                        <td colSpan={3} className="px-4 py-10 text-center text-sm text-gray-500">
+                          No other eligible datasets found.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+
+                </table>
+
+              </div>
+            </div>
+
+            {/* Footer (fixed) */}
+            <div className="px-6 py-4 border-t flex justify-between items-center flex-shrink-0">
+              <div className="text-sm text-gray-600">
+                {/* Selected: <span className="font-medium">{selectedCombineIds.size}</span> / {MAX_COMBINE} */}
+                Total tables (incl. source): <span className="font-medium">{1 + selectedCombineIds.size}</span> / {MAX_COMBINE}
+              </div>
+              <div className="flex gap-3">
+                <button
+                  className="px-6 py-2 bg-white text-gray-800 border border-gray-400 rounded hover:bg-gray-100"
+                  onClick={closeCombineModal}
+                >
+                  Close
+                </button>
+                <button
+                  className={`px-6 py-2 rounded text-white ${(selectedCombineIds.size > 0 && combineDatasetName.trim())
+                    ? `bg-${selectedColor}-500 hover:bg-${selectedColor}-600`
+                    : 'bg-gray-300 cursor-not-allowed'
+                    }`}
+                  disabled={selectedCombineIds.size === 0 || !combineDatasetName.trim() || isCombining}
+                  onClick={handleCreateCombined}
+                >
+                  {isCombining ? 'Combining…' : 'Combine'}
+                </button>
+
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ----------------  Combine Datasets Modal END ----------------------------- */}
+
+      {/* ----------------  Combine Datasets Modal END ----------------------------- */}
+
 
       {/* ----------------  Add Datasets Modal END --------------------------- */}
 
