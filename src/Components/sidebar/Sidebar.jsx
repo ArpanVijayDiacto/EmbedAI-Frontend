@@ -265,16 +265,14 @@ const Sidebar = ({ reRenderSidebar }) => {
   };
 
   const getDashboardsForProfile = () => {
-    axios
-      .get(`${baseURL}/getDashboardsById`)
-      .then((res) =>
-        setDashboardList(
-          res.data.dashboards.map((d) => ({
-            label: d.dashboard_name,
-            value: d.id,
-          }))
-        )
+    axios.get(`${baseURL}/getDashboardsById`).then((res) => {
+      setDashboardList(
+        res.data.dashboards.map((d) => ({
+          label: d.dashboard_name,
+          value: d.id,
+        }))
       );
+    });
   };
 
   const getGroupsForProfile = () => {
@@ -355,13 +353,6 @@ const Sidebar = ({ reRenderSidebar }) => {
   //───────────────────── Effects ──────────────────────────────
   useEffect(() => {
     loadDashboards();
-    axios.get(`${baseURL}/retrieveProfileImage`).then((res) => {
-      const url = res.data.dataUrl;
-      const img = new Image();
-      img.onload = () => setProfileImage(url);
-      img.onerror = () => setProfileImage(userIcon);
-      img.src = url;
-    });
   }, [reRenderSidebar]);
 
   useEffect(() => {
