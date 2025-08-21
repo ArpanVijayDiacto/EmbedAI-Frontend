@@ -79,24 +79,7 @@ const Branding = ({notfy}) => {
 
     const [limitedColorOptions, setLimitedColorOptions] = useState(defaultLimitedColors);
 
-    // const handleColorChange = (color) => {
-    //     setPreviewColor(color);
-    //     setIsPaletteOpen(false);
-    // };
 
-
-    // const handleColorChange = (color) => {
-    //     setPreviewColor(color);
-
-    //     // Update limitedColorOptions to move the selected color to the first position
-    //     const selectedColorOption = colorOptions.find(option => option.color === color);
-    //     if (selectedColorOption) {
-    //         setLimitedColorOptions(prevOptions => [
-    //             selectedColorOption,
-    //             ...prevOptions.filter(option => option.color !== color)
-    //         ]);
-    //     }
-    // };
 
     const handleColorChange = (selectedColor) => {
         const updatedColors = [
@@ -128,28 +111,7 @@ const Branding = ({notfy}) => {
         fetchSavedTheme();
     }, []);
 
-    // const handleLogoUpload = async (event) => {
-    //     const file = event.target.files[0];
-    //     if (!file) {
-    //         toast.error("No file selected");
-    //         return;
-    //     }
 
-    //     setIsUploading(true);
-    //     const formData = new FormData();
-    //     formData.append("image", file);
-
-    //     try {
-    //         const response = await axios.post(`${baseURL}/uploadOrgIcon/${orgId}`, formData);
-    //         toast.success("Logo uploaded successfully!");
-    //         fetchLogo(); // Retrieve the newly uploaded logo
-    //     } catch (error) {
-    //         toast.error("Error uploading logo. Please try again.");
-    //         console.error("Error uploading logo:", error);
-    //     } finally {
-    //         setIsUploading(false);
-    //     }
-    // };
 
     const handleLogoUpload = async (event) => {
         const file = event.target.files[0];

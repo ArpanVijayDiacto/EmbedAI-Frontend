@@ -19,7 +19,8 @@ export default function DashboardTab() {
 
       <div className="flex items-center justify-between py-2 border-b mb-2">
         <div className="flex space-x-1 bg-gray-100 p-1 rounded-md">
-          {['Dashboards', 'Datasets', 'Documents'].map(tab => {
+          {/* {['Dashboards', 'Datasets', 'Documents'].map(tab => { */}
+          {['Dashboards', 'Datasets'].map(tab => {
             const Icon =
               tab === 'Dashboards' ? IconLayoutDashboard :
                 tab === 'Datasets' ? IconDatabase :
@@ -44,7 +45,7 @@ export default function DashboardTab() {
       {/* ---- TAB BODY ---- */}
       {primaryActiveTab === 'Dashboards' && <Dashboards />}
       {primaryActiveTab === 'Datasets' && <Datasets />}
-      {primaryActiveTab === 'Documents' && <Documents />}
+      {/* {primaryActiveTab === 'Documents' && <Documents />} */}
     </div>
   );
 }

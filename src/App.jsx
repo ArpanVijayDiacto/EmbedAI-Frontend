@@ -30,6 +30,7 @@ import Interact from './Components/interact/Interact.jsx';
 import UsersDashboardTab from './Components/users/UsersDashboardTab.jsx';
 import PrivacyPolicy from './Components/privacyPolicy/PrivacyPolicy.jsx';
 import ContactUs from './Components/contactus/ContactUs.jsx';
+import DatasetDetails from './Components/dataset-details/DatasetDetails.jsx';
 
 
 
@@ -72,8 +73,8 @@ const App = () => {
           <Route path="/" element={<Login assignUser={assignUser} />} />
           {/* <Route path="/login" element={<Login assignUser={assignUser} />} /> */}
           <Route path="/reset-password" element={<ResetPassword />} />
-          <Route path="/privacy-policy" element = {<PrivacyPolicy/>} />
-          <Route path="/support" element = {<ContactUs/>} />
+          <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+          <Route path="/support" element={<ContactUs />} />
 
           {/* Routes wrapped with ThemeProvider */}
           <Route
@@ -103,6 +104,11 @@ const App = () => {
               path="view-analytics-dashboard"
               element={<ViewAnalyticsDashboard />}
             />
+            <Route
+              path="settings/add-assets/view/:id"
+              element={<DatasetDetails />}
+            />
+
 
 
             <Route path="interact" element={<Interact />} />

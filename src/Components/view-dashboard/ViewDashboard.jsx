@@ -19,6 +19,7 @@ import "./ViewDashboard.css";
 import Profile from "../../assets/man.png";
 import Robot from "../../assets/robot.png";
 import { LuSend } from "react-icons/lu";
+
 import {
   FiMinus,
   FiPlus,
@@ -48,7 +49,9 @@ import { TbMicrophone } from "react-icons/tb";
 import { TbMicrophoneOff } from "react-icons/tb";
 import VisualizationComponent from "./VisualizationComponent";
 import { Tooltip } from "@mui/material";
-import { IconInfoCircle, IconX } from "@tabler/icons-react";
+// import { IconInfoCircle, IconX } from "@tabler/icons-react";
+import { IconInfoCircle, IconX, IconPlayerPause, IconPlayerStop } from "@tabler/icons-react";
+
 import { useTheme } from '../../ThemeContext.jsx';
 import { IoChevronBack } from "react-icons/io5";
 
@@ -104,6 +107,12 @@ const ViewDashboard = () => {
   const recognitionRef = useRef(null);
   const silenceTimerRef = useRef(null);
 
+  // Sticky horizontal scrollbar refs
+  const tableScrollRef = useRef(null);     // REAL scroll container around the table
+  const hProxyRef = useRef(null);          // sticky proxy scrollbar (always visible)
+  const hProxyInnerRef = useRef(null);     // inner element that mirrors table scrollWidth
+
+
 
   /* misc ui */
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -112,19 +121,7 @@ const ViewDashboard = () => {
   const [dataSample, setDataSample] = useState([]);
 
 
-  /* maximize / minimize / dock */
-  /* default open size ‑‑ width 720 px  × height 620 px */
-  // const [panel, setPanel] = useState({
-  //   isOpen: false,
-  //   isMaximized: false,
-  //   isMinimized: false,
-  //   last: {
-  //     width: 720,
-  //     height: 620,
-  //     bottom: 25,
-  //     right: 40
-  //   }
-  // });
+
 
   const [panel, setPanel] = useState(() => {
     const isSmall = window.innerWidth <= 768;      // ← tweak breakpoint if needed
@@ -155,6 +152,28 @@ const ViewDashboard = () => {
   const [chatHistory, setChatHistory] = useState([]);
   const [isAiEnabled, setIsAiEnabled] = useState(null);   // null = loading
 
+  // tracks controllers for all in-flight ask/insight/chart requests
+  const askControllersRef = useRef([]);
+  // the current "AI is thinking..." message id so we can mutate it on pause
+  const currentThinkingIdRef = useRef(null);
+
+  // optional: if you want to show "Command terminated" vs "Paused"
+  const [wasTerminated, setWasTerminated] = useState(false);
+
+  const [savingByMessage, setSavingByMessage] = useState({});
+  const [savedByMessage, setSavedByMessage] = useState({});
+
+  const registerController = (ctrl) => {
+    askControllersRef.current.push(ctrl);
+  };
+  const clearControllers = () => {
+    askControllersRef.current.forEach(c => {
+      try { c.abort(); } catch { }
+    });
+    askControllersRef.current = [];
+  };
+
+
 
   const savedQueriesSet = React.useMemo(
     () => new Set(chatHistory.map((h) => h.query)),
@@ -168,16 +187,43 @@ const ViewDashboard = () => {
   const [historySearch, setHistorySearch] = useState("");
 
   /* ── helper to fetch chat history ── */
-  const getChatHistory = async () => {
-    try {
-      const { data } = await axios.get(`${baseURL}/getChatHistory`, {
-        params: { userId: decoded?.adminId }
-      });
-      setChatHistory(data.history || []);
-    } catch (err) {
-      console.error("Error fetching chat history:", err);
+  // const getChatHistory = async () => {
+  //   try {
+  //     const { data } = await axios.get(`${baseURL}/getChatHistory`, {
+  //       params: { userId: decoded?.adminId }
+  //     });
+  //     setChatHistory(data.history || []);
+  //   } catch (err) {
+  //     console.error("Error fetching chat history:", err);
+  //   }
+  // };
+
+  /* ── helper to fetch chat history ── */
+const getChatHistory = async ({ assetId, dashboardId } = {}) => {
+  // don’t call the backend without a filter (it would 400)
+  if (assetId == null && dashboardId == null) return;
+
+  try {
+    const params = { userId: decoded?.adminId };
+
+    // assetId can be an array, a primitive, or an { value } object
+    if (Array.isArray(assetId)) {
+      params.assetId = assetId.join(',');          // [50,51,52] -> "50,51,52"
+    } else if (assetId !== undefined && assetId !== null && assetId !== '') {
+      params.assetId = (assetId?.value ?? assetId); // {value:50} or 50 -> 50
     }
-  };
+
+    // dashboardId can be a primitive or { value }
+    if (dashboardId !== undefined && dashboardId !== null && dashboardId !== '') {
+      params.dashboardId = (dashboardId?.value ?? dashboardId); // {value:7} or 7 -> 7
+    }
+
+    const { data } = await axios.get(`${baseURL}/getChatHistory`, { params });
+    setChatHistory(data.history || []);
+  } catch (err) {
+    console.error("Error fetching chat history:", err);
+  }
+};
 
 
 
@@ -206,11 +252,13 @@ const ViewDashboard = () => {
 
 
 
-  useEffect(() => {
-    if (showHistory && chatHistory.length === 0) {
-      getChatHistory();
-    }
-  }, [showHistory]);
+useEffect(() => {
+  if (!id) return;
+  if (showHistory) {
+    // fetch for this dashboard when drawer opens
+    getChatHistory({ dashboardId: id });
+  }
+}, [showHistory, id]);
 
   /* memo‑ised filtered list */
   const filteredHistory = React.useMemo(
@@ -232,6 +280,38 @@ const ViewDashboard = () => {
       console.error("Error deleting chat:", err);
     }
   };
+
+  useEffect(() => {
+    if (!tableInfoModalOpen) return;
+
+    const tableEl = tableScrollRef.current;
+    const proxyEl = hProxyRef.current;
+    const innerEl = hProxyInnerRef.current;
+    if (!tableEl || !proxyEl || !innerEl) return;
+
+    const syncWidth = () => {
+      // mirror the table’s horizontal scrollable width
+      innerEl.style.width = tableEl.scrollWidth + 'px';
+    };
+    syncWidth();
+
+    // keep in sync if columns/size change
+    const ro = new ResizeObserver(syncWidth);
+    ro.observe(tableEl);
+
+    const onProxyScroll = () => { tableEl.scrollLeft = proxyEl.scrollLeft; };
+    const onTableScroll = () => { proxyEl.scrollLeft = tableEl.scrollLeft; };
+
+    proxyEl.addEventListener('scroll', onProxyScroll, { passive: true });
+    tableEl.addEventListener('scroll', onTableScroll, { passive: true });
+
+    return () => {
+      ro.disconnect();
+      proxyEl.removeEventListener('scroll', onProxyScroll);
+      tableEl.removeEventListener('scroll', onTableScroll);
+    };
+  }, [tableInfoModalOpen, dataSample]);
+
 
 
   /* -------- helper: style derived from panel state -------- */
@@ -276,6 +356,24 @@ const ViewDashboard = () => {
     };
   };
 
+
+  const handlePauseThinking = () => {
+    // abort all in-flight pieces (ask + insights + charts)
+    clearControllers();
+    setAiIsThinking(false);
+
+    // swap "AI is thinking..." to "Paused" (or "Command terminated")
+    const thinkingId = currentThinkingIdRef.current;
+    if (!thinkingId) return;
+
+    setMessages(prev =>
+      prev.map(m =>
+        m.id === thinkingId
+          ? { ...m, content: wasTerminated ? "Command terminated" : "⏸ Paused" }
+          : m
+      )
+    );
+  };
 
 
 
@@ -576,18 +674,26 @@ const ViewDashboard = () => {
   };
 
   /* --------------- chat helpers --------------- */
-  // const handleSuggestedClick = (q) => {
-  //   setInputValue(q);
-  //   document.querySelector("form")?.dispatchEvent(
-  //     new Event("submit", { cancelable: true })
-  //   );
-  // };
+  // ---- AI result guards ----
+  const isEmptyResult = (domoResult) => {
+    if (!domoResult) return true;
+    const { columns, rows } = domoResult;
+    return !Array.isArray(columns) || !Array.isArray(rows) || columns.length === 0 || rows.length === 0;
+  };
+
+  const isSingleCell = (domoResult) => {
+    if (!domoResult) return false;
+    const { columns, rows } = domoResult;
+    return Array.isArray(columns) && Array.isArray(rows) && columns.length === 1 && rows.length <= 1;
+  };
+
+
 
   const handleSuggestedClick = (q) => {
-  // Directly call sendMessage with the question text
-  // Pass a fake event or a dummy event with preventDefault since sendMessage expects event as first param
-  sendMessage({ preventDefault: () => {} }, q);
-};
+    // Directly call sendMessage with the question text
+    // Pass a fake event or a dummy event with preventDefault since sendMessage expects event as first param
+    sendMessage({ preventDefault: () => { } }, q);
+  };
 
 
   const handleCopyQuestion = (e, q) => {
@@ -628,141 +734,6 @@ const ViewDashboard = () => {
 
 
 
-  // const fetchSuggestedQuestions = async () => {
-  //   setSuggestedLoading(true);
-
-  //   try {
-  //     /* ❶  Find out which data-platform backs this dashboard */
-  //     let platform                      // safe default
-  //     try {
-  //       console.log("Dashboard ID being sent:", id); // Add this line
-  //       const { data } = await axios.get(
-  //         `${baseURL}/dashboard-asset-info/${id}`
-  //       );
-
-  //       platform = data.assetPlatform
-  //       console.log("Asset platform:", platform);
-  //     } catch (err) {
-  //       console.warn("Could not fetch asset info");
-  //     }
-
-  //     /* ❷  Pick the proper back-end endpoint for that platform */
-  //     let endpoint;
-  //     if (platform === 'Snowflake') {
-  //       endpoint = "api/get-recommended-questions-snowflake";
-  //     } else if (platform === "MySQL") {
-  //       endpoint = "api/get-recommended-questions-mysql";
-  //     } else if (platform === "Excel") {
-  //       endpoint = "api/recommended-questions-excel";
-  //     }
-
-  //     /* ❃  Call it */
-  //     const { data } = await axios.post(`${baseURL}/${endpoint}`, {
-  //       userDetails: { adminId: decoded?.adminId },
-  //       dashboardId: id,
-  //       previous: suggestedQuestions
-
-  //     });
-
-
-  //     /* ❹  Normalise output shape */
-  //     const qs =
-  //       data.suggestedQuestions || data.recommended_questions || [];
-  //     setSuggestedQuestions(qs);
-  //   } catch (err) {
-  //     console.error("Error fetching suggested questions:", err);
-  //     setSuggestedQuestions([]);
-  //   } finally {
-  //     setSuggestedLoading(false);
-  //   }
-  // };
-
-  // const fetchSuggestedQuestions = async () => {
-  //   setSuggestedLoading(true);
-  //   setIsLoadingPrompts(true);
-
-  //   try {
-  //     /* ❶  Find out which data-platform backs this dashboard */
-  //     let platform; // safe default
-  //     try {
-  //       console.log("Dashboard ID being sent:", id); // Add this line
-  //       const { data } = await axios.get(
-  //         `${baseURL}/dashboard-asset-info/${id}`
-  //       );
-
-  //       platform = data.assetPlatform;
-  //       console.log("Asset platform:", platform);
-  //     } catch (err) {
-  //       console.warn("Could not fetch asset info");
-  //     }
-
-  //     /* ❂  Pick the proper back-end endpoint for that platform */
-  //     let endpoint;
-  //     if (platform === 'Snowflake') {
-  //       endpoint = "api/get-recommended-questions-snowflake";
-  //     } else if (platform === "MySQL") {
-  //       endpoint = "api/get-recommended-questions-mysql";
-  //     } else if (platform === "Excel") {
-  //       endpoint = "api/recommended-questions-excel";
-  //     }
-  //      else {
-  //           setSuggestedLoading(false);
-  //           setIsLoadingPrompts(false);
-  //           return;
-  //       }
-
-  //     /* ❃  Call it */
-  //     const { data } = await axios.post(`${baseURL}/${endpoint}`, {
-  //       userDetails: { adminId: decoded?.adminId },
-  //       dashboardId: id,
-  //       previous: suggestedQuestions
-  //     });
-
-  //     /* ❹  Normalise output shape */
-  //     const qs = data.suggestedQuestions || data.recommended_questions || [];
-  //     setSuggestedQuestions(qs);
-
-  //     /* ❺  Handle table_info and data_sample (new additions) */
-  //     setTableInfo(data.table_info || {});
-
-  //     let sample = data.data_sample || [];
-
-  //     /* ──────── 🔧  normalise data_sample ──────── */
-  //     if (sample && !Array.isArray(sample)) {
-  //       // backend is sending { TABLE_NAME: [...] }
-  //       const tableNames = Object.keys(data.table_info || {});
-  //       if (tableNames.length > 0) {
-  //         // Use the first table's data as default
-  //         const firstTableName = tableNames[0];
-  //         if (sample[firstTableName]) {
-  //           sample = sample[firstTableName]; // use the rows of the first table
-  //         } else {
-  //           sample = Object.values(sample)[0] || []; // fallback: first table in object
-  //         }
-  //       } else {
-  //         sample = Object.values(sample)[0] || []; // fallback: first table in object
-  //       }
-  //     }
-  //     /* ─────────────────────────────────────────── */
-
-  //     setDataSample(sample);
-
-  //     /* ❻  Set the first table as active tab */
-  //     const tableNames = Object.keys(data.table_info || {});
-  //     if (tableNames.length > 0) {
-  //       setActiveTable(tableNames[0]);
-  //     }
-
-  //   } catch (err) {
-  //     console.error("Error fetching suggested questions:", err);
-  //     setSuggestedQuestions([]);
-  //     setTableInfo({});
-  //     setDataSample([]);
-  //   } finally {
-  //     setSuggestedLoading(false);
-  //     setIsLoadingPrompts(false);
-  //   }
-  // };
 
   const fetchSuggestedQuestions = async () => {
     setSuggestedLoading(true);
@@ -889,13 +860,39 @@ const ViewDashboard = () => {
     setSuggestedQuestions([]);
     setSuggestedLoading(true);
 
-    // const questionContent = title || inputValue;
-    // const questionContent = title || inputValue || (typeof query === "string" ? query : "");
-     const questionContent = title || inputValue || (typeof query === "string" ? query : "");
+    const questionContent =
+      title || inputValue || (typeof query === "string" ? query : "");
+
+    // helpers (scoped here so it's self-contained)
+    const isEmptyResult = (domoResult) => {
+      if (!domoResult) return true;
+      const { columns, rows } = domoResult;
+      return (
+        !Array.isArray(columns) ||
+        !Array.isArray(rows) ||
+        columns.length === 0 ||
+        rows.length === 0
+      );
+    };
+    const isSingleCell = (domoResult) => {
+      if (!domoResult) return false;
+      const { columns, rows } = domoResult;
+      return (
+        Array.isArray(columns) &&
+        Array.isArray(rows) &&
+        columns.length === 1 &&
+        rows.length <= 1
+      );
+    };
+
     /* ❶ add user + placeholder bubbles */
+    // const userMsgId = `user-${Date.now()}`;
+    // const thinkingMsgId = `ai-${Date.now()}`;
     const userMsgId = `user-${Date.now()}`;
     const thinkingMsgId = `ai-${Date.now()}`;
-    setMessages(prev => [
+    currentThinkingIdRef.current = thinkingMsgId;
+    setWasTerminated(false);
+    setMessages((prev) => [
       ...prev,
       { role: "user", id: userMsgId, content: questionContent },
       { role: "ai", id: thinkingMsgId, content: "AI is thinking..." }
@@ -922,29 +919,29 @@ const ViewDashboard = () => {
       else if (platform === "MSSQL") endpoint = "api/ask-question-mssql";
       else if (platform === "Excel") endpoint = "api/ask-question-excel";
 
-      /* ❹ Fire the question (ALWAYS await) */
-      // const { data: domoRes } = await axios.post(`${baseURL}/${endpoint}`, {
-      //   userDetails: { adminId: decoded?.adminId },
-      //   dashboardId: id,
-      //   question: questionContent,
-      //   queryInput: query
-      // });
-
-      /* ❹  Build payload so *only one* field is sent */
+      /* Build payload so only one field is sent */
       const payload = {
         userDetails: { adminId: decoded?.adminId },
-        dashboardId: id,
+        dashboardId: id
       };
-
       if (typeof query === "string" && query.trim() !== "") {
-        /* edited-run or “retry SQL” path */
-        payload.queryInput = query;
+        payload.queryInput = query; // edited-run / retry SQL
       } else {
-        /* normal natural-language question */
-        payload.question = questionContent;
+        payload.question = questionContent; // natural language
       }
 
-      const { data: domoRes } = await axios.post(`${baseURL}/${endpoint}`, payload);
+      // const { data: domoRes } = await axios.post(
+      //   `${baseURL}/${endpoint}`,
+      //   payload
+      // );
+
+      const askCtrl = new AbortController();
+      registerController(askCtrl);
+      const { data: domoRes } = await axios.post(
+        `${baseURL}/${endpoint}`,
+        payload,
+        { signal: askCtrl.signal }
+      );
 
       /* Swap placeholder bubble with initial table */
       setChartLoadingId(thinkingMsgId);
@@ -958,14 +955,304 @@ const ViewDashboard = () => {
               data: {
                 domoResult: domoRes.domoResult,
                 query: domoRes.query,
-                question: questionContent
+                question: questionContent,
+                // ★ NEW: always overwrite empty-state flags
+                noData: Boolean(domoRes.noData),
+                backendReason: domoRes.messageKey || null
               }
             }
             : msg
         )
       );
 
-      /* Fire INSIGHTS and CHARTS in parallel — do NOT await */
+      // ---- guards ----
+      const empty = domoRes.noData || isEmptyResult(domoRes.domoResult);
+      const singleCell = !empty && isSingleCell(domoRes.domoResult);
+
+      // If empty → stop here (no insights, no charts)
+      if (empty) {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === thinkingMsgId
+              ? {
+                ...msg,
+                content:
+                  "No data available. Try a different question or adjust filters.",
+                data: {
+                  ...msg.data,
+                  insights: [],
+                  chart_types: [],
+                  chart_type_mappings: []
+                }
+              }
+              : msg
+          )
+        );
+        return; // ← do not proceed to insights/charts
+      }
+
+      /* Fire INSIGHTS always; CHARTS only if not single-cell */
+      // const insightsPromise = axios.post(`${baseURL}/getInsights`, {
+      // userDetails: { adminId: decoded?.adminId },
+      // dashboardId: id,
+      // question: questionContent,
+      // responseData: domoRes.domoResult,
+      // prompt_tokens: domoRes.prompt_tokens || 0,
+      // completion_tokens: domoRes.completion_tokens || 0
+      // });
+
+      const insightsCtrl = new AbortController();
+      registerController(insightsCtrl);
+      const insightsPromise = axios.post(`${baseURL}/getInsights`, {
+        userDetails: { adminId: decoded?.adminId },
+        dashboardId: id,
+        question: questionContent,
+        responseData: domoRes.domoResult,
+        prompt_tokens: domoRes.prompt_tokens || 0,
+        completion_tokens: domoRes.completion_tokens || 0
+      }, { signal: insightsCtrl.signal });
+
+
+      // const chartsPromise = singleCell
+      //   ? Promise.resolve({
+      //     data: {
+      //       chart_types: [],
+      //       chart_type_mappings: [],
+      //       noVisual: true,
+      //       reason: "single_cell"
+      //     }
+      //   })
+      //   : axios.post(`${baseURL}/getCharts`, {
+      //     userDetails: { adminId: decoded?.adminId },
+      //     dashboardId: id,
+      //     question: questionContent,
+      //     responseData: domoRes.domoResult,
+      //     prompt_tokens: domoRes.prompt_tokens || 0,
+      //     completion_tokens: domoRes.completion_tokens || 0
+      //   });
+
+      const chartsPromise = singleCell
+        ? Promise.resolve({ data: { chart_types: [], chart_type_mappings: [], noVisual: true, reason: "single_cell" } })
+        : (() => {
+          const chartsCtrl = new AbortController();
+          registerController(chartsCtrl);
+          return axios.post(`${baseURL}/getCharts`, {
+            userDetails: { adminId: decoded?.adminId },
+            dashboardId: id,
+            question: questionContent,
+            responseData: domoRes.domoResult,
+            prompt_tokens: domoRes.prompt_tokens || 0,
+            completion_tokens: domoRes.completion_tokens || 0
+          }, { signal: chartsCtrl.signal });
+        })();
+
+      /* Stream whichever returns first into the bubble */
+      insightsPromise
+        .then(({ data }) => {
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === thinkingMsgId
+                ? {
+                  ...msg,
+                  data: {
+                    ...msg.data,
+                    insights: data.insights || []
+                  }
+                }
+                : msg
+            )
+          );
+        })
+        .catch((err) => {
+          console.error("Insights error:", err);
+        });
+
+      chartsPromise
+        .then(({ data }) => {
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === thinkingMsgId
+                ? {
+                  ...msg,
+                  data: {
+                    ...msg.data,
+                    chart_types: data.noVisual ? [] : data.chart_types || [],
+                    chart_type_mappings: data.noVisual
+                      ? []
+                      : data.chart_type_mappings || []
+                  }
+                }
+                : msg
+            )
+          );
+        })
+        .catch((err) => {
+          console.error("Charts error:", err);
+        });
+
+      /* Wait for both (to stop spinner) but AFTER streaming */
+      await Promise.allSettled([insightsPromise, chartsPromise]);
+    } catch (err) {
+      // axios uses CanceledError for AbortController
+      if (err?.name === 'CanceledError' || err?.message === 'canceled') {
+        // already handled by handlePauseThinking()
+        return;
+      }
+      console.error(err);
+      /* convert the placeholder into an “error” bubble carrying the Q */
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === thinkingMsgId
+            ? {
+              role: "error",
+              id: thinkingMsgId,
+              content:
+                err?.response?.data?.message || "Something went wrong.",
+              question: questionContent
+            }
+            : msg
+        )
+      );
+    } finally {
+      // clear any leftover controllers and the “thinking” pointer
+      askControllersRef.current = [];
+      currentThinkingIdRef.current = null;
+      setAiIsThinking(false);
+      setChartLoadingId(null);
+      fetchSuggestedQuestions();
+    }
+  };
+
+  // ---------------------------------------------------------------------
+  // refreshMessageWithSQL — UPDATED with empty-data + single-cell guards
+  // ---------------------------------------------------------------------
+  const refreshMessageWithSQL = async (messageId, sql) => {
+    if (!sql?.trim()) return;
+
+    // helpers (scoped here so it's self-contained)
+    const isEmptyResult = (domoResult) => {
+      if (!domoResult) return true;
+      const { columns, rows } = domoResult;
+      return (
+        !Array.isArray(columns) ||
+        !Array.isArray(rows) ||
+        columns.length === 0 ||
+        rows.length === 0
+      );
+    };
+    const isSingleCell = (domoResult) => {
+      if (!domoResult) return false;
+      const { columns, rows } = domoResult;
+      return (
+        Array.isArray(columns) &&
+        Array.isArray(rows) &&
+        columns.length === 1 &&
+        rows.length <= 1
+      );
+    };
+
+    // find the existing message (to preserve its question/title)
+    const target = messages.find((m) => m.id === messageId);
+    if (!target || !target.data) return;
+
+    const questionContent = target.data.question || ""; // keep the same question label
+
+    // put this card into "loading" mode and clear old payload bits
+    // ★ IMPORTANT: also clear any stale empty-state flags here
+    setChartLoadingId(messageId);
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId
+          ? {
+            ...m,
+            content: "", // keep it an AI card
+            data: {
+              ...m.data,
+              domoResult: null,
+              insights: [],
+              chart_types: [],
+              chart_type_mappings: [],
+              question: questionContent,
+              // ★ reset empty-state flags so bubble doesn't stay stuck
+              noData: false,
+              backendReason: null,
+              noVisual: false
+            }
+          }
+          : m
+      )
+    );
+
+    try {
+      // Detect platform (same as in sendMessage)
+      let platform;
+      try {
+        const { data } = await axios.get(`${baseURL}/dashboard-asset-info/${id}`);
+        platform = data.assetPlatform;
+      } catch {
+        console.warn("Asset-info lookup failed, defaulting to Snowflake");
+      }
+
+      let endpoint;
+      if (platform === "Snowflake") endpoint = "api/ask-question-snowflake";
+      else if (platform === "MySQL") endpoint = "api/ask-question-mysql";
+      else if (platform === "MSSQL") endpoint = "api/ask-question-mssql";
+      else if (platform === "Excel") endpoint = "api/ask-question-excel";
+
+      // run with SQL (no new user bubble)
+      const payload = {
+        userDetails: { adminId: decoded?.adminId },
+        dashboardId: id,
+        queryInput: sql
+      };
+      const { data: domoRes } = await axios.post(`${baseURL}/${endpoint}`, payload);
+
+      // update the same bubble with new base data first
+      // ★ overwrite empty-state flags from the latest response
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+              ...m,
+              content: "",
+              data: {
+                ...m.data,
+                domoResult: domoRes.domoResult,
+                query: domoRes.query,
+                question: questionContent,
+                noData: Boolean(domoRes.noData),
+                backendReason: domoRes.messageKey || domoRes.reason || null,
+                noVisual: Boolean(domoRes.noVisual)
+              }
+            }
+            : m
+        )
+      );
+
+      const empty = domoRes.noData || isEmptyResult(domoRes.domoResult);
+      const singleCell = !empty && isSingleCell(domoRes.domoResult);
+
+      if (empty) {
+        // keep flags & stop; JSX handles the empty state rendering
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === messageId
+              ? {
+                ...m,
+                data: {
+                  ...m.data,
+                  insights: [],
+                  chart_types: [],
+                  chart_type_mappings: []
+                }
+              }
+              : m
+          )
+        );
+        return; // stop here
+      }
+
+      // insights always
       const insightsPromise = axios.post(`${baseURL}/getInsights`, {
         userDetails: { adminId: decoded?.adminId },
         dashboardId: id,
@@ -975,81 +1262,162 @@ const ViewDashboard = () => {
         completion_tokens: domoRes.completion_tokens || 0
       });
 
-      const chartsPromise = axios.post(`${baseURL}/getCharts`, {
-        userDetails: { adminId: decoded?.adminId },
-        dashboardId: id,
-        question: questionContent,
-        responseData: domoRes.domoResult,
-        prompt_tokens: domoRes.prompt_tokens || 0,
-        completion_tokens: domoRes.completion_tokens || 0
-      });
+      // charts only if not single-cell
+      const chartsPromise = singleCell
+        ? Promise.resolve({
+          data: {
+            chart_types: [],
+            chart_type_mappings: [],
+            noVisual: true,
+            reason: "single_cell"
+          }
+        })
+        : axios.post(`${baseURL}/getCharts`, {
+          userDetails: { adminId: decoded?.adminId },
+          dashboardId: id,
+          question: questionContent,
+          responseData: domoRes.domoResult,
+          prompt_tokens: domoRes.prompt_tokens || 0,
+          completion_tokens: domoRes.completion_tokens || 0
+        });
 
-      /* Stream whichever returns first into the bubble */
-      insightsPromise.then(({ data }) => {
-        setMessages(prev =>
-          prev.map(msg =>
-            msg.id === thinkingMsgId
-              ? {
-                ...msg,
-                data: {
-                  ...msg.data,
-                  insights: data.insights
+      insightsPromise
+        .then(({ data }) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === messageId
+                ? { ...m, data: { ...m.data, insights: data.insights || [] } }
+                : m
+            )
+          );
+        })
+        .catch((err) => console.error("Insights error:", err));
+
+      chartsPromise
+        .then(({ data }) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === messageId
+                ? {
+                  ...m,
+                  data: {
+                    ...m.data,
+                    chart_types: data.noVisual ? [] : data.chart_types || [],
+                    chart_type_mappings: data.noVisual
+                      ? []
+                      : data.chart_type_mappings || [],
+                    // keep a consistent place for noVisual/ reason too
+                    noVisual: Boolean(data.noVisual),
+                    backendReason:
+                      data.reason || m.data.backendReason || null
+                  }
                 }
-              }
-              : msg
-          )
-        );
-      }).catch(err => {
-        console.error("Insights error:", err);
-      });
+                : m
+            )
+          );
+        })
+        .catch((err) => console.error("Charts error:", err));
 
-      chartsPromise.then(({ data }) => {
-        setMessages(prev =>
-          prev.map(msg =>
-            msg.id === thinkingMsgId
-              ? {
-                ...msg,
-                data: {
-                  ...msg.data,
-                  chart_types: data.chart_types,
-                  chart_type_mappings: data.chart_type_mappings
-                }
-              }
-              : msg
-          )
-        );
-      }).catch(err => {
-        console.error("Charts error:", err);
-      });
-
-      /* ❽  Wait for both (to stop spinner) but AFTER streaming */
       await Promise.allSettled([insightsPromise, chartsPromise]);
-
-    }
-    catch (err) {
-
+    } catch (err) {
       console.error(err);
-      /* convert the placeholder into an “error” bubble carrying the Q */
-      setMessages(prev =>
-        prev.map(msg =>
-          msg.id === thinkingMsgId
+      // turn this very bubble into an error state (preserve original question text)
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
             ? {
-              role: "error",          //  <<< new role
-              id: thinkingMsgId,
-              content: err?.response?.data?.message
-                || "Something went wrong.",
-              question: questionContent   // keep original text
+              role: "error",
+              id: messageId,
+              content: err?.response?.data?.message || "Something went wrong.",
+              question: target.data?.question || ""
             }
-            : msg
+            : m
         )
       );
-    }
-    finally {
-      setAiIsThinking(false);
+    } finally {
       setChartLoadingId(null);
       fetchSuggestedQuestions();
     }
   };
+
+
+  // const handleSaveQuery = async (messageId, dataForCard) => {
+  //   const sql = dataForCard?.query?.trim();
+  //   const title = dataForCard?.question?.trim();
+
+  //   if (!sql) return;                                 // nothing to save
+  //   if (savingByMessage[messageId]) return;           // already saving
+  //   if (savedByMessage[messageId]) return;            // already saved locally
+  //   if (savedQueriesSet.has(sql)) {                   // already saved on server
+  //     setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
+  //     return;
+  //   }
+
+  //   setSavingByMessage(prev => ({ ...prev, [messageId]: true }));
+
+  //   try {
+  //     const { data } = await axios.post(`${baseURL}/saveQuery`, {
+  //       userDetails: { adminId: decoded?.adminId },
+  //       dashboardId: id,
+  //       question: title,
+  //       query: sql,
+  //     });
+
+  //     setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
+
+  //     // keep the history drawer in sync (exactly like before)
+  //     if (data?.historyItem) {
+  //       addHistoryItem(data.historyItem);
+  //     } else {
+  //       addHistoryItem({
+  //         id: Date.now(),
+  //         title,
+  //         query: sql,
+  //         timestamp: Date.now(),
+  //       });
+  //     }
+  //   } catch (err) {
+  //     console.error("Error saving query:", err);
+  //   } finally {
+  //     setSavingByMessage(prev => ({ ...prev, [messageId]: false }));
+  //   }
+  // };
+
+
+  const handleSaveQuery = async (messageId, dataForCard) => {
+  const sql = dataForCard?.query?.trim();
+  const title = dataForCard?.question?.trim();
+
+  if (!sql) return;                                 // nothing to save
+  if (savingByMessage[messageId]) return;           // already saving
+  if (savedByMessage[messageId]) return;            // already saved locally
+  if (savedQueriesSet.has(sql)) {                   // already saved on server
+    setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
+    return;
+  }
+
+  setSavingByMessage(prev => ({ ...prev, [messageId]: true }));
+
+  try {
+    await axios.post(`${baseURL}/saveQuery`, {
+      userDetails: { adminId: decoded?.adminId },
+      dashboardId: id,
+      question: title,
+      query: sql,
+    });
+
+    setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
+
+    // refresh the authoritative, filtered history from the server
+    await getChatHistory({ dashboardId: id });
+  } catch (err) {
+    console.error("Error saving query:", err);
+  } finally {
+    setSavingByMessage(prev => ({ ...prev, [messageId]: false }));
+  }
+};
+
+
 
   // directly inside ViewDashboard.jsx (or pull out to ErrorBubble.jsx)
   const ErrorBubble = ({ msg, sendMessage }) => {
@@ -1066,6 +1434,9 @@ const ViewDashboard = () => {
         sendMessage({ preventDefault() { } }, draft);
       }
     };
+
+
+
 
     return (
       <div className="text-sm text-red-700 flex flex-col space-y-2">
@@ -1184,15 +1555,10 @@ const ViewDashboard = () => {
           </button> */}
 
           {isAiEnabled && (
-            // <button
-            //   className={`bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-bold py-2 px-4 rounded`}
-            //   onClick={openPanel}
-            // >
-            //   Ask AI
-            // </button>
-            <button
-              onClick={openPanel}
-              className="
+            <Tooltip title="Beta version" arrow>
+              <button
+                onClick={openPanel}
+                className="
         relative flex items-center space-x-3
         bg-gradient-to-r from-blue-700 via-blue-500 to-purple-600
         text-white font-bold py-2 px-5 rounded-md
@@ -1203,10 +1569,11 @@ const ViewDashboard = () => {
         focus:outline-none
         overflow-hidden
       "
-            >
-              <img src={Robot} alt="Robot icon" className="w-6 h-6" />
-              <span>AI</span>
-            </button>
+              >
+                <img src={Robot} alt="Robot icon" className="w-6 h-6" />
+                <span>AI</span>
+              </button>
+            </Tooltip>
           )}
 
 
@@ -1334,23 +1701,42 @@ const ViewDashboard = () => {
                           (i === 0 || msg.content === "AI is thinking...");
 
                         // Compute the tailwind width-classes
+                        // let widthClasses;
+                        // if (isUser) {
+                        //   // user messages always max 80%
+                        //   widthClasses = "max-w-[80%]";
+                        // } else if (isSpecialAI) {
+                        //   // initial greeting & placeholder
+                        //   widthClasses = "max-w-[80%]";
+                        // } else if (panel.isMaximized) {
+                        //   // when maximized: all other AI replies → 85% width
+                        //   widthClasses = "w-[85%]";
+                        // } else if (isViz) {
+                        //   // viz cards retain your existing sizing
+                        //   widthClasses = "min-w-[75%] max-w-[95%]";
+                        // } else {
+                        //   // default (non-maximized) AI replies → full width
+                        //   widthClasses = "w-full";
+                        // }
+
                         let widthClasses;
+                        const isPaused = msg.content === "⏸ Paused" || msg.content === "Command terminated";
+
                         if (isUser) {
-                          // user messages always max 80%
                           widthClasses = "max-w-[80%]";
                         } else if (isSpecialAI) {
-                          // initial greeting & placeholder
                           widthClasses = "max-w-[80%]";
+                        } else if (isPaused) {
+                          // Paused/terminated text → bubble only as wide as its content
+                          widthClasses = "w-auto max-w-max";
                         } else if (panel.isMaximized) {
-                          // when maximized: all other AI replies → 85% width
                           widthClasses = "w-[85%]";
                         } else if (isViz) {
-                          // viz cards retain your existing sizing
                           widthClasses = "min-w-[75%] max-w-[95%]";
                         } else {
-                          // default (non-maximized) AI replies → full width
                           widthClasses = "w-full";
                         }
+
 
                         return (
                           <div
@@ -1365,35 +1751,55 @@ const ViewDashboard = () => {
                             )}
 
                             {/* Message bubble */}
+
+                            {/* AI thinking bubble */}
                             <div
                               className={`
-          p-3 rounded-lg text-sm
-  ${isUser ? "bg-blue-500 text-white" : isError ? "bg-red-100 text-red-800" : "bg-gray-100 text-gray-800"}
-  ${widthClasses}
-`}
+                                  p-3 rounded-lg text-sm
+                                  ${isUser ? "bg-blue-500 text-white" : isError ? "bg-red-100 text-red-800" : "bg-gray-100 text-gray-800"}
+                                  ${widthClasses}
+                                `}
                             >
-                              {/* {isViz ? ( */}
                               {isError ? (
                                 <ErrorBubble msg={msg} sendMessage={sendMessage} />
                               ) : isViz ? (
                                 <VisualizationComponent
                                   data={msg.data}
                                   messageIndex={i}
+                                  messageId={msg.id}
                                   sendMessage={sendMessage}
-                                  // chartsLoading={chartsLoading}
                                   chartsLoading={chartLoadingId === msg.id}
-                                  onHistoryAdd={addHistoryItem}
-                                  initialSaved={msg.data ? savedQueriesSet.has(msg.data.query) : false}
+                                  // onHistoryAdd={addHistoryItem}
+                                  // initialSaved={msg.data ? savedQueriesSet.has(msg.data.query) : false}
+                                  onRefreshWithSQL={refreshMessageWithSQL}
+                                  onSaveQuery={(messageId, data) => handleSaveQuery(messageId, data)}
+                                  isSaving={!!savingByMessage[msg.id]}
+                                  isSaved={(savedByMessage[msg.id] || savedQueriesSet.has(msg.data?.query || ""))}
                                 />
                               ) : msg.content === "AI is thinking..." ? (
-                                <div className="flex items-center gap-2 text-sm text-gray-600 italic">
+                                // Spinner + text only
+                                <div className="flex items-center gap-3 text-sm text-gray-600 italic">
                                   <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin"></div>
-                                  AI is thinking...
+                                  <span>AI is thinking...</span>
                                 </div>
                               ) : (
                                 <p>{msg.content}</p>
                               )}
                             </div>
+
+                            {/* Standalone pause button */}
+                            {msg.content === "AI is thinking..." && (
+                              <button
+                                type="button"
+                                onClick={handlePauseThinking}
+                                className="self-center p-1.5 rounded-full hover:bg-gray-200 text-gray-700 ml-4"
+                                title="Pause"
+                              >
+                                <IconPlayerPause size={18} />
+                              </button>
+                            )}
+
+
 
                             {/* User avatar */}
                             {isUser && (
@@ -1684,7 +2090,6 @@ const ViewDashboard = () => {
         )}
       </div>
 
-      {/* Table Info Modal */}
       {/* Table Info Modal with highest z-index and tab switching */}
       {tableInfoModalOpen && (
         <div className="relative z-[9999]" aria-labelledby="modal-title" role="dialog" aria-modal="true">
@@ -1729,7 +2134,7 @@ const ViewDashboard = () => {
                 </div>
 
                 {/* Body */}
-                <div className="flex-1 overflow-y-auto bg-gray-50">
+                <div className="flex-1 overflow-y-auto bg-gray-50 relative">
                   {isLoadingPrompts ? (
                     <div className="flex flex-col items-center justify-center h-full p-12">
                       <svg
@@ -1744,41 +2149,84 @@ const ViewDashboard = () => {
                       <p className="text-gray-500 text-center">Please wait, table content is loading...</p>
                     </div>
                   ) : dataSample && dataSample.length > 0 ? (
-                    <div className="overflow-x-auto">
-                      <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gray-100 sticky top-0 z-[9999]">
-                          <tr>
-                            {Object.keys(dataSample[0]).map((key, index) => (
-                              <th
-                                key={index}
-                                className="px-6 py-3 text-xs font-medium text-gray-600 uppercase tracking-wider border-b border-gray-200 text-left"
-                              >
-                                {key}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-gray-100">
-                          {dataSample.map((row, rowIndex) => (
-                            <tr key={rowIndex} className="hover:bg-blue-50 transition-colors">
-                              {Object.keys(row).map((key, colIndex) => (
-                                <td
-                                  key={colIndex}
-                                  className={`px-6 py-4 whitespace-nowrap text-sm ${colIndex === 0 ? 'font-medium text-gray-900' : 'text-gray-700'
-                                    }`}
-                                >
-                                  {row[key] === null ? (
-                                    <span className="text-gray-400 italic">null</span>
-                                  ) : (
-                                    String(row[key])
-                                  )}
-                                </td>
-                              ))}
+                    <>
+                      {/* REAL horizontal scroller around table */}
+                      <div ref={tableScrollRef} className="overflow-x-auto">
+                        <table className="min-w-full divide-y divide-gray-200">
+                          {/* <thead className="bg-gray-100 sticky top-0 z-[9999]">
+                      <tr>
+                        {Object.keys(dataSample[0]).map((key, index) => (
+                          <th
+                            key={index}
+                            className="px-6 py-3 text-xs font-medium text-gray-600 uppercase tracking-wider border-b border-gray-200 text-left"
+                          >
+                            {key}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead> */}
+                          <thead className="bg-gray-100 sticky top-0 z-[9999]">
+                            <tr>
+                              {Object.keys(dataSample[0]).map((key, index) => {
+                                // Get the matching datatype from tableInfo for the active table
+                                const colInfo = tableInfo[activeTable]?.columns?.find(
+                                  col => col.column_name === key
+                                );
+                                const dataType = colInfo ? colInfo.data_type : "";
+
+                                return (
+                                  <th
+                                    key={index}
+                                    className="px-6 py-3 text-xs font-medium text-gray-800 uppercase tracking-wider border-b border-gray-200 text-left"
+                                  >
+                                    <div className="flex flex-col">
+                                      <span>{key}</span>
+                                      {dataType && (
+                                        <span className="text-[10px] font-normal text-gray-600 normal-case">
+                                          ({dataType})
+                                        </span>
+                                      )}
+                                    </div>
+                                  </th>
+                                );
+                              })}
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+
+                          <tbody className="bg-white divide-y divide-gray-100">
+                            {dataSample.map((row, rowIndex) => (
+                              <tr key={rowIndex} className="hover:bg-blue-50 transition-colors">
+                                {Object.keys(row).map((key, colIndex) => (
+                                  <td
+                                    key={colIndex}
+                                    className={`px-6 py-4 whitespace-nowrap text-sm ${colIndex === 0 ? 'font-medium text-gray-900' : 'text-gray-700'
+                                      }`}
+                                  >
+                                    {row[key] === null ? (
+                                      <span className="text-gray-400 italic">null</span>
+                                    ) : (
+                                      String(row[key])
+                                    )}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* STICKY proxy horizontal scrollbar (always visible) */}
+                      <div className="sticky bottom-0 left-0 right-0 bg-gray-50 border-t">
+                        <div
+                          ref={hProxyRef}
+                          className="overflow-x-auto"
+                          style={{ height: 14 }}          /* thin bar; tweak if you want thicker */
+                          aria-hidden="true"
+                        >
+                          <div ref={hProxyInnerRef} className="h-3" />
+                        </div>
+                      </div>
+                    </>
                   ) : (
                     <div className="flex flex-col items-center justify-center h-full p-12">
                       <svg
@@ -1817,6 +2265,7 @@ const ViewDashboard = () => {
           </div>
         </div>
       )}
+
     </div >
   );
 };

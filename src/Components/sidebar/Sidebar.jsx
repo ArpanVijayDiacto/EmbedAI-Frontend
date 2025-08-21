@@ -60,9 +60,8 @@ const Sidebar = ({ reRenderSidebar }) => {
     ? jwt_decode(localStorage.getItem("auth"))
     : null;
   const [currentRole] = useState(decodedJwt?.role ?? ROLES.USER); // 0 |1 |2  (frozen)
-  const fullName = `${decodedJwt?.firstName ?? ""} ${
-    decodedJwt?.lastName ?? ""
-  }`;
+  const fullName = `${decodedJwt?.firstName ?? ""} ${decodedJwt?.lastName ?? ""
+    }`;
   const workEmail = decodedJwt?.workEmail;
 
   //──────────────────────── top-level UI state ─────────────────
@@ -95,6 +94,7 @@ const Sidebar = ({ reRenderSidebar }) => {
 
   const [dashboardList, setDashboardList] = useState([]);
   const [groups, setGroups] = useState([]);
+  const [logo, setLogo] = useState("");
 
   // snapshot for requests
   const userDetails = {
@@ -102,6 +102,10 @@ const Sidebar = ({ reRenderSidebar }) => {
     organisationId: decodedJwt?.organisationId,
     role: decodedJwt?.role,
   };
+
+  const token = localStorage.getItem("auth");
+  const decoded = jwt_decode(token);
+  const orgId = decoded.organisationId;
 
   useEffect(() => {
     setSearchText("");
@@ -205,6 +209,21 @@ const Sidebar = ({ reRenderSidebar }) => {
     }),
   });
 
+  const fetchLogo = async () => {
+    try {
+      const response = await axios.get(`${baseURL}/retrieveOrgIcon/${orgId}`);
+      setLogo(response.data.dataUrl);
+    } catch (error) {
+      console.error("Error retrieving logo:", error);
+      toast.error("Error retrieving logo. Please try again.");
+    }
+  };
+
+  useEffect(() => {
+    fetchLogo();
+  }, []);
+
+
   //───────────────────── Fetch dashboards (sidebar) ───────────
   const loadDashboards = () => {
     axios
@@ -216,10 +235,10 @@ const Sidebar = ({ reRenderSidebar }) => {
             d.dashboard_platform_flag === 1
               ? powerbiLogo
               : d.dashboard_platform_flag === 0
-              ? domoLogo
-              : d.dashboard_platform_flag === 2
-              ? tableauLogo
-              : LuLayoutDashboard,
+                ? domoLogo
+                : d.dashboard_platform_flag === 2
+                  ? tableauLogo
+                  : LuLayoutDashboard,
           dashboardOwner: `${d.first_name} ${d.last_name}`,
           value: d.id ?? d.dashboard_id,
           key: d.dashboard_platform_flag,
@@ -441,11 +460,16 @@ const Sidebar = ({ reRenderSidebar }) => {
       <aside className="flex flex-col items-center w-16 h-screen py-8 bg-white relative">
         <nav className="flex flex-col items-center flex-1 space-y-8">
           <div className="relative rounded p-2">
-            <img
+            {/* <img
               src={CompanyLogo}
               alt="Logo"
               className="w-full h-full object-contain"
-            />
+            /> */}
+            {logo ? (
+              <img src={logo} alt="Logo" className="w-full h-full object-contain" />
+            ) : (
+              <img src={CompanyLogo} alt="Logo" className="w-full h-full object-contain" />
+            )}
           </div>
 
           {primaryMenu
@@ -461,10 +485,9 @@ const Sidebar = ({ reRenderSidebar }) => {
                   if (!isSecondarySidebarOpen) setIsSecondarySidebarOpen(true);
                 }}
                 className={`p-1.5 inline-block rounded-lg transition-colors
-                  ${
-                    activeTab === item.id
-                      ? `text-white bg-${selectedColor}-500`
-                      : "text-gray-900 hover:bg-gray-100"
+                  ${activeTab === item.id
+                    ? `text-white bg-${selectedColor}-500`
+                    : "text-gray-900 hover:bg-gray-100"
                   }`}
               >
                 <item.icon className="w-6 h-6" />
@@ -518,20 +541,20 @@ const Sidebar = ({ reRenderSidebar }) => {
               activeTab === "dashboard" ||
               activeTab === "about" ||
               activeTab === "manage") && (
-              <div className="relative mb-5">
-                <span className="absolute inset-y-0 left-0 flex items-center pl-3">
-                  <IoSearchOutline className="w-5 h-5 text-gray-400" />
-                </span>
-                <input
-                  type="text"
-                  value={searchText}
-                  onChange={(e) => setSearchText(e.target.value)}
-                  placeholder="Search"
-                  className={`w-full py-1.5 pl-10 pr-4 text-gray-700 bg-${selectedColor}-100 border rounded-md
+                <div className="relative mb-5">
+                  <span className="absolute inset-y-0 left-0 flex items-center pl-3">
+                    <IoSearchOutline className="w-5 h-5 text-gray-400" />
+                  </span>
+                  <input
+                    type="text"
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
+                    placeholder="Search"
+                    className={`w-full py-1.5 pl-10 pr-4 text-gray-700 bg-${selectedColor}-100 border rounded-md
                     focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none`}
-                />
-              </div>
-            )}
+                  />
+                </div>
+              )}
 
             <nav className="mt-5 -mx-3 space-y-3">
               {secondarySidebarContent[activeTab]
@@ -609,21 +632,19 @@ const Sidebar = ({ reRenderSidebar }) => {
             <div className="mt-8 flex justify-between items-center border-b">
               <div className="flex whitespace-nowrap">
                 <button
-                  className={`h-10 px-4 -mb-px flex items-center ${
-                    profileTab === "userProfile"
-                      ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
-                      : "text-gray-700 border-b-2 border-transparent"
-                  }`}
+                  className={`h-10 px-4 -mb-px flex items-center ${profileTab === "userProfile"
+                    ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
+                    : "text-gray-700 border-b-2 border-transparent"
+                    }`}
                   onClick={() => setProfileTab("userProfile")}
                 >
                   <LuUser className="w-4 h-4 mr-1" /> User Information
                 </button>
                 <button
-                  className={`h-10 px-4 -mb-px flex items-center ${
-                    profileTab === "assignedDashboardsAndGroups"
-                      ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
-                      : "text-gray-700 border-b-2 border-transparent"
-                  }`}
+                  className={`h-10 px-4 -mb-px flex items-center ${profileTab === "assignedDashboardsAndGroups"
+                    ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
+                    : "text-gray-700 border-b-2 border-transparent"
+                    }`}
                   onClick={() => setProfileTab("assignedDashboardsAndGroups")}
                 >
                   <LuLayoutDashboard className="w-4 h-4 mr-1" /> Assigned
@@ -883,35 +904,33 @@ const SidebarItem = ({ activeTab, activeSubTab, item, selectedColor }) => {
   const linkTo = isDash
     ? `/dashboard/view-dashboard/${item.value}/${item.key}`
     : activeTab === "settings"
-    ? `/dashboard/settings/${item.label.toLowerCase().replace(/ /g, "-")}`
-    : activeTab === "about"
-    ? "/dashboard/about"
-    : activeTab === "manage"
-    ? "/dashboard/orgs"
-    : "/dashboard/view-analytics-dashboard";
+      ? `/dashboard/settings/${item.label.toLowerCase().replace(/ /g, "-")}`
+      : activeTab === "about"
+        ? "/dashboard/about"
+        : activeTab === "manage"
+          ? "/dashboard/orgs"
+          : "/dashboard/view-analytics-dashboard";
 
   const active = isDash
     ? activeSubTab === `view-dashboard/${item.value}/${item.key}`
     : activeSubTab === item.label ||
-      (activeTab === "about" && activeSubTab === "About");
+    (activeTab === "about" && activeSubTab === "About");
 
   return (
     <Link
       to={linkTo}
       className={`group flex flex-col items-start px-3 py-2 rounded-lg transition-colors
-        ${
-          active
-            ? `bg-${selectedColor}-500 text-white`
-            : `hover:bg-${selectedColor}-400 hover:text-white`
+        ${active
+          ? `bg-${selectedColor}-500 text-white`
+          : `hover:bg-${selectedColor}-400 hover:text-white`
         }`}
     >
       <div className="flex flex-col">
         <div className="flex items-center gap-1">
           {typeof item.icon === "function" ? (
             <item.icon
-              className={`w-5 h-5 ${
-                active ? "text-white" : "text-gray-900"
-              } group-hover:text-white`}
+              className={`w-5 h-5 ${active ? "text-white" : "text-gray-900"
+                } group-hover:text-white`}
             />
           ) : (
             <img src={item.icon} alt="" className="w-5 h-5" />
@@ -920,9 +939,8 @@ const SidebarItem = ({ activeTab, activeSubTab, item, selectedColor }) => {
         </div>
         {item.description && (
           <p
-            className={`text-xs mt-3 leading-5 ${
-              active ? "text-white" : "text-gray-400"
-            } group-hover:text-white`}
+            className={`text-xs mt-3 leading-5 ${active ? "text-white" : "text-gray-400"
+              } group-hover:text-white`}
           >
             {item.description}
           </p>
