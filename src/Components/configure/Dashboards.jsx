@@ -877,9 +877,6 @@ const err = {};
           trustedAttributeValue: isTableauTrustedChecked
             ? tableauTrustedAttributeValue || "Email"
             : null,
-          queryPrompt,
-          summaryPrompt,
-          graphPrompt,
           ai_is_enabled: isAiEnabled ? 1 : 0,
           ...buildDbPayload(),
         })
@@ -1018,9 +1015,6 @@ const err = {};
             reportId,
             workspaceId,
             dashboardRole,
-            queryPrompt,
-            summaryPrompt,
-            graphPrompt,
             ai_is_enabled: isAiEnabled ? 1 : 0,
             ...buildDbPayload(),
           })
@@ -1047,9 +1041,6 @@ const err = {};
           dashboardName: powerbiDashboardName,
           reportId,
           workspaceId,
-          queryPrompt,
-          summaryPrompt,
-          graphPrompt,
           ai_is_enabled: isAiEnabled ? 1 : 0,
           ...buildDbPayload(),
         };
@@ -1219,10 +1210,6 @@ const err = {};
     setDashboardEmbedId(e.target.value);
   }
 
-  const handleChangeQueryPrompt = (e) => setQueryPrompt(e.target.value);
-  const handleChangeSummaryPrompt = (e) => setSummaryPrompt(e.target.value);
-  const handleChangeGraphPrompt = (e) => setGraphPrompt(e.target.value);
-  const handleToggleFiltering = () => setEnableFiltering(!enableFiltering);
   const handleExcludeUsersSelect = (v) => setExcludeUsers(v);
 
   const handleChangePowerbiValues = (e) => {
