@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
 /* ───────────── Third-party hooks & utils ───── */
 import axios from "axios";
@@ -49,6 +49,7 @@ import { baseURL } from "../../constants";
 import domoLogo from "../../assets/domo.png";
 import powerbiLogo from "../../assets/powerbi.png";
 import tableauLogo from "../../assets/tableau.png";
+import { FeatureContext } from "../../context/FeatureContext.jsx";
 
 const StyledDataGrid = styled(DataGrid)({
   "& .MuiDataGrid-columnHeader": {
@@ -127,17 +128,12 @@ const Dashboards = () => {
   /* Import / Excel */
   const [importedData, setImportedData] = useState([]);
   const [excel, setExcel] = useState("");
-  const decoded = jwt_decode(localStorage.getItem("auth"));
-  const requiredFields = ["Roles", "Email"];
   const [missingColumns, setMissingColumns] = useState([]);
 
   /* Feature toggles */
   const [hasDomo, setHasDomo] = useState(false);
   const [hasPowerBI, setHasPowerBI] = useState(false);
-  const [hasTableau, setHasTableau] = useState(false);
-
-  /*  ─────────────── Data-source picker (“Datasets” | “Documents”)  ─────────────── */
-  const [selectedDataSource, setSelectedDataSource] = useState("");
+  const [hasTableau, setHasTableau] = useState(false);  
 
   /* ─────────────── DB-platform choice ─────────────── */
   const [selectedDbPlatform, setSelectedDbPlatform] = useState("");
@@ -152,64 +148,8 @@ const Dashboards = () => {
   const [summaryPrompt, setSummaryPrompt] = useState("");
   const [graphPrompt, setGraphPrompt] = useState("");
 
-  /* ─────────────── Snowflake connection ─────────────── */
-  const [snowflakeAccounts, setSnowflakeAccounts] = useState([]);
-  const [selectedAccount, setSelectedAccount] = useState(null);
-  const [snowflakeWarehouses, setSnowflakeWarehouses] = useState([]);
-  const [snowflakeDatabases, setSnowflakeDatabases] = useState([]);
-  const [snowflakeSchemas, setSnowflakeSchemas] = useState([]);
-  const [snowflakeTables, setSnowflakeTables] = useState([]);
-  const [selectedWarehouse, setSelectedWarehouse] = useState(null);
-  const [selectedDatabase, setSelectedDatabase] = useState(null);
-  const [selectedSchema, setSelectedSchema] = useState(null);
-  const [selectedTable, setSelectedTable] = useState(null);
-  const [selectedTables, setSelectedTables] = useState([]); // Snowflake
-
-  /* Snowflake loading flags */
-  const [isWarehousesLoading, setIsWarehousesLoading] = useState(false);
-  const [isDatabasesLoading, setIsDatabasesLoading] = useState(false);
-  const [isSchemasLoading, setIsSchemasLoading] = useState(false);
-  const [isTablesLoading, setIsTablesLoading] = useState(false);
-  const [enableFiltering, setEnableFiltering] = useState(false);
-
-  /* ─────────────── MySQL connection ─────────────── */
-  const [mysqlHosts, setMysqlHosts] = useState([]);
-  const [selectedMysqlHost, setSelectedMysqlHost] = useState(null);
-  const [mysqlDatabases, setMysqlDatabases] = useState([]);
-  const [selectedMysqlDatabase, setSelectedMysqlDatabase] = useState(null);
-  const [mysqlTables, setMysqlTables] = useState([]);
-  const [selectedMysqlTable, setSelectedMysqlTable] = useState(null);
-  const [selectedMysqlTables, setSelectedMysqlTables] = useState([]); // MySQL
-
-  /* MySQL loading flags */
-  const [isMysqlHostsLoading, setIsMysqlHostsLoading] = useState(false);
-  const [isMysqlDbLoading, setIsMysqlDbLoading] = useState(false);
-  const [isMysqlTblLoading, setIsMysqlTblLoading] = useState(false);
-
-  // const [datasetMode, setDatasetMode] = useState("new"); // 'new' | 'existing'
-  const [existingDatasets, setExistingDatasets] = useState([]); // [{value,label}]
-  const [selectedDataset, setSelectedDataset] = useState(null);
-  const [isDatasetsLoading, setIsDatasetsLoading] = useState(false);
-
-  // --- MSSQL stepper states
-  const [mssqlServers, setMssqlServers] = useState([]);
-  const [selectedMssqlServer, setSelectedMssqlServer] = useState(null);
-  const [mssqlDatabases, setMssqlDatabases] = useState([]);
-  const [selectedMssqlDatabase, setSelectedMssqlDatabase] = useState(null);
-  const [mssqlSchemas, setMssqlSchemas] = useState([]);
-  const [selectedMssqlSchema, setSelectedMssqlSchema] = useState(null);
-  const [mssqlTables, setMssqlTables] = useState([]);
-  const [selectedMssqlTables, setSelectedMssqlTables] = useState([]);
-
-  // Loading flags
-  const [isMssqlServersLoading, setIsMssqlServersLoading] = useState(false);
-  const [isMssqlDbLoading, setIsMssqlDbLoading] = useState(false);
-  const [isMssqlSchemaLoading, setIsMssqlSchemaLoading] = useState(false);
-  const [isMssqlTableLoading, setIsMssqlTableLoading] = useState(false);
-
   /* ─────────────── UI controls ─────────────── */
   const [searchText, setSearchText] = useState("");
-  const [debouncedSearchText] = useDebounce(searchText, 300);
   const [viewTab, setViewTab] = useState("grid");
   const [activeTab, setActiveTab] = useState("dashboard");
   const [primaryActiveTab, setPrimaryActiveTab] = useState("Dashboards");
@@ -225,21 +165,8 @@ const Dashboards = () => {
     selectedDataset: null,
   });
 
-  /* ─────────────── Data-asset picker (existing datasets) ─────────────── */
-  const [assetsRaw, setAssetsRaw] = useState([]); // 🔺 full rows from BE
-  const [assetGroups, setAssetGroups] = useState([]); // 🔺 [{label,value}]
-  const [selectedAssetGroup, setSelectedAssetGroup] = useState(null); // 🔺
-  const [assetTables, setAssetTables] = useState([]); // 🔺 tables for chosen group
-  const [selectedAssetTables, setSelectedAssetTables] = useState([]); // 🔺 <– replaces selectedDataset for tables
-
   const [assetsList, setAssetsList] = useState([]);
   const [selectedAsset, setSelectedAsset] = useState(null);
-  /* tableName → description map */
-  const [tableDescriptions, setTableDescriptions] = useState({});
-
-  /* which badge is “active” in the description area */
-  const [selectedTableForDescription, setSelectedTableForDescription] =
-    useState(null);
 
   /* lock all DB selectors if we’re editing and platform is frozen */
   const dbCfgLocked = isDashboardEdit && isDbPlatformLocked;
@@ -251,27 +178,32 @@ const Dashboards = () => {
   /* NEW – if the asset is a document (Excel / PDF) every DB field is inert */
   /* are we editing a document-based dash? */
   // const docEditLocked = isDashboardEdit && selectedDataSource === 'Documents';
-  const docEditLocked =
-    isDashboardEdit && isDbPlatformLocked && selectedDataSource === "Documents";
-
-  // Show/Hide the DB & Prompt blocks
-
-  const [errorMessage, setErrorMessage] = useState("");
 
   const [isAiEnabled, setIsAiEnabled] = useState(false);
 
-  const MAX_TABLES = 3;
-
   /* Validation & errors */
   const [formError, setFormError] = useState({});
-  const [error, setError] = useState("");
 
-  // Prepare options array
-  const platformOptions = [
-    ...(hasDomo ? [{ value: "DOMO", label: "DOMO" }] : []),
-    ...(hasPowerBI ? [{ value: "PowerBi", label: "PowerBi" }] : []),
-    ...(hasTableau ? [{ value: "Tableau", label: "Tableau" }] : []),
-  ];
+  const featureObject = useContext(FeatureContext)
+  console.log("featureObject", featureObject);
+
+// Extract Embed features
+const embedFeatures = featureObject?.Embed || {};
+
+// Build options dynamically
+const platformOptions = Object.entries(embedFeatures)
+  .filter(([_, isEnabled]) => isEnabled) // only true values
+  .map(([key]) => ({
+    value: key.replace(/\s+/g, ""), // e.g. "Power BI" → "PowerBI"
+    label: key,                     // e.g. "Power BI"
+  }));
+  // console.log("featureObject" ,featureObject)
+  // // Prepare options array
+  // const platformOptions = [
+  //   ...(hasDomo ? [{ value: "DOMO", label: "DOMO" }] : []),
+  //   ...(hasPowerBI ? [{ value: "PowerBi", label: "PowerBi" }] : []),
+  //   ...(hasTableau ? [{ value: "Tableau", label: "Tableau" }] : []),
+  // ];
 
   /* ─────────────── Constants ─────────────── */
   const tablePlatforms = [
@@ -297,8 +229,9 @@ const Dashboards = () => {
       ? jwt_decode(localStorage.getItem("auth"))
       : null;
     flag = decodedToken.platformFlag;
-    platformVisibility(flag);
-
+    // platformVisibility(flag);\
+    console.log("platformOptions[0].value" ,platformOptions[0].value)
+    setSelectedPlatform(platformOptions[0].value)
     getDashboards();
     getAllUsers();
   }, []);
@@ -476,23 +409,6 @@ const Dashboards = () => {
     setIsClosedGroup(false);
 
     setDocFileType("");
-    setSelectedDataSource("");
-
-    setSelectedWarehouse(null);
-    setSelectedDatabase(null);
-    setSelectedSchema(null);
-    setSelectedTable(null);
-
-    setSelectedMysqlHost(null);
-    setSelectedMysqlDatabase(null);
-    setSelectedMysqlTable(null);
-    setMysqlDatabases([]);
-    setMysqlTables([]);
-
-    setSelectedTables([]);
-    setSelectedMysqlTables([]);
-    setTableDescriptions({});
-    setSelectedTableForDescription(null);
 
     setFormError({});
     setShow(false);
@@ -1089,7 +1005,6 @@ const err = {};
   const editDashboard = async (dashboard) => {
     
     /* 1. RESET */
-    setSelectedDataSource("");
     setSelectedDbPlatform("");
     setIsDbPlatformLocked(false);
 
@@ -1196,7 +1111,6 @@ const err = {};
     handleShow();
 
     function unlockAi() {
-      setSelectedDataSource("");
       setSelectedDbPlatform("");
       setIsDbPlatformLocked(false);
     }
@@ -1365,22 +1279,11 @@ const err = {};
 
   function resetAiFields() {
     /* wipe DB-config */
-    setSelectedDataSource("");
     setSelectedDbPlatform("");
-    // setDatasetMode("new");
-    setSelectedDataset(null);
+
     setDocFileType("");
     setExcel("");
-    setSelectedAccount(null);
-    setSelectedWarehouse(null);
-    setSelectedDatabase(null);
-    setSelectedSchema(null);
-    setSelectedTable(null);
-    setSelectedTables([]);
-    setSelectedMysqlHost(null);
-    setSelectedMysqlDatabase(null);
-    setSelectedMysqlTable(null);
-    setSelectedMysqlTables([]);
+ 
     /* wipe prompts */
     setQueryPrompt("");
     setSummaryPrompt("");
@@ -1628,10 +1531,6 @@ const err = {};
                   onChange={(opt) => {
                     const platform = opt?.value || "";
                     setSelectedDbPlatform(platform);
-                    setExistingDatasets([]); // <-- force refetch
-                    // setDatasetMode("existing");
-                    setSelectedDataset(null);
-                    // fetchExistingDatasets(platform);
                     fetchRelatedAssets(platform);
                     setSelectedAsset(null);
                   }}
