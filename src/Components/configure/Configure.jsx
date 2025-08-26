@@ -114,7 +114,7 @@ const Configure = () => {
     featureObject
   ).filter(([_, value]) => value)[0];
   const [initialActiveTab, value] = Object.entries(valueObject).filter(
-    (key, value) => value
+    ([key, value]) => value
   )[0];
 
   console.log("initialPrimaryActiveTab", initialPrimaryActiveTab);
