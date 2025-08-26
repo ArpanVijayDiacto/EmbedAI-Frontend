@@ -30,16 +30,22 @@ import { IoIosAdd } from 'react-icons/io';
 
 
 
+
+
 import {
-  IconEdit,
+  IconEye,
   IconSearch,
   IconSend,
   IconShare,
   IconTable,
   IconTrash,
-  IconBlendMode
-
+  IconBlendMode,
+  IconFileUpload,
+  IconX,
+  IconBinaryTree2,
+  IconAlertTriangle
 } from '@tabler/icons-react';
+
 import { AiOutlineMinusCircle, AiOutlinePlusCircle } from 'react-icons/ai';
 
 const Datasets = () => {
@@ -121,16 +127,16 @@ const Datasets = () => {
   /* ─────────────── Modal controls ─────────────── */
   const [showModal, setShowModal] = useState(false);
   const [show, setShow] = useState(false);
-  const [isDatasetEdit, setIsDatasetEdit] = useState(false);
+  // const [isDatasetEdit, setIsDatasetEdit] = useState(false);
 
 
   // Main array of all user assets
   const [databaseAssets, setDatabaseAssets] = useState([]);
-  const [datasetEditId, setDatasetEditId] = useState('');
+  // const [datasetEditId, setDatasetEditId] = useState('');
 
   /* ─────────────── DB-platform choice ─────────────── */
   const [selectedDbPlatform, setSelectedDbPlatform] = useState('');
-  const [isDbPlatformLocked, setIsDbPlatformLocked] = useState(false);
+  // const [isDbPlatformLocked, setIsDbPlatformLocked] = useState(false);
 
   /* ----------------- Share Modal States ----------------*/
   const [userDetails, setUserDetails] = useState([]);  // already-shared users
@@ -157,17 +163,57 @@ const Datasets = () => {
 
   /* ─────────────── Combine modal state ─────────────── */
   const [showCombineModal, setShowCombineModal] = useState(false);
-  const [combineSourceAsset, setCombineSourceAsset] = useState(null);
+  // const [combineSourceAsset, setCombineSourceAsset] = useState(null);
+  // const [combineCandidates, setCombineCandidates] = useState([]);
+
+  // Global combine flow (no source asset preselected)
   const [combineCandidates, setCombineCandidates] = useState([]);
+
   const [combineSearch, setCombineSearch] = useState('');
   const [selectedCombineIds, setSelectedCombineIds] = useState(new Set());
   // Name for the new combined dataset
   const [combineDatasetName, setCombineDatasetName] = useState('');
 
+  // Single dropdown target (DB for Snowflake/MySQL, DB+Schema for MSSQL)
+  const [selectedCombineGroup, setSelectedCombineGroup] = useState(null);
 
   const MAX_COMBINE = 3;
 
   const [isCombining, setIsCombining] = useState(false);
+
+  /* ───────────── Excel upload (multi) ────────────── */
+  const [excelFiles, setExcelFiles] = useState([]);   // array<File>
+  const [isUploading, setIsUploading] = useState(false);
+  const maxFileSizeMB = 50;                           // client-side size cap
+
+  /* Delete modal state */
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  /* Platform filter (with icons) */
+  const platformFilterOptions = useMemo(() => {
+    const withIcon = (value, text, iconSrc) => ({
+      value,
+      label: (
+        <span className="inline-flex items-center gap-2">
+          <img src={iconSrc} alt={text} className="w-4 h-4 object-contain" />
+          <span>{text}</span>
+        </span>
+      ),
+      _text: text, // for optional sorting/debug
+    });
+
+    return [
+      withIcon('ALL', 'All platforms', DatabaseIcon),
+      withIcon('Snowflake', 'Snowflake', SnowflakeIcon),
+      withIcon('MySQL', 'MySQL', MySQLIcon),
+      withIcon('MSSQL', 'MSSQL', MssqlIcon),
+      withIcon('Excel', 'Excel', ExcelIcon),
+    ];
+  }, []);
+
+  const [platformFilter, setPlatformFilter] = useState(platformFilterOptions[0]);
 
   // robustly pull user ids from JWT (so backend tx can pass)
   const getUserDetails = () => {
@@ -229,21 +275,25 @@ const Datasets = () => {
   const normalise = (rows) =>
     rows.map((a) => {
       const isCombined = a.combined_asset_id != null;
+      const dbId = isCombined ? a.combined_asset_id : a.id; // backend PK we’ll use for View/Delete/Share
       const memberIds = isCombined ? toArray(a.member_asset_ids) : [a.id];
-      const reactKey = isCombined ? `combo_${a.combined_asset_id}` : String(a.id);
+      const reactKey = isCombined ? `combo_${dbId}` : String(dbId);
 
-      const platform = a.database_type;           // Snowflake | MSSQL | MySQL | Excel
+      const platform = a.database_type;
       const Icon = platformIcon(platform);
 
       return {
-        id: reactKey,
-        assetUuids: [a.id],                         // using asset IDs as before
+        id: reactKey,                 // React key
+        dbId,                         // <— IMPORTANT
+        // assetUuids: [a.id],
+        assetId: a.asset_uuid ?? a.id,  // ✅ canonical assetId for /view/:assetId etc.
+        assetUuids: [a.asset_uuid ?? a.id],
         memberAssetIds: memberIds,
-        combinedAssetId: a.combined_asset_id,
+        combinedAssetId: isCombined ? dbId : null,
         isCombined,
 
         platform,
-        assetType: a.asset_type,                    // 'single' | 'combined'
+        assetType: a.asset_type,      // 'single' | 'combined'
         name: a.name ?? a.table_name,
         tableName: a.table_name ?? null,
         createdAt: a.created_at,
@@ -298,91 +348,70 @@ const Datasets = () => {
     }
   };
 
-  // // helper: extract the newly created asset id from various API shapes
-  // const getCreatedAssetId = (data) => {
-  //   if (!data) return null;
-  //   return (
-  //     data.assetId ??
-  //     data.id ??
-  //     data.newAssetId ??
-  //     data.dbId ??
-  //     (Array.isArray(data.assetIds) ? data.assetIds[0] : null) ??
-  //     (Array.isArray(data.insertedIds) ? data.insertedIds[0] : null) ??
-  //     (Array.isArray(data.ids) ? data.ids[0] : null) ??
-  //     (Array.isArray(data.createdAssets)
-  //       ? (data.createdAssets[0]?.id ?? data.createdAssets[0])
-  //       : null) ??
-  //     null
-  //   );
-  // };
 
-const getCreatedAssetId = (data) => {
-  console.log('getCreatedAssetId input:', data);
-  
-  if (!data) {
-    console.log('No data provided');
+
+  const getCreatedAssetId = (data) => {
+    console.log('getCreatedAssetId input:', data);
+
+    if (!data) {
+      console.log('No data provided');
+      return null;
+    }
+
+    // Check each possible location and log what we find
+    const checks = [
+      { name: 'data.assetId', value: data.assetId },
+      { name: 'data.id', value: data.id },
+      { name: 'data.newAssetId', value: data.newAssetId },
+      { name: 'data.dbId', value: data.dbId },
+      { name: 'data.assetIds[0]', value: Array.isArray(data.assetIds) ? data.assetIds[0] : null },
+      { name: 'data.insertedIds[0]', value: Array.isArray(data.insertedIds) ? data.insertedIds[0] : null },
+      { name: 'data.ids[0]', value: Array.isArray(data.ids) ? data.ids[0] : null },
+      { name: 'data.createdAssets[0]?.id', value: Array.isArray(data.createdAssets) ? (data.createdAssets[0]?.id ?? data.createdAssets[0]) : null },
+      // Add this new check for your API structure
+      { name: 'data.inserted[0]?.assetId', value: Array.isArray(data.inserted) && data.inserted[0] ? data.inserted[0].assetId : null }
+    ];
+
+    for (const check of checks) {
+      console.log(`Checking ${check.name}:`, check.value);
+      if (check.value) {
+        console.log(`Found ID in ${check.name}:`, check.value);
+        return check.value;
+      }
+    }
+
+    console.log('No ID found in any expected location');
     return null;
-  }
-
-  // Check each possible location and log what we find
-  const checks = [
-    { name: 'data.assetId', value: data.assetId },
-    { name: 'data.id', value: data.id },
-    { name: 'data.newAssetId', value: data.newAssetId },
-    { name: 'data.dbId', value: data.dbId },
-    { name: 'data.assetIds[0]', value: Array.isArray(data.assetIds) ? data.assetIds[0] : null },
-    { name: 'data.insertedIds[0]', value: Array.isArray(data.insertedIds) ? data.insertedIds[0] : null },
-    { name: 'data.ids[0]', value: Array.isArray(data.ids) ? data.ids[0] : null },
-    { name: 'data.createdAssets[0]?.id', value: Array.isArray(data.createdAssets) ? (data.createdAssets[0]?.id ?? data.createdAssets[0]) : null },
-    // Add this new check for your API structure
-    { name: 'data.inserted[0]?.assetId', value: Array.isArray(data.inserted) && data.inserted[0] ? data.inserted[0].assetId : null }
-  ];
-
-  for (const check of checks) {
-    console.log(`Checking ${check.name}:`, check.value);
-    if (check.value) {
-      console.log(`Found ID in ${check.name}:`, check.value);
-      return check.value;
-    }
-  }
-
-  console.log('No ID found in any expected location');
-  return null;
-};
+  };
 
 
 
 
-  function handleTablesChange(setter, opts) {
-    /* make sure we always have an array */
-    // const list = Array.isArray(opts) ? opts            // multi-select → array
-    //   : opts ? [opts]                         // single object → wrap
-    //     : [];                                   // null / undefined → []
-    // setter(list);
+  // function handleTablesChange(setter, opts) {
 
-    const list = Array.isArray(opts) ? opts : opts ? [opts] : [];
+  //   const list = Array.isArray(opts) ? opts : opts ? [opts] : [];
 
-    /* NEW: limit to 3 when uploadMode === 'combine' */
-    if (uploadMode === 'combine' && list.length > 3) {
-      enqueueSnackbar('Only 3 tables are allowed to combine', { variant: 'warning' });
-      return;                 // do NOT update state
-    }
+  //   /* NEW: limit to 3 when uploadMode === 'combine' */
+  //   if (uploadMode === 'combine' && list.length > 3) {
+  //     enqueueSnackbar('Only 3 tables are allowed to combine', { variant: 'warning' });
+  //     return;                 // do NOT update state
+  //   }
 
-    setter(list);
+  //   setter(list);
 
-    /* sync description map */
-    const next = { ...tableDescriptions };
-    list.forEach(o => { if (!(o.value in next)) next[o.value] = ''; });
-    Object.keys(next).forEach(k => {               // prune removed tables
-      if (!list.some(o => o.value === k)) delete next[k];
-    });
-    setTableDescriptions(next);
+  //   /* sync description map */
+  //   const next = { ...tableDescriptions };
+  //   list.forEach(o => { if (!(o.value in next)) next[o.value] = ''; });
+  //   Object.keys(next).forEach(k => {               // prune removed tables
+  //     if (!list.some(o => o.value === k)) delete next[k];
+  //   });
+  //   setTableDescriptions(next);
 
-    /* reset active badge if it vanished */
-    if (!list.some(o => o.value === selectedTableForDescription?.value)) {
-      setSelectedTableForDescription(null);
-    }
-  }
+  //   /* reset active badge if it vanished */
+  //   if (!list.some(o => o.value === selectedTableForDescription?.value)) {
+  //     setSelectedTableForDescription(null);
+  //   }
+  // }
 
   const handleDescChange = (e) => {
     if (!selectedTableForDescription) return;
@@ -394,18 +423,37 @@ const getCreatedAssetId = (data) => {
 
 
   /* ─────────────── Derived data ─────────────── */
+  // const currentAssets = useMemo(() => {
+  //   if (!databaseAssets.length) return [];
+
+  //   // what the user typed (after the 300 ms debounce)
+  //   const q = debouncedSearchText.trim().toLowerCase();
+  //   if (!q) return databaseAssets;               // empty box → show everything
+
+  //   // 🔍 keep an asset only if its name matches the query
+  //   return databaseAssets.filter(asset =>
+  //     (asset.name || '').toLowerCase().includes(q)
+  //   );
+  // }, [databaseAssets, debouncedSearchText]);
+
   const currentAssets = useMemo(() => {
     if (!databaseAssets.length) return [];
 
-    // what the user typed (after the 300 ms debounce)
     const q = debouncedSearchText.trim().toLowerCase();
-    if (!q) return databaseAssets;               // empty box → show everything
+    let list = databaseAssets;
 
-    // 🔍 keep an asset only if its name matches the query
-    return databaseAssets.filter(asset =>
-      (asset.name || '').toLowerCase().includes(q)
-    );
-  }, [databaseAssets, debouncedSearchText]);
+    // platform filter
+    if (platformFilter?.value && platformFilter.value !== 'ALL') {
+      list = list.filter(a => a.platform === platformFilter.value);
+    }
+
+    // search filter
+    if (q) {
+      list = list.filter(asset => (asset.name || '').toLowerCase().includes(q));
+    }
+
+    return list;
+  }, [databaseAssets, debouncedSearchText, platformFilter]);
 
 
   /* ──────────────────────────────  SNOWFLAKE CHAIN  ───────────────────────── */
@@ -730,12 +778,7 @@ const getCreatedAssetId = (data) => {
   /* ──────────────────────────────  SAVE / UPDATE BUILD  ──────────────────────────── */
 
 
-  function toTableArray(arr, descMap) {
-    return (arr || []).map(t => ({
-      tableName: t.value,                // ← string
-      tableDescription: descMap[t.value] // may be ''
-    }));
-  }
+
 
   function pickTableNames(selected) {
     if (!selected) return [];
@@ -753,47 +796,6 @@ const getCreatedAssetId = (data) => {
   }
 
 
-  // function buildDbPayload() {
-  //   /* base shared by both platforms */
-  //   const base = {
-  //     uploadMode,                              // 'single' | 'combine'
-  //   };
-  //   if (datasetName.trim()) base.datasetName = datasetName.trim();
-
-  //   if (selectedDbPlatform === 'Snowflake') {
-  //     return {
-  //       ...base,
-  //       platform: 'Snowflake',
-  //       accountId: acctId,
-  //       warehouseName: selectedWarehouse?.value,
-  //       databaseName: selectedDatabase?.value,
-  //       schemaName: selectedSchema?.value,
-  //       tables: toTableArray(selectedTables, tableDescriptions)
-  //     };
-  //   }
-  //   if (selectedDbPlatform === 'MySQL') {
-  //     return {
-  //       ...base,
-  //       platform: 'MySQL',
-  //       host: selectedMysqlHost?.value?.host,
-  //       mysqlConfigId: selectedMysqlHost?.value?.id,
-  //       mysqlDatabaseName: selectedMysqlDatabase?.value,
-  //       tables: toTableArray(selectedMysqlTables, tableDescriptions)
-  //     };
-  //   }
-  //   /* ─── MSSQL ─── */
-  //   if (selectedDbPlatform === 'MSSQL') {
-  //     return {
-  //       ...base,
-  //       platform: 'MSSQL',
-  //       serverName: selectedMssqlServer?.value,
-  //       databaseName: selectedMssqlDatabase?.value,
-  //       schemaName: selectedMssqlSchema?.value,
-  //       tables: toTableArray(selectedMssqlTables, tableDescriptions)
-  //     };
-  //   }
-  //   return base;
-  // }
 
   function getItemTableName(item) {
     if (!item) return '';
@@ -830,37 +832,7 @@ const getCreatedAssetId = (data) => {
     });
   }
 
-  // function buildDbPayload() {
-  //   if (selectedDbPlatform === 'Snowflake') {
-  //     return {
-  //       platform: 'Snowflake',
-  //       accountId: acctId,
-  //       warehouseName: selectedWarehouse?.value,
-  //       databaseName: selectedDatabase?.value,
-  //       schemaName: selectedSchema?.value,
-  //       tableNames: pickTableNames(selectedTables)     // ← array of names
-  //     };
-  //   }
-  //   if (selectedDbPlatform === 'MySQL') {
-  //     return {
-  //       platform: 'MySQL',
-  //       host: selectedMysqlHost?.value?.host,
-  //       mysqlConfigId: selectedMysqlHost?.value?.id,
-  //       mysqlDatabaseName: selectedMysqlDatabase?.value,
-  //       tableNames: pickTableNames(selectedMysqlTables) // ← array of names
-  //     };
-  //   }
-  //   if (selectedDbPlatform === 'MSSQL') {
-  //     return {
-  //       platform: 'MSSQL',
-  //       serverName: selectedMssqlServer?.value,
-  //       databaseName: selectedMssqlDatabase?.value,
-  //       schemaName: selectedMssqlSchema?.value,
-  //       tableNames: pickTableNames(selectedMssqlTables) // ← array of names
-  //     };
-  //   }
-  //   return {};
-  // }
+
 
 
   function namesWithDisplay(selected, nameMap) {
@@ -908,410 +880,290 @@ const getCreatedAssetId = (data) => {
   }
 
 
-  const handleEdit = (asset) => {
-    if (asset.platform === 'Snowflake') {
-      updateSnowflakeCredentials(asset);   // pre-populate & open modal
-    } else if (asset.platform === 'MySQL') {
-      updateMysqlCredentials(asset);
-    }
-    else if (asset.platform === 'MSSQL') {
-      updateMssqlCredentials(asset);
-    }
-  };
+  // const handleEdit = (asset) => {
+  //   if (asset.platform === 'Snowflake') {
+  //     updateSnowflakeCredentials(asset);   // pre-populate & open modal
+  //   } else if (asset.platform === 'MySQL') {
+  //     updateMysqlCredentials(asset);
+  //   }
+  //   else if (asset.platform === 'MSSQL') {
+  //     updateMssqlCredentials(asset);
+  //   }
+  // };
 
   /* ──────────────────────────────  Snowflake Save / Update / Delete ────────────────────────────── */
 
 
+  function saveSnowflakeCredentials() {
+    const payload = buildDbPayload();
+    const singleSelection =
+      Array.isArray(selectedTables) && selectedTables.length === 1;
 
+    axios.post(`${baseURL}/saveSnowflakeTableAssetCredentials`, payload)
+      .then(({ data }) => {
+        // close + refresh (same for single/multi)
+        handleCloseModal();
+        handleDashboardModalClose();
+        fetchUserAssets();
 
-  // function saveSnowflakeCredentials() {
-  //   const payload = buildDbPayload();
-  //   axios.post(`${baseURL}/saveSnowflakeTableAssetCredentials`, payload)
-  //     .then(({ data }) => {
-  //       handleCloseModal();
-  //       handleDashboardModalClose();
-  //       fetchUserAssets();
+        // feedback unchanged
+        const { insertedCount = 0, skippedCount = 0 } = data || {};
+        if (insertedCount && skippedCount) {
+          enqueueSnackbar(`Saved ${insertedCount} tables; ${skippedCount} already existed.`, { variant: 'info' });
+        } else if (insertedCount) {
+          enqueueSnackbar(`Saved ${insertedCount} table(s) successfully.`, { variant: 'success' });
+        } else {
+          enqueueSnackbar(`All selected tables already exist.`, { variant: 'warning' });
+        }
 
-  //       // Feedback with counts
-  //       const { insertedCount = 0, skippedCount = 0 } = data || {};
-  //       if (insertedCount && skippedCount) {
-  //         enqueueSnackbar(`Saved ${insertedCount} tables; ${skippedCount} already existed.`, { variant: 'info' });
-  //       } else if (insertedCount) {
-  //         enqueueSnackbar(`Saved ${insertedCount} table(s) successfully.`, { variant: 'success' });
-  //       } else {
-  //         enqueueSnackbar(`All selected tables already exist.`, { variant: 'warning' });
-  //       }
-  //     })
-  //     .catch((error) => {
-  //       console.error("Error saving Snowflake credentials:", error);
-  //       const status = error.response?.status;
-  //       const msg = error.response?.data?.message || 'Failed to save configuration';
-  //       if ((status === 400 || status === 409) && /exist/i.test(msg)) {
-  //         enqueueSnackbar(msg, { variant: 'warning' });
-  //       } else if (error.response) {
-  //         enqueueSnackbar(msg, { variant: 'error' });
-  //       } else if (error.request) {
-  //         enqueueSnackbar("Network error. Please check your connection.", { variant: 'error' });
-  //       } else {
-  //         enqueueSnackbar("An unexpected error occurred. Please try again.", { variant: 'error' });
-  //       }
-  //     });
-  // }
-
-//   function saveSnowflakeCredentials() {
-//   const payload = buildDbPayload();
-//   axios.post(`${baseURL}/saveSnowflakeTableAssetCredentials`, payload)
-//     .then(({ data }) => {
-//       // Only close modal and navigate on successful save
-//       handleCloseModal();
-//       handleDashboardModalClose();
-//       fetchUserAssets();
-
-//       // // navigate to the newly created asset
-//       // const newId = getCreatedAssetId(data);
-//       // if (newId) navigate(`settings/add-assets/view/${newId}`);
-
-//       const newId = getCreatedAssetId(data);
-//       console.log('Extracted ID:', newId); // Add this
-      
-//       if (newId) {
-//         console.log('Navigating to:', `settings/add-assets/view/${newId}`); // Add this
-//         navigate(`/view/${newId}`);
-//       } else {
-//         console.log('No ID found, not navigating'); // Add this
-//       }
-
-//       // (optional) keep feedback
-//       const { insertedCount = 0, skippedCount = 0 } = data || {};
-//       if (insertedCount && skippedCount) {
-//         enqueueSnackbar(`Saved ${insertedCount} tables; ${skippedCount} already existed.`, { variant: 'info' });
-//       } else if (insertedCount) {
-//         enqueueSnackbar(`Saved ${insertedCount} table(s) successfully.`, { variant: 'success' });
-//       } else {
-//         // No tables were saved - don't close modal, just show warning
-//         enqueueSnackbar(`All selected tables already exist.`, { variant: 'warning' });
-//       }
-//     })
-//     .catch((error) => {
-//       // Handle the 409 Conflict case specifically
-//       if (error.response && error.response.status === 409) {
-//         // DON'T close the modal - just show the warning
-//         enqueueSnackbar(`Dataset already exists.`, { variant: 'warning' });
-//       } else {
-//         // Handle other errors - also don't close modal so user can retry
-//         console.error('Error saving credentials:', error);
-//         enqueueSnackbar(`Failed to save credentials. Please try again.`, { variant: 'error' });
-//       }
-//     });
-// }
-
-function saveSnowflakeCredentials() {
-  const payload = buildDbPayload();
-  const singleSelection =
-    Array.isArray(selectedTables) && selectedTables.length === 1;
-
-  axios.post(`${baseURL}/saveSnowflakeTableAssetCredentials`, payload)
-    .then(({ data }) => {
-      // close + refresh (same for single/multi)
-      handleCloseModal();
-      handleDashboardModalClose();
-      fetchUserAssets();
-
-      // feedback unchanged
-      const { insertedCount = 0, skippedCount = 0 } = data || {};
-      if (insertedCount && skippedCount) {
-        enqueueSnackbar(`Saved ${insertedCount} tables; ${skippedCount} already existed.`, { variant: 'info' });
-      } else if (insertedCount) {
-        enqueueSnackbar(`Saved ${insertedCount} table(s) successfully.`, { variant: 'success' });
-      } else {
-        enqueueSnackbar(`All selected tables already exist.`, { variant: 'warning' });
-      }
-
-      // only navigate when saving exactly one table AND we got a new id back
-      if (singleSelection) {
-        const newId = getCreatedAssetId(data);
-        if (newId) navigate(`view/${newId}`);
-      }
-    })
-    .catch((error) => {
-      if (error.response && error.response.status === 409) {
-        enqueueSnackbar(`Dataset already exists.`, { variant: 'warning' });
-      } else {
-        console.error('Error saving credentials:', error);
-        enqueueSnackbar(`Failed to save credentials. Please try again.`, { variant: 'error' });
-      }
-    });
-}
-
-
-
-  const updateSnowflakeCredentials = async (dashboard = null) => {
-    /* ---------- 1. EDIT MODE (pre-populate) ---------- */
-    if (dashboard) {
-      const { data } = await axios.get(
-        `${baseURL}/getUserDatasetInfoById/${dashboard.dbId}?platform=Snowflake`
-      );
-      const datasets = data.dataset || [];
-      const firstDs = datasets[0] || {};
-
-      setIsDatasetEdit(true);
-      setDatasetEditId(dashboard.dbId);
-
-      /* Pre-fill selectors from first dataset */
-      setSelectedAccount(
-        firstDs.accountId
-          ? { label: firstDs.accountId, value: { accountId: firstDs.accountId, username: firstDs.sf_username } }
-          : null
-      );
-      setSelectedWarehouse(
-        firstDs.warehouse_name ? { label: firstDs.warehouse_name, value: firstDs.warehouse_name } : null
-      );
-      setSelectedDatabase(
-        firstDs.database_name ? { label: firstDs.database_name, value: firstDs.database_name } : null
-      );
-      setSelectedSchema(
-        firstDs.schema_name ? { label: firstDs.schema_name, value: firstDs.schema_name } : null
-      );
-
-      /* ⬇ Handle ALL tables from all datasets */
-      const allTables = datasets
-        .filter(ds => ds.table_name)
-        .map(ds => ({ label: ds.table_name, value: ds.table_name }));
-
-      setSelectedTables(allTables);
-
-      /* Set upload mode based on number of datasets and combined_asset_id */
-      const uploadMode = datasets.length > 1 || firstDs.combined_asset_id ? 'combine' : 'single';
-      setUploadMode(uploadMode);
-      setDatasetName(firstDs.dataset_name || '');
-
-      /* ➊ Handle ALL table descriptions */
-      const descriptions = {};
-      datasets.forEach(ds => {
-        if (ds.table_name) {
-          descriptions[ds.table_name] = ds.table_description || '';
+        // only navigate when saving exactly one table AND we got a new id back
+        if (singleSelection) {
+          const newId = getCreatedAssetId(data);
+          if (newId) navigate(`view/${newId}`);
+        }
+      })
+      .catch((error) => {
+        if (error.response && error.response.status === 409) {
+          enqueueSnackbar(`Dataset already exists.`, { variant: 'warning' });
+        } else {
+          console.error('Error saving credentials:', error);
+          enqueueSnackbar(`Failed to save credentials. Please try again.`, { variant: 'error' });
         }
       });
-      setTableDescriptions(descriptions);
+  }
 
-      // Set the first table as selected for description editing
-      if (allTables.length > 0) {
-        setSelectedTableForDescription(allTables[0]);
-      } else {
-        setSelectedTableForDescription(null);
-      }
 
-      setSelectedDbPlatform('Snowflake');
-      setIsDbPlatformLocked(true);
-      handleShow();
-      return;
-    }
 
-    /* ---------- 2. SAVE UPDATE ---------- */
+  // const updateSnowflakeCredentials = async (dashboard = null) => {
+  //   /* ---------- 1. EDIT MODE (pre-populate) ---------- */
+  //   if (dashboard) {
+  //     const { data } = await axios.get(
+  //       `${baseURL}/getUserDatasetInfoById/${dashboard.dbId}?platform=Snowflake`
+  //     );
+  //     const datasets = data.dataset || [];
+  //     const firstDs = datasets[0] || {};
 
-    // Prepare data based on upload mode
-    const updateData = {
-      id: datasetEditId,
-      platform: 'Snowflake',
-      warehouseName: selectedWarehouse?.value,
-      databaseName: selectedDatabase?.value,
-      schemaName: selectedSchema?.value,
-      uploadMode: uploadMode,
-      datasetName: datasetName
-    };
+  //     setIsDatasetEdit(true);
+  //     setDatasetEditId(dashboard.dbId);
 
-    if (uploadMode === 'single') {
-      // Single asset update
-      updateData.tableName = selectedTables[0]?.value;
-      updateData.tableDescription = tableDescription;
-    } else if (uploadMode === 'combine') {
-      // Multiple assets update
-      updateData.tableNames = selectedTables.map(table => table.value);
-      updateData.tableDescriptions = tableDescriptions;
-    }
+  //     /* Pre-fill selectors from first dataset */
+  //     setSelectedAccount(
+  //       firstDs.accountId
+  //         ? { label: firstDs.accountId, value: { accountId: firstDs.accountId, username: firstDs.sf_username } }
+  //         : null
+  //     );
+  //     setSelectedWarehouse(
+  //       firstDs.warehouse_name ? { label: firstDs.warehouse_name, value: firstDs.warehouse_name } : null
+  //     );
+  //     setSelectedDatabase(
+  //       firstDs.database_name ? { label: firstDs.database_name, value: firstDs.database_name } : null
+  //     );
+  //     setSelectedSchema(
+  //       firstDs.schema_name ? { label: firstDs.schema_name, value: firstDs.schema_name } : null
+  //     );
 
-    axios
-      .put(`${baseURL}/updateSnowflakeTableAssetCredentials`, updateData)
-      .then(() => {
+  //     /* ⬇ Handle ALL tables from all datasets */
+  //     const allTables = datasets
+  //       .filter(ds => ds.table_name)
+  //       .map(ds => ({ label: ds.table_name, value: ds.table_name }));
+
+  //     setSelectedTables(allTables);
+
+  //     /* Set upload mode based on number of datasets and combined_asset_id */
+  //     const uploadMode = datasets.length > 1 || firstDs.combined_asset_id ? 'combine' : 'single';
+  //     setUploadMode(uploadMode);
+  //     setDatasetName(firstDs.dataset_name || '');
+
+  //     /* ➊ Handle ALL table descriptions */
+  //     const descriptions = {};
+  //     datasets.forEach(ds => {
+  //       if (ds.table_name) {
+  //         descriptions[ds.table_name] = ds.table_description || '';
+  //       }
+  //     });
+  //     setTableDescriptions(descriptions);
+
+  //     // Set the first table as selected for description editing
+  //     if (allTables.length > 0) {
+  //       setSelectedTableForDescription(allTables[0]);
+  //     } else {
+  //       setSelectedTableForDescription(null);
+  //     }
+
+  //     setSelectedDbPlatform('Snowflake');
+  //     setIsDbPlatformLocked(true);
+  //     handleShow();
+  //     return;
+  //   }
+
+  //   /* ---------- 2. SAVE UPDATE ---------- */
+
+  //   // Prepare data based on upload mode
+  //   const updateData = {
+  //     id: datasetEditId,
+  //     platform: 'Snowflake',
+  //     warehouseName: selectedWarehouse?.value,
+  //     databaseName: selectedDatabase?.value,
+  //     schemaName: selectedSchema?.value,
+  //     uploadMode: uploadMode,
+  //     datasetName: datasetName
+  //   };
+
+  //   if (uploadMode === 'single') {
+  //     // Single asset update
+  //     updateData.tableName = selectedTables[0]?.value;
+  //     updateData.tableDescription = tableDescription;
+  //   } else if (uploadMode === 'combine') {
+  //     // Multiple assets update
+  //     updateData.tableNames = selectedTables.map(table => table.value);
+  //     updateData.tableDescriptions = tableDescriptions;
+  //   }
+
+  //   axios
+  //     .put(`${baseURL}/updateSnowflakeTableAssetCredentials`, updateData)
+  //     .then(() => {
+  //       handleCloseModal();
+  //       enqueueSnackbar('Configuration Updated Successfully', { variant: 'success' });
+  //       handleDashboardModalClose();
+  //       fetchUserAssets();
+  //     })
+  //     .catch(console.error);
+  // };
+
+
+
+  const saveMysqlCredentials = () => {
+    const singleSelection =
+      Array.isArray(selectedMysqlTables) && selectedMysqlTables.length === 1;
+
+    axios.post(`${baseURL}/saveMysqlTableAsset`, buildDbPayload())
+      .then(({ data }) => {
         handleCloseModal();
-        enqueueSnackbar('Configuration Updated Successfully', { variant: 'success' });
         handleDashboardModalClose();
         fetchUserAssets();
-      })
-      .catch(console.error);
-  };
+        enqueueSnackbar("MySQL Configuration Saved Successfully", { variant: 'success' });
 
-//  const saveMysqlCredentials = () => {
-//   axios.post(`${baseURL}/saveMysqlTableAsset`, buildDbPayload())
-//     .then(({ data }) => {
-//       // Only close modal on successful save
-//       handleCloseModal();
-//       handleDashboardModalClose();
-//       fetchUserAssets(); // refresh list
-//       enqueueSnackbar("MySQL Configuration Saved Successfully", { variant: 'success' });
-      
-//       const newId = getCreatedAssetId(data);
-//       if (newId) navigate(`settings/add-assets/view/${newId}`);
-//     })
-//     .catch((error) => {
-//       console.log('error:', error);
-//       const status = error.response?.status;
-//       const errorMessage = error.response?.data?.message
-//         || error.response?.data?.error
-//         || 'Failed to save MySQL configuration';
-        
-//       // Handle 409 Conflict and 400 with duplicate message
-//       if ((status === 400 || status === 409) && errorMessage.includes("Dataset already exists")) {
-//         // DON'T close the modal - just show the warning
-//         enqueueSnackbar(
-//           "Dataset already exists! Please choose a different table or check existing datasets.",
-//           { variant: 'warning' }
-//         );
-//         return;
-//       }
-      
-//       // Handle other errors - also don't close modal so user can retry
-//       if (error.response) {
-//         enqueueSnackbar(errorMessage, { variant: 'error' });
-//       } else if (error.request) {
-//         enqueueSnackbar("Network error. Please check your connection.", { variant: 'error' });
-//       } else {
-//         enqueueSnackbar("An unexpected error occurred. Please try again.", { variant: 'error' });
-//       }
-//     });
-// };
-
-
-const saveMysqlCredentials = () => {
-  const singleSelection =
-    Array.isArray(selectedMysqlTables) && selectedMysqlTables.length === 1;
-
-  axios.post(`${baseURL}/saveMysqlTableAsset`, buildDbPayload())
-    .then(({ data }) => {
-      handleCloseModal();
-      handleDashboardModalClose();
-      fetchUserAssets();
-      enqueueSnackbar("MySQL Configuration Saved Successfully", { variant: 'success' });
-
-      if (singleSelection) {
-        const newId = getCreatedAssetId(data);
-        if (newId) navigate(`view/${newId}`);
-      }
-    })
-    .catch((error) => {
-      const status = error.response?.status;
-      const errorMessage = error.response?.data?.message
-        || error.response?.data?.error
-        || 'Failed to save MySQL configuration';
-
-      if ((status === 400 || status === 409) && errorMessage.includes("Dataset already exists")) {
-        enqueueSnackbar(
-          "Dataset already exists! Please choose a different table or check existing datasets.",
-          { variant: 'warning' }
-        );
-        return;
-      }
-
-      if (error.response) {
-        enqueueSnackbar(errorMessage, { variant: 'error' });
-      } else if (error.request) {
-        enqueueSnackbar("Network error. Please check your connection.", { variant: 'error' });
-      } else {
-        enqueueSnackbar("An unexpected error occurred. Please try again.", { variant: 'error' });
-      }
-    });
-};
-
-
-  const updateMysqlCredentials = async (dashboard = null) => {
-    /* ---------- 1. EDIT MODE (pre-populate) ---------- */
-    if (dashboard) {
-      const { data } = await axios.get(
-        `${baseURL}/getUserDatasetInfoById/${dashboard.dbId}?platform=MySQL`
-      );
-      const ds = data.dataset[0] || {};
-
-      setIsDatasetEdit(true);
-      setDatasetEditId(dashboard.dbId);
-
-      /* make sure host list exists */
-      let hosts = mysqlHosts;
-      if (!hosts.length) hosts = await fetchMysqlHosts();
-
-      const hostOpt = hosts.find(h => h.value.id === ds.mysql_config_id) || null;
-      setSelectedMysqlHost(hostOpt);
-
-      if (hostOpt) {
-        await fetchMysqlDatabases(hostOpt.value);
-        if (ds.mysql_database) {
-          const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
-          setSelectedMysqlDatabase(dbOpt);
-          await fetchMysqlTables(hostOpt.value, ds.mysql_database);
+        if (singleSelection) {
+          const newId = getCreatedAssetId(data);
+          if (newId) navigate(`view/${newId}`);
         }
-        /* MULTI-SELECT array */
-        setSelectedMysqlTables(
-          ds.mysql_table ? [{ label: ds.mysql_table, value: ds.mysql_table }] : []
-        );
-        // setTableDescription(ds.table_description || '');
-        /* ➋ feed the table-description system */
-        if (ds.mysql_table) {
-          setTableDescriptions({ [ds.mysql_table]: ds.table_description || '' });
-          setSelectedTableForDescription({ label: ds.mysql_table, value: ds.mysql_table });
+      })
+      .catch((error) => {
+        const status = error.response?.status;
+        const errorMessage = error.response?.data?.message
+          || error.response?.data?.error
+          || 'Failed to save MySQL configuration';
+
+        if ((status === 400 || status === 409) && errorMessage.includes("Dataset already exists")) {
+          enqueueSnackbar(
+            "Dataset already exists! Please choose a different table or check existing datasets.",
+            { variant: 'warning' }
+          );
+          return;
+        }
+
+        if (error.response) {
+          enqueueSnackbar(errorMessage, { variant: 'error' });
+        } else if (error.request) {
+          enqueueSnackbar("Network error. Please check your connection.", { variant: 'error' });
         } else {
-          setTableDescriptions({});
-          setSelectedTableForDescription(null);
+          enqueueSnackbar("An unexpected error occurred. Please try again.", { variant: 'error' });
         }
-
-        setUploadMode(ds.upload_mode || 'single');
-        setDatasetName(ds.dataset_name || '');
-      }
-
-      /* clear Snowflake UI */
-      setSelectedAccount(null);
-      setSelectedWarehouse(null);
-      setSelectedDatabase(null);
-      setSelectedSchema(null);
-      setSelectedTables([]);
-      setSnowflakeWarehouses([]);
-      setSnowflakeDatabases([]);
-      setSnowflakeSchemas([]);
-      setSnowflakeTables([]);
-
-      setSelectedDbPlatform('MySQL');
-      setIsDbPlatformLocked(true);
-      handleShow();
-      return;
-    }
-
-    /* ---------- 2. SAVE UPDATE ---------- */
-    // Prepare the tableDescriptions as an object with table names as keys
-    const tableDescriptions = selectedMysqlTables.reduce((acc, table) => {
-      acc[table.value] = tableDescription || '';  // Add the table description
-      return acc;
-    }, {});
-
-    axios
-      .put(`${baseURL}/updateMysqlTableAsset`, {
-        id: datasetEditId,
-        platform: 'MySQL',
-        mysqlDatabaseName: selectedMysqlDatabase?.value,
-        mysqlTableName: selectedMysqlTables[0]?.value,   // first (only) table
-        tableDescriptions,  // Send all table descriptions
-        uploadMode: 'combine',  // If updating multiple tables
-        datasetName: datasetName || ''
-      })
-      .then(() => {
-        handleCloseModal();
-        enqueueSnackbar('MySQL Configuration Updated Successfully', { variant: 'success' });
-        handleDashboardModalClose();
-        fetchUserAssets();
-      })
-      .catch(console.error);
+      });
   };
 
 
-  const deleteSnowflakeAsset = (id) => {
-    axios.post(`${baseURL}/deleteSnowflakeTableAssetCredentials`, { id })
+  // const updateMysqlCredentials = async (dashboard = null) => {
+  //   /* ---------- 1. EDIT MODE (pre-populate) ---------- */
+  //   if (dashboard) {
+  //     const { data } = await axios.get(
+  //       `${baseURL}/getUserDatasetInfoById/${dashboard.dbId}?platform=MySQL`
+  //     );
+  //     const ds = data.dataset[0] || {};
+
+  //     setIsDatasetEdit(true);
+  //     setDatasetEditId(dashboard.dbId);
+
+  //     /* make sure host list exists */
+  //     let hosts = mysqlHosts;
+  //     if (!hosts.length) hosts = await fetchMysqlHosts();
+
+  //     const hostOpt = hosts.find(h => h.value.id === ds.mysql_config_id) || null;
+  //     setSelectedMysqlHost(hostOpt);
+
+  //     if (hostOpt) {
+  //       await fetchMysqlDatabases(hostOpt.value);
+  //       if (ds.mysql_database) {
+  //         const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
+  //         setSelectedMysqlDatabase(dbOpt);
+  //         await fetchMysqlTables(hostOpt.value, ds.mysql_database);
+  //       }
+  //       /* MULTI-SELECT array */
+  //       setSelectedMysqlTables(
+  //         ds.mysql_table ? [{ label: ds.mysql_table, value: ds.mysql_table }] : []
+  //       );
+  //       // setTableDescription(ds.table_description || '');
+  //       /* ➋ feed the table-description system */
+  //       if (ds.mysql_table) {
+  //         setTableDescriptions({ [ds.mysql_table]: ds.table_description || '' });
+  //         setSelectedTableForDescription({ label: ds.mysql_table, value: ds.mysql_table });
+  //       } else {
+  //         setTableDescriptions({});
+  //         setSelectedTableForDescription(null);
+  //       }
+
+  //       setUploadMode(ds.upload_mode || 'single');
+  //       setDatasetName(ds.dataset_name || '');
+  //     }
+
+  //     /* clear Snowflake UI */
+  //     setSelectedAccount(null);
+  //     setSelectedWarehouse(null);
+  //     setSelectedDatabase(null);
+  //     setSelectedSchema(null);
+  //     setSelectedTables([]);
+  //     setSnowflakeWarehouses([]);
+  //     setSnowflakeDatabases([]);
+  //     setSnowflakeSchemas([]);
+  //     setSnowflakeTables([]);
+
+  //     setSelectedDbPlatform('MySQL');
+  //     setIsDbPlatformLocked(true);
+  //     handleShow();
+  //     return;
+  //   }
+
+  //   /* ---------- 2. SAVE UPDATE ---------- */
+  //   // Prepare the tableDescriptions as an object with table names as keys
+  //   const tableDescriptions = selectedMysqlTables.reduce((acc, table) => {
+  //     acc[table.value] = tableDescription || '';  // Add the table description
+  //     return acc;
+  //   }, {});
+
+  //   axios
+  //     .put(`${baseURL}/updateMysqlTableAsset`, {
+  //       id: datasetEditId,
+  //       platform: 'MySQL',
+  //       mysqlDatabaseName: selectedMysqlDatabase?.value,
+  //       mysqlTableName: selectedMysqlTables[0]?.value,   // first (only) table
+  //       tableDescriptions,  // Send all table descriptions
+  //       uploadMode: 'combine',  // If updating multiple tables
+  //       datasetName: datasetName || ''
+  //     })
+  //     .then(() => {
+  //       handleCloseModal();
+  //       enqueueSnackbar('MySQL Configuration Updated Successfully', { variant: 'success' });
+  //       handleDashboardModalClose();
+  //       fetchUserAssets();
+  //     })
+  //     .catch(console.error);
+  // };
+
+
+  // const deleteSnowflakeAsset = (id) => {
+  //   axios.post(`${baseURL}/deleteSnowflakeTableAssetCredentials`, { id })
+  const deleteSnowflakeAsset = (assetId) => {
+    axios.post(`${baseURL}/deleteSnowflakeTableAssetCredentials`, { assetId })
       .then(() => {
         enqueueSnackbar('Dataset deleted', { variant: 'success' });
 
@@ -1320,8 +1172,10 @@ const saveMysqlCredentials = () => {
       .catch(() => enqueueSnackbar('Failed to delete', { variant: 'error' }));
   };
 
-  const deleteMysqlAsset = (id) => {
-    axios.post(`${baseURL}/deleteMysqlTableAsset`, { id })
+  // const deleteMysqlAsset = (id) => {
+  //   axios.post(`${baseURL}/deleteMysqlTableAsset`, { id })
+  const deleteMysqlAsset = (assetId) => {
+    axios.post(`${baseURL}/deleteMysqlTableAsset`, { assetId })
       .then(() => { enqueueSnackbar('Dataset deleted', { variant: 'success' }); fetchUserAssets(); })
       .catch(() => enqueueSnackbar('Failed to delete', { variant: 'error' }));
   };
@@ -1330,169 +1184,226 @@ const saveMysqlCredentials = () => {
   /* ───────────────────────── MSSQL  SAVE / UPDATE / DELETE ───────────────────── */
 
 
-//  function saveMssqlCredentials() {
-//   axios
-//     .post(`${baseURL}/saveMssqlTableAssetCredentials`, buildDbPayload())
-//     .then(({ data }) => {
-//       // Only close modal on successful save
-//       handleCloseModal();
-//       handleDashboardModalClose();
-//       fetchUserAssets();
-//       enqueueSnackbar('MSSQL Configuration Saved Successfully', { variant: 'success' });
-
-//       // navigate to the newly created asset
-//       const newId = getCreatedAssetId(data);
-//       if (newId) navigate(`settings/add-assets/view/${newId}`);
-//     })
-//     .catch((error) => {
-//       console.error('Error saving MSSQL credentials:', error);
-      
-//       // Handle 409 Conflict case specifically
-//       if (error.response && error.response.status === 409) {
-//         // DON'T close the modal - just show the warning
-//         enqueueSnackbar('Dataset already exists', { variant: 'warning' });
-//       } else {
-//         // Handle other errors - also don't close modal so user can retry
-//         const msg = error.response?.data?.message || 'Failed to save configuration';
-//         enqueueSnackbar(msg, { variant: 'error' });
-//       }
-//     });
-// }
-
-function saveMssqlCredentials() {
-  const singleSelection =
-    Array.isArray(selectedMssqlTables) && selectedMssqlTables.length === 1;
-
-  axios
-    .post(`${baseURL}/saveMssqlTableAssetCredentials`, buildDbPayload())
-    .then(({ data }) => {
-      handleCloseModal();
-      handleDashboardModalClose();
-      fetchUserAssets();
-      enqueueSnackbar('MSSQL Configuration Saved Successfully', { variant: 'success' });
-
-      if (singleSelection) {
-        const newId = getCreatedAssetId(data);
-        if (newId) navigate(`view/${newId}`);
-      }
-    })
-    .catch((error) => {
-      console.error('Error saving MSSQL credentials:', error);
-      if (error.response && error.response.status === 409) {
-        enqueueSnackbar('Dataset already exists', { variant: 'warning' });
-      } else {
-        const msg = error.response?.data?.message || 'Failed to save configuration';
-        enqueueSnackbar(msg, { variant: 'error' });
-      }
-    });
-}
-
-
-  const updateMssqlCredentials = async (dashboard = null) => {
-    /* ---------- EDIT MODE ---------- */
-    if (dashboard) {
-      const { data } = await axios.get(
-        `${baseURL}/getUserDatasetInfoById/${dashboard.dbId}?platform=MSSQL`
-      );
-      const datasets = data.dataset || [];
-      const first = datasets[0] || {};
-
-      setIsDatasetEdit(true);
-      setDatasetEditId(dashboard.dbId);
-
-      /* 1. ensure the server option exists locally */
-      const srvOpt = {
-        label: `${first.host} (${first.username})`,
-        value: first.host,           // serverName
-        id: first.mssql_config_id,
-        username: first.username
-      };
-      if (!mssqlServers.some(s => s.id === srvOpt.id)) {
-        setMssqlServers(prev => [srvOpt, ...prev]);
-      }
-      setSelectedMssqlServer(srvOpt);
-
-      /* 2. prime DB / schema / tables without hitting network */
-      const dbOpt = { label: first.database_name, value: first.database_name };
-      const scOpt = { label: first.schema_name, value: first.schema_name };
-
-      setMssqlDatabases([dbOpt]);
-      setSelectedMssqlDatabase(dbOpt);
-
-      setMssqlSchemas([scOpt]);
-      setSelectedMssqlSchema(scOpt);
-
-      const tblOpts = datasets.map(ds => ({ label: ds.table_name, value: ds.table_name }));
-      setMssqlTables(tblOpts);
-      setSelectedMssqlTables(tblOpts);
-
-      /* 3. descriptions & UI misc */
-      const descs = {};
-      datasets.forEach(ds => { descs[ds.table_name] = ds.table_description || ''; });
-      setTableDescriptions(descs);
-      setSelectedTableForDescription(tblOpts[0] || null);
-
-      setUploadMode(datasets.length > 1 || first.combined_asset_id ? 'combine' : 'single');
-      setDatasetName(first.dataset_name || '');
-
-      setSelectedDbPlatform('MSSQL');
-      setIsDbPlatformLocked(true);
-      handleShow();               // open modal immediately (no awaits)
-      return;
-    }
-
-
-    /* ---------- UPDATE ---------- */
-    const updateData = {
-      id: datasetEditId,
-      platform: 'MSSQL',
-      databaseName: selectedMssqlDatabase?.value,
-      schemaName: selectedMssqlSchema?.value,
-      uploadMode,
-      datasetName
-    };
-
-    if (uploadMode === 'single') {
-      updateData.tableNames = [selectedMssqlTables[0]?.value];
-      updateData.tableDescriptions = tableDescriptions;
-    } else {
-      updateData.tableNames = selectedMssqlTables.map(t => t.value);
-      updateData.tableDescriptions = tableDescriptions;
-    }
+  function saveMssqlCredentials() {
+    const singleSelection =
+      Array.isArray(selectedMssqlTables) && selectedMssqlTables.length === 1;
 
     axios
-      .put(`${baseURL}/updateMssqlTableAssetCredentials`, updateData)
-      .then(() => {
+      .post(`${baseURL}/saveMssqlTableAssetCredentials`, buildDbPayload())
+      .then(({ data }) => {
         handleCloseModal();
-        enqueueSnackbar('MSSQL Configuration Updated Successfully', { variant: 'success' });
         handleDashboardModalClose();
         fetchUserAssets();
-      })
-      .catch(console.error);
-  };
+        enqueueSnackbar('MSSQL Configuration Saved Successfully', { variant: 'success' });
 
-  const deleteMssqlAsset = (id) => {
+        if (singleSelection) {
+          const newId = getCreatedAssetId(data);
+          if (newId) navigate(`view/${newId}`);
+        }
+      })
+      .catch((error) => {
+        console.error('Error saving MSSQL credentials:', error);
+        if (error.response && error.response.status === 409) {
+          enqueueSnackbar('Dataset already exists', { variant: 'warning' });
+        } else {
+          const msg = error.response?.data?.message || 'Failed to save configuration';
+          enqueueSnackbar(msg, { variant: 'error' });
+        }
+      });
+  }
+
+
+  // const updateMssqlCredentials = async (dashboard = null) => {
+  //   /* ---------- EDIT MODE ---------- */
+  //   if (dashboard) {
+  //     const { data } = await axios.get(
+  //       `${baseURL}/getUserDatasetInfoById/${dashboard.dbId}?platform=MSSQL`
+  //     );
+  //     const datasets = data.dataset || [];
+  //     const first = datasets[0] || {};
+
+  //     setIsDatasetEdit(true);
+  //     setDatasetEditId(dashboard.dbId);
+
+  //     /* 1. ensure the server option exists locally */
+  //     const srvOpt = {
+  //       label: `${first.host} (${first.username})`,
+  //       value: first.host,           // serverName
+  //       id: first.mssql_config_id,
+  //       username: first.username
+  //     };
+  //     if (!mssqlServers.some(s => s.id === srvOpt.id)) {
+  //       setMssqlServers(prev => [srvOpt, ...prev]);
+  //     }
+  //     setSelectedMssqlServer(srvOpt);
+
+  //     /* 2. prime DB / schema / tables without hitting network */
+  //     const dbOpt = { label: first.database_name, value: first.database_name };
+  //     const scOpt = { label: first.schema_name, value: first.schema_name };
+
+  //     setMssqlDatabases([dbOpt]);
+  //     setSelectedMssqlDatabase(dbOpt);
+
+  //     setMssqlSchemas([scOpt]);
+  //     setSelectedMssqlSchema(scOpt);
+
+  //     const tblOpts = datasets.map(ds => ({ label: ds.table_name, value: ds.table_name }));
+  //     setMssqlTables(tblOpts);
+  //     setSelectedMssqlTables(tblOpts);
+
+  //     /* 3. descriptions & UI misc */
+  //     const descs = {};
+  //     datasets.forEach(ds => { descs[ds.table_name] = ds.table_description || ''; });
+  //     setTableDescriptions(descs);
+  //     setSelectedTableForDescription(tblOpts[0] || null);
+
+  //     setUploadMode(datasets.length > 1 || first.combined_asset_id ? 'combine' : 'single');
+  //     setDatasetName(first.dataset_name || '');
+
+  //     setSelectedDbPlatform('MSSQL');
+  //     setIsDbPlatformLocked(true);
+  //     handleShow();               // open modal immediately (no awaits)
+  //     return;
+  //   }
+
+
+  //   /* ---------- UPDATE ---------- */
+  //   const updateData = {
+  //     id: datasetEditId,
+  //     platform: 'MSSQL',
+  //     databaseName: selectedMssqlDatabase?.value,
+  //     schemaName: selectedMssqlSchema?.value,
+  //     uploadMode,
+  //     datasetName
+  //   };
+
+  //   if (uploadMode === 'single') {
+  //     updateData.tableNames = [selectedMssqlTables[0]?.value];
+  //     updateData.tableDescriptions = tableDescriptions;
+  //   } else {
+  //     updateData.tableNames = selectedMssqlTables.map(t => t.value);
+  //     updateData.tableDescriptions = tableDescriptions;
+  //   }
+
+  //   axios
+  //     .put(`${baseURL}/updateMssqlTableAssetCredentials`, updateData)
+  //     .then(() => {
+  //       handleCloseModal();
+  //       enqueueSnackbar('MSSQL Configuration Updated Successfully', { variant: 'success' });
+  //       handleDashboardModalClose();
+  //       fetchUserAssets();
+  //     })
+  //     .catch(console.error);
+  // };
+
+  // const deleteMssqlAsset = (id) => {
+  //   axios
+  //     .post(`${baseURL}/deleteMssqlTableAssetCredentials`, { id })
+  const deleteMssqlAsset = (assetId) => {
     axios
-      .post(`${baseURL}/deleteMssqlTableAssetCredentials`, { id })
+      .post(`${baseURL}/deleteMssqlTableAssetCredentials`, { assetId })
       .then(() => { enqueueSnackbar('Dataset deleted', { variant: 'success' }); fetchUserAssets(); })
       .catch(() => enqueueSnackbar('Failed to delete', { variant: 'error' }));
   };
 
 
+  // const handleDelete = (asset) => {
+  //   if (!window.confirm('Delete this dataset?')) return;
+  //   // asset.platform === 'Snowflake'
+  //   //   ? deleteSnowflakeAsset(asset.dbId)
+  //   //   : deleteMysqlAsset(asset.dbId);
+  //   if (asset.platform === 'Snowflake') {
+  //     deleteSnowflakeAsset(asset.dbId);
+  //   } else if (asset.platform === 'MySQL') {
+  //     deleteMysqlAsset(asset.dbId);
+  //   } else if (asset.platform === 'MSSQL') {     // ← new branch
+  //     deleteMssqlAsset(asset.dbId);
+  //   } else if (asset.platform === 'Excel') {
+  //     deleteExcelAsset(asset.dbId);
+  //   }
+  // };
+
   const handleDelete = (asset) => {
-    if (!window.confirm('Delete this dataset?')) return;
-    // asset.platform === 'Snowflake'
-    //   ? deleteSnowflakeAsset(asset.dbId)
-    //   : deleteMysqlAsset(asset.dbId);
-    if (asset.platform === 'Snowflake') {
-      deleteSnowflakeAsset(asset.dbId);
-    } else if (asset.platform === 'MySQL') {
-      deleteMysqlAsset(asset.dbId);
-    } else if (asset.platform === 'MSSQL') {     // ← new branch
-      deleteMssqlAsset(asset.dbId);
+    setDeleteTarget(asset);
+    setShowDeleteModal(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      const assetId = deleteTarget.dbId; // assets.id or combined id
+      switch (deleteTarget.platform) {
+        case 'Snowflake':
+          await deleteSnowflakeAsset(assetId);
+          break;
+        case 'MySQL':
+          await deleteMysqlAsset(assetId);
+          break;
+        case 'MSSQL':
+          await deleteMssqlAsset(assetId);
+          break;
+        case 'Excel':
+          await deleteExcelAsset(assetId);
+          break;
+        default:
+          enqueueSnackbar('Unknown platform', { variant: 'error' });
+      }
+      setShowDeleteModal(false);
+      setDeleteTarget(null);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
+
+
+  /* ───────────────────────── Excel SAVE / DELETE ───────────────────── */
+  function saveExcelDataset() {
+    if (excelFiles.length === 0) {
+      enqueueSnackbar('Choose at least one file', { variant: 'warning' });
+      return;
+    }
+    const tooBig = excelFiles.find(f => f.size > maxFileSizeMB * 1024 * 1024);
+    if (tooBig) {
+      enqueueSnackbar(`${tooBig.name} is larger than ${maxFileSizeMB} MB`, { variant: 'error' });
+      return;
+    }
+    setIsUploading(true);
+    const fd = new FormData();
+    excelFiles.forEach(f => fd.append('excelFiles', f));
+    fd.append('platform', 'Excel');
+    axios.post(`${baseURL}/uploadExcelFile`, fd)
+      .then(res => {
+        const dups = res.data?.duplicates || [];
+        if (dups.length) {
+          enqueueSnackbar(`Skipped ${dups.length} duplicate file(s)`, { variant: 'warning' });
+        } else {
+          enqueueSnackbar('Excel dataset(s) saved', { variant: 'success' });
+        }
+        handleCloseModal();
+        handleDashboardModalClose();
+        fetchUserAssets();
+        setExcelFiles([]);
+      })
+      .catch(error => {
+        const status = error.response?.status;
+        const dups = error.response?.data?.duplicates || [];
+        if (status === 400 && dups.length) {
+          enqueueSnackbar(`File(s) already exist: ${dups.join(', ')}`, { variant: 'warning' });
+        } else {
+          const msg = error.response?.data?.message || error.response?.data?.error || 'Failed to upload Excel file(s)';
+          enqueueSnackbar(msg, { variant: 'error' });
+        }
+      })
+      .finally(() => setIsUploading(false));
+  }
+
+  function deleteExcelAsset(id) {
+    axios.post(`${baseURL}/deleteExcelDataset`, { id })
+      .then(() => { enqueueSnackbar('Dataset deleted', { variant: 'success' }); fetchUserAssets(); })
+      .catch(() => enqueueSnackbar('Failed to delete', { variant: 'error' }));
+  }
 
 
   /* ──────────────────────────────  MODAL CONTROL  ─────────────────────────── */
@@ -1518,6 +1429,7 @@ function saveMssqlCredentials() {
     setUploadMode('single');
     setDatasetName('');
 
+    setExcelFiles([]);
   };
 
 
@@ -1529,9 +1441,18 @@ function saveMssqlCredentials() {
     setShowModal(false);     // legacy / other modals
   };
 
+  // const closeCombineModal = () => {
+  //   setShowCombineModal(false);
+  //   setCombineSourceAsset(null);
+  //   setCombineCandidates([]);
+  //   setCombineSearch('');
+  //   setCombineDatasetName('');
+  //   setSelectedCombineIds(new Set());
+  // };
+
   const closeCombineModal = () => {
     setShowCombineModal(false);
-    setCombineSourceAsset(null);
+    setSelectedCombineGroup(null);
     setCombineCandidates([]);
     setCombineSearch('');
     setCombineDatasetName('');
@@ -1566,6 +1487,92 @@ function saveMssqlCredentials() {
     setShowCombineModal(true);
   };
 
+  // Options for the single "Select database / schema" dropdown in combine modal
+  // const combineDbOptions = useMemo(() => {
+  //   const map = new Map();
+  //   (databaseAssets || []).forEach(a => {
+  //     if (a.platform === 'Excel') return;       // Excel not supported
+  //     if (!isSingleAsset(a)) return;            // only single assets can be combined
+  //     const key = a.platform === 'MSSQL'
+  //       ? `${a.platform}|${a.database}|${a.schema}`
+  //       : `${a.platform}|${a.database}`;
+  //     if (!map.has(key)) {
+  //       const label = a.platform === 'MSSQL'
+  //         ? `${a.platform}: ${a.database}.${a.schema}`
+  //         : `${a.platform}: ${a.database}`;
+  //       map.set(key, {
+  //         label,
+  //         value: { platform: a.platform, database: a.database, schema: a.platform === 'MSSQL' ? a.schema : null }
+  //       });
+  //     }
+  //   });
+  //   return Array.from(map.values()).sort((x, y) => x.label.localeCompare(y.label));
+  // }, [databaseAssets]);
+
+
+  const combineDbOptions = useMemo(() => {
+    const map = new Map();
+    (databaseAssets || []).forEach(a => {
+      if (a.platform === 'Excel') return;       // Excel not supported
+      if (!isSingleAsset(a)) return;            // only single assets can be combined
+      const key = a.platform === 'MSSQL'
+        ? `${a.platform}|${a.database}|${a.schema}`
+        : `${a.platform}|${a.database}`;
+      if (!map.has(key)) {
+        const text = a.platform === 'MSSQL'
+          ? `${a.platform}: ${a.database}.${a.schema}`
+          : `${a.platform}: ${a.database}`;
+        const iconSrc = platformIcon(a.platform);
+        map.set(key, {
+          text, // keep plain text for sorting/search if needed
+          value: { platform: a.platform, database: a.database, schema: a.platform === 'MSSQL' ? a.schema : null },
+          label: (
+            <span className="inline-flex items-center gap-2">
+              <img src={iconSrc} alt={a.platform} className="w-4 h-4 object-contain" />
+              <span>{text}</span>
+            </span>
+          ),
+        });
+      }
+    });
+    return Array.from(map.values()).sort((x, y) => x.text.localeCompare(y.text));
+  }, [databaseAssets]);
+
+  const selectedCombineOption = useMemo(() => {
+    if (!selectedCombineGroup) return null;
+    return (
+      combineDbOptions.find(o => {
+        const v = o.value;
+        return (
+          v.platform === selectedCombineGroup.platform &&
+          v.database === selectedCombineGroup.database &&
+          (v.schema || null) === (selectedCombineGroup.schema || null)
+        );
+      }) || null
+    );
+  }, [selectedCombineGroup, combineDbOptions]);
+
+
+  useEffect(() => {
+    if (!selectedCombineGroup) {
+      setCombineCandidates([]);
+      setSelectedCombineIds(new Set());
+      return;
+    }
+    const { platform, database, schema } = selectedCombineGroup;
+    const cands = (databaseAssets || []).filter(a => {
+      if (!isSingleAsset(a)) return false;
+      if (a.platform !== platform) return false;
+      if ((a.database || '') !== (database || '')) return false;
+      if (platform === 'MSSQL') return (a.schema || '') === (schema || '');
+      return true;
+    });
+    setCombineCandidates(cands);
+    setSelectedCombineIds(new Set());
+    setCombineSearch('');
+  }, [selectedCombineGroup, databaseAssets]);
+
+
   const filteredCombineCandidates = useMemo(() => {
     const q = combineSearch.trim().toLowerCase();
     if (!q) return combineCandidates;
@@ -1576,54 +1583,67 @@ function saveMssqlCredentials() {
     });
   }, [combineCandidates, combineSearch]);
 
-  const toggleCombineRow = (rowId, shouldSelect) => {
+  // const toggleCombineRow = (rowId, shouldSelect) => {
+  const toggleCombineRow = (rowAssetId, shouldSelect) => {
     setSelectedCombineIds(prev => {
       const next = new Set(prev);
       if (shouldSelect) {
         // if (next.size >= MAX_COMBINE) {
         // allow only (MAX_COMBINE - 1) candidates because source is always included
-        if (next.size >= (MAX_COMBINE - 1)) {
+        // if (next.size >= (MAX_COMBINE - 1)) {
+        //   enqueueSnackbar(`Only ${MAX_COMBINE} tables can be combined.`, { variant: 'warning' });
+        //   return next; // block the 4th
+        // }
+        // next.add(rowId);
+        if (next.size >= MAX_COMBINE) {
           enqueueSnackbar(`Only ${MAX_COMBINE} tables can be combined.`, { variant: 'warning' });
-          return next; // block the 4th
+          return next;
         }
-        next.add(rowId);
+        next.add(rowAssetId);
       } else {
-        next.delete(rowId);
+        // next.delete(rowId);
+        next.delete(rowAssetId);
       }
       return next;
     });
   };
 
 
+
   // const handleCreateCombined = async () => {
   //   if (!combineSourceAsset) return;
+
   //   const ids = [combineSourceAsset.id, ...Array.from(selectedCombineIds)];
+
   //   if (ids.length < 2) {
   //     enqueueSnackbar('Select at least one more table to combine.', { variant: 'warning' });
   //     return;
   //   }
+
+  //   const trimmedName = combineDatasetName.trim();
+  //   if (!trimmedName) {
+  //     enqueueSnackbar('Please enter a Dataset Name.', { variant: 'warning' });
+  //     return;
+  //   }
+
   //   if (ids.length > MAX_COMBINE) {
   //     enqueueSnackbar(`Only ${MAX_COMBINE} tables can be combined.`, { variant: 'warning' });
   //     return;
   //   }
 
-  //   // nice default name: join the member names
-  //   const selectedAssets = databaseAssets.filter(a => ids.includes(a.id));
-  //   const defaultName = selectedAssets.map(a => a.name || a.tableName || '').filter(Boolean).join('  ').slice(0, 255);
-
   //   const payload = {
   //     platform: combineSourceAsset.platform,
   //     assetIds: ids,
-  //     name: defaultName,                 // optional; backend will derive if omitted
-  //     userDetails: getUserDetails(),     // keeps parity with your other endpoints
+  //     name: trimmedName,                  // ← REQUIRED name sent to backend
+  //     userDetails: getUserDetails(),
   //   };
 
   //   try {
   //     setIsCombining(true);
-  //     const { data } = await axios.post(`${baseURL}/createCombinedAsset`, payload);
+  //     await axios.post(`${baseURL}/createCombinedAsset`, payload);
   //     enqueueSnackbar('Combined asset created.', { variant: 'success' });
   //     closeCombineModal();
-  //     fetchUserAssets(); // refresh grid to show the new "Combined • N Tables" card
+  //     fetchUserAssets();
   //   } catch (err) {
   //     const status = err.response?.status;
   //     const msg = err.response?.data?.message || 'Failed to create combined asset';
@@ -1634,33 +1654,30 @@ function saveMssqlCredentials() {
   // };
 
   const handleCreateCombined = async () => {
-    if (!combineSourceAsset) return;
-
-    const ids = [combineSourceAsset.id, ...Array.from(selectedCombineIds)];
-
-    if (ids.length < 2) {
-      enqueueSnackbar('Select at least one more table to combine.', { variant: 'warning' });
+    if (!selectedCombineGroup) {
+      enqueueSnackbar('Please select a database (or schema).', { variant: 'warning' });
       return;
     }
-
+    const ids = Array.from(selectedCombineIds); // assetIds
+    if (ids.length < 2) {
+      enqueueSnackbar('Select at least two tables to combine.', { variant: 'warning' });
+      return;
+    }
     const trimmedName = combineDatasetName.trim();
     if (!trimmedName) {
       enqueueSnackbar('Please enter a Dataset Name.', { variant: 'warning' });
       return;
     }
-
     if (ids.length > MAX_COMBINE) {
       enqueueSnackbar(`Only ${MAX_COMBINE} tables can be combined.`, { variant: 'warning' });
       return;
     }
-
     const payload = {
-      platform: combineSourceAsset.platform,
+      platform: selectedCombineGroup.platform,
       assetIds: ids,
-      name: trimmedName,                  // ← REQUIRED name sent to backend
+      name: trimmedName,
       userDetails: getUserDetails(),
     };
-
     try {
       setIsCombining(true);
       await axios.post(`${baseURL}/createCombinedAsset`, payload);
@@ -1675,7 +1692,6 @@ function saveMssqlCredentials() {
       setIsCombining(false);
     }
   };
-
 
 
   const handleShareAssetClick = (asset) => {
@@ -1906,7 +1922,7 @@ function saveMssqlCredentials() {
       {/* HEADER */}
       {primaryActiveTab === 'Datasets' && (
         <div className="mt-3 flex justify-between items-center border-b border-gray-200">
-          {/* Search Bar */}
+
           <div className="flex items-center space-x-1 rounded-md text-sm transition border border-gray-200 bg-white shadow-sm mb-3">
             <div className="flex items-center space-x-1 pl-3 pr-2 py-2 text-gray-700">
               <IconSearch size={16} />
@@ -1925,15 +1941,41 @@ function saveMssqlCredentials() {
             )}
           </div>
 
-          {/* Tabs */}
-          <div className="flex items-center space-x-4 mb-3">
+
+
+          <div className="flex items-center space-x-3 mb-3">
+            {/* Platform filter */}
+            <div className="w-56">
+              <Select
+                options={platformFilterOptions}
+                value={platformFilter}
+                onChange={(opt) => setPlatformFilter(opt)}
+                className="react-select-container"
+                classNamePrefix="react-select"
+                placeholder="Filter by platform…"
+                isClearable={false}
+              />
+            </div>
+            {/* Combine assets (secondary) */}
+            <button
+              type="button"
+              className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800 shadow-sm"
+              onClick={() => {
+                // open global combine modal (no preselected source)
+                closeCombineModal(); // reset any previous
+                setShowCombineModal(true);
+              }}
+            >
+              {/* <IconBinaryTree2 className="w-4 h-4" /> */}
+              <IconBinaryTree2 className="w-5 h-5 rotate-90" />
+              <span className="text-sm">Combine assets</span>
+            </button>
+            {/* Add assets (primary) */}
             <button
               type="button"
               className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white shadow-sm`}
               onClick={() => {
                 handleDashboardModalClose();
-                setIsDatasetEdit(false);
-                setIsDbPlatformLocked(false);
                 handleShow();
               }}
             >
@@ -1943,6 +1985,7 @@ function saveMssqlCredentials() {
           </div>
         </div>
       )}
+
 
       {/* Grid View - only visible when activeTab === 'dashboard' */}
       {primaryActiveTab === 'Datasets' && activeTab === 'datasets' && (
@@ -1969,7 +2012,7 @@ function saveMssqlCredentials() {
                     </div>
 
                     {/* Right side content - either combine button or combined badge */}
-                    {asset.isCombined ? (
+                    {/* {asset.isCombined ? (
                       <span
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold
        bg-amber-100 text-amber-700 border border-amber-200"
@@ -1978,7 +2021,7 @@ function saveMssqlCredentials() {
                         Combined • {asset.memberAssetIds?.length ?? 0} Tables
                       </span>
                     ) : (
-                      /* Combine button (single assets only; not for Excel) */
+                     
                       (asset.assetType === 'single') && asset.platform !== 'Excel' && (
                         <Tooltip
                           title="Combine with other assets"
@@ -1994,6 +2037,15 @@ function saveMssqlCredentials() {
                           </button>
                         </Tooltip>
                       )
+                    )} */}
+                    {/* Right side: show combined badge only */}
+                    {asset.isCombined && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 border border-amber-200"
+                        title="This dataset is a combined asset"
+                      >
+                        Combined • {asset.memberAssetIds?.length ?? 0} Tables
+                      </span>
                     )}
                   </div>
 
@@ -2050,17 +2102,6 @@ function saveMssqlCredentials() {
                           <IconShare size={17} />
                         </button>
 
-                        {/* Edit: only for Snowflake / MySQL */}
-                        {asset.platform !== 'Excel' && (
-                          <button
-                            className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
-                            title="Edit"
-                            onClick={() => handleEdit(asset)}
-                          >
-                            <IconEdit size={17} />
-                          </button>
-                        )}
-
                         <button
                           className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
                           title="Delete"
@@ -2068,7 +2109,17 @@ function saveMssqlCredentials() {
                         >
                           <IconTrash size={17} />
                         </button>
+                        {/* View */}
+                        <button
+                          className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
+                          title="View"
+                          // onClick={() => navigate(`view/${asset.dbId}`)}
+                          onClick={() => navigate(`view/${asset.assetId ?? asset.id}`)}
+                        >
+                          <IconEye size={17} />
+                        </button>
                       </div>
+
 
                       <div className={`p-[2px] rounded-full bg-${selectedColor}-600`}>
                         <button
@@ -2195,9 +2246,11 @@ function saveMssqlCredentials() {
 
               {/* Fixed Header */}
               <div className="px-6 py-4 flex justify-between items-center border-b flex-shrink-0">
-                <h3 className="text-lg font-semibold text-gray-800">
+                {/* <h3 className="text-lg font-semibold text-gray-800">
                   {isDatasetEdit ? 'Edit Dataset Info' : 'Save Dataset Info'}
-                </h3>
+                </h3> */}
+
+                <h3 className="text-lg font-semibold text-gray-800">Save Dataset Info</h3>
                 <button
                   className="text-gray-400 hover:text-gray-500"
                   onClick={() => {
@@ -2243,7 +2296,8 @@ function saveMssqlCredentials() {
                               placeholder="Choose a database platform…"
                               className="react-select-container w-full"
                               classNamePrefix="react-select"
-                              isDisabled={isDatasetEdit}
+                              // isDisabled={isDatasetEdit}
+                              isDisabled={false}
                             />
                           </div>
                         </div>
@@ -2854,7 +2908,52 @@ function saveMssqlCredentials() {
                           )}
 
 
-
+                          {selectedDbPlatform === 'Excel' && (
+                            <div className="mt-6">
+                              <label className="text-sm font-bold text-gray-700 tracking-wide mb-2 block">
+                                Upload Excel File(s)
+                              </label>
+                              <div className="flex items-center justify-center w-full">
+                                <label className="flex flex-col rounded-lg border-4 border-dashed w-full h-40 p-6 group text-center cursor-pointer">
+                                  <div className="h-full w-full text-center flex flex-col items-center justify-center">
+                                    <div className="flex max-h-20 mx-auto">
+                                      <IconFileUpload stroke={1} className="has-mask h-20 w-20 object-center text-gray-500" />
+                                    </div>
+                                    <p className="pointer-none text-gray-500">
+                                      <span className="text-blue-600 hover:underline">Select file(s)</span> from your computer
+                                    </p>
+                                  </div>
+                                  <input
+                                    type="file"
+                                    accept=".xlsx,.xls,.csv"
+                                    multiple
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const newFiles = Array.from(e.target.files || []);
+                                      setExcelFiles(prev => [...prev, ...newFiles]);  // additive
+                                      e.target.value = null; // reset chooser
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                              {excelFiles.length > 0 && (
+                                <div className="mt-3 space-y-2">
+                                  <p className="text-sm font-bold text-gray-700">Selected Files:</p>
+                                  {excelFiles.map((f, idx) => (
+                                    <div key={idx} className="flex items-center justify-between bg-gray-100 p-2 rounded">
+                                      <span className="text-sm text-gray-600">{f.name}</span>
+                                      <button
+                                        onClick={() => setExcelFiles(prev => prev.filter((_, i) => i !== idx))}
+                                        className="text-gray-500 hover:text-gray-700"
+                                      >
+                                        <IconX size={16} />
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </>
                       </div>
                     </div>
@@ -2876,20 +2975,33 @@ function saveMssqlCredentials() {
                 <button
                   className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
 
+                  // onClick={() => {
+                  //   if (selectedDbPlatform === 'Snowflake') {
+                  //     isDatasetEdit ? updateSnowflakeCredentials()
+                  //       : saveSnowflakeCredentials();
+                  //   } else if (selectedDbPlatform === 'MySQL') {
+                  //     isDatasetEdit ? updateMysqlCredentials()
+                  //       : saveMysqlCredentials();
+                  //   } else if (selectedDbPlatform === 'MSSQL') {        // ← NEW branch
+                  //     isDatasetEdit ? updateMssqlCredentials()
+                  //       : saveMssqlCredentials();
+                  //   }
+                  // }}
                   onClick={() => {
                     if (selectedDbPlatform === 'Snowflake') {
-                      isDatasetEdit ? updateSnowflakeCredentials()
-                        : saveSnowflakeCredentials();
+                      saveSnowflakeCredentials();
                     } else if (selectedDbPlatform === 'MySQL') {
-                      isDatasetEdit ? updateMysqlCredentials()
-                        : saveMysqlCredentials();
-                    } else if (selectedDbPlatform === 'MSSQL') {        // ← NEW branch
-                      isDatasetEdit ? updateMssqlCredentials()
-                        : saveMssqlCredentials();
+                      saveMysqlCredentials();
+                    } else if (selectedDbPlatform === 'MSSQL') {
+                      saveMssqlCredentials();
+                    } else if (selectedDbPlatform === 'Excel') {
+                      saveExcelDataset();
                     }
                   }}
+                  disabled={selectedDbPlatform === 'Excel' ? isUploading : false}
                 >
-                  Save
+                  {/* Save */}
+                  {selectedDbPlatform === 'Excel' && isUploading ? 'Uploading…' : 'Save'}
                 </button>
               </div>
             </div>
@@ -2897,174 +3009,210 @@ function saveMssqlCredentials() {
         )
       }
 
+
+      {/* ------------------------------------ DELETE MODAL  START ---------------------------- */}
+
+      {/* ---------------- Delete Confirm Modal ---------------- */}
+      {showDeleteModal && deleteTarget && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
+          <div className="bg-white w-full max-w-md rounded-xl shadow-xl overflow-hidden">
+            {/* Header */}
+            <div className="px-5 py-4 border-b flex items-center gap-2">
+              {/* <IconAlertTriangle className="text-red-500" size={18} /> */}
+              <h3 className="text-base font-semibold text-gray-800">Delete dataset</h3>
+            </div>
+
+            {/* Body */}
+            <div className="px-5 py-4 space-y-3 text-sm text-gray-700">
+              <p>You’re about to delete:</p>
+
+              <div className="rounded-md border border-gray-200 bg-gray-50 p-3">
+                <div className="flex items-center gap-2">
+                  <img src={deleteTarget.icon} alt={deleteTarget.platform} className="w-4 h-4 object-contain" />
+                  <span className="font-medium">{deleteTarget.name}</span>
+                </div>
+                <div className="mt-1 text-xs text-gray-500">
+                  <span className="inline-block mr-3">
+                    Platform: <b>{deleteTarget.platform}</b>
+                  </span>
+                  <span className="inline-block">
+                    Type: <b>{deleteTarget.isCombined ? 'combined' : 'single'}</b>
+                  </span>
+                </div>
+              </div>
+
+              {deleteTarget.isCombined ? (
+                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2">
+                  This will remove the <b>combined</b> dataset only. Member tables remain intact. <b>All shares with users and groups for this combined dataset will also be removed.</b>
+                </p>
+              ) : (
+                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2">
+                  This will delete the <b>single</b> dataset. If it belongs to any combined set, it will be unlinked there. <b>All shares with users and groups for this dataset will also be removed.</b>
+                </p>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-3 border-t flex items-center justify-end gap-3">
+              <button
+                className="px-4 py-2 text-sm font-medium rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50"
+                onClick={() => { setShowDeleteModal(false); setDeleteTarget(null); }}
+                disabled={isDeleting}
+              >
+                Cancel
+              </button>
+              <button
+                className="px-4 py-2 text-sm font-semibold rounded-md text-white bg-red-600 hover:bg-red-700 disabled:opacity-60"
+                onClick={confirmDelete}
+                disabled={isDeleting}
+              >
+                {isDeleting ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+
+
+
+      {/* ------------------------------------ DELETE MODAL  END ---------------------------- */}
       {/* ----------------  Combine Datasets Modal START --------------------------- */}
-      {/* ----------------  Combine Datasets Modal START --------------------------- */}
+
       {showCombineModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900 bg-opacity-50">
-          <div className="bg-white rounded shadow-xl w-full max-w-3xl h-[560px] flex flex-col">
-            {/* Header (fixed) */}
+          <div className="bg-white rounded shadow-xl w-full max-w-3xl h-[600px] 2xl:h-[650px] flex flex-col">
+            {/* Header */}
             <div className="px-6 py-4 flex justify-between items-center border-b flex-shrink-0">
               <div>
-                <h3 className="text-lg font-semibold text-gray-800">Select tables to combine</h3>
-                {combineSourceAsset && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    Platform: <span className="font-medium">{combineSourceAsset.platform}</span> •
-                    Database: <span className="font-medium">{combineSourceAsset.database || '-'}</span>
-                    {combineSourceAsset.platform === 'MSSQL' && (
-                      <> • Schema: <span className="font-medium">{combineSourceAsset.schema || '-'}</span></>
-                    )}
-                  </p>
-                )}
+                <h3 className="text-lg font-semibold text-gray-800">Combine assets</h3>
+                <p className="text-xs text-gray-500 mt-1">
+                  Pick a database, then select up to 3 tables.
+                </p>
               </div>
-              <button
-                className="text-gray-400 hover:text-gray-600"
-                onClick={closeCombineModal}
-                aria-label="Close"
-              >
+              <button className="text-gray-400 hover:text-gray-600" onClick={closeCombineModal} aria-label="Close">
                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 011.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
                 </svg>
               </button>
             </div>
 
-            {/* Body (scrollable) */}
+            {/* Body */}
             <div className="p-4 flex-1 overflow-auto">
-              {/* Search */}
-              <div className="mb-3">
-                <div className="flex items-center gap-2 border rounded-md px-3 py-2 bg-white">
-                  <IconSearch size={16} className="text-gray-500" />
-                  <input
-                    value={combineSearch}
-                    onChange={(e) => setCombineSearch(e.target.value)}
-                    placeholder="Search"
-                    className="flex-1 text-sm focus:outline-none bg-transparent"
-                  />
-                </div>
+              {/* Single dropdown for DB / DBSchema */}
+              <div className="mb-4">
+                <label className="block text-sm font-semibold text-gray-700 mb-1">
+                  Select database {selectedCombineGroup?.platform === 'MSSQL' ? '(schema)' : ''}
+                </label>
+
+                <Select
+                  options={combineDbOptions}
+                  value={selectedCombineOption}
+                  onChange={(opt) => setSelectedCombineGroup(opt ? opt.value : null)}
+                  isClearable
+                  placeholder="Choose a database…"
+                  className="w-full"
+                />
               </div>
+              {/* Only show search and table when a database is selected */}
+              {selectedCombineGroup && (
+                <>
+                  {/* Search */}
+                  <div className="mb-3">
+                    <div className="flex items-center gap-2 border rounded-md px-3 py-2 bg-white">
+                      <IconSearch size={16} className="text-gray-500" />
+                      <input
+                        value={combineSearch}
+                        onChange={(e) => setCombineSearch(e.target.value)}
+                        placeholder="Search tables…"
+                        className="flex-1 text-sm focus:outline-none bg-transparent"
+                      />
+                    </div>
+                  </div>
 
-              {selectedCombineIds.size > 0 && (
-                <div className="my-4">
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Dataset Name <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    placeholder="Enter a name for the combined dataset"
-                    value={combineDatasetName}
-                    onChange={(e) => setCombineDatasetName(e.target.value)}
-                  />
-                  <p className="mt-1 text-xs text-gray-500">This name will be saved with the combined dataset.</p>
-                </div>
-              )}
+                  {/* Dataset name (only after 2 tables selected) */}
+                  {selectedCombineIds.size >= 2 && (
+                    <div className="my-4">
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">
+                        Dataset Name <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        className="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        placeholder="Enter a name for the combined dataset"
+                        value={combineDatasetName}
+                        onChange={(e) => setCombineDatasetName(e.target.value)}
+                      />
+                      <p className="mt-1 text-xs text-gray-500">This name will be saved with the combined dataset.</p>
+                    </div>
+                  )}
 
-              {/* Table */}
-              <div className="border rounded-md overflow-hidden">
-                <table className="min-w-full">
-                  <thead className="bg-gray-50 border-b">
-                    <tr>
-                      <th className="px-4 py-2 w-10">
-                        {/* spacer for checkboxes */}
-                      </th>
-                      <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Table Name
-                      </th>
-                      <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                        Database Name
-                      </th>
-                    </tr>
-                  </thead>
-             
-                  <tbody className="divide-y divide-gray-100">
-                    {/* pinned source row — always visible, checked & disabled */}
-                    {combineSourceAsset && (
-                      <tr key={`src_${combineSourceAsset.id}`} className={`bg-${selectedColor}-50`}>
-                        <td className="px-4 py-2 align-middle">
-                          <input
-                            type="checkbox"
-                            className="accent-indigo-600 cursor-not-allowed"
-                            checked
-                            disabled
-                            readOnly
-                            aria-label="Source table (preselected)"
-                          />
-                        </td>
-                        <td className="px-4 py-2 text-sm text-gray-800">
-                          {combineSourceAsset.name || combineSourceAsset.tableName || '-'}
-                        </td>
-                        <td className="px-4 py-2 text-sm text-gray-700">
-                          {combineSourceAsset.database || '-'}
-                        </td>
-                      </tr>
-                    )}
-
-                    {/* other selectable candidates */}
-                    {filteredCombineCandidates.map((row) => {
-                      const id = row.id;
-                      const checked = selectedCombineIds.has(id);
-                      // allow only (MAX_COMBINE - 1) selectable rows; source is pinned above
-                      const disableUnchecked = !checked && selectedCombineIds.size >= (MAX_COMBINE - 1);
-
-                      return (
-                        <tr key={id} className="hover:bg-gray-50">
-                          <td className="px-4 py-2 align-middle">
-                            <input
-                              type="checkbox"
-                              className="accent-indigo-600 cursor-pointer"
-                              checked={checked}
-                              disabled={disableUnchecked}
-                              onChange={(e) => toggleCombineRow(id, e.target.checked)}
-                            />
-                          </td>
-                          <td className="px-4 py-2 text-sm text-gray-800">
-                            {row.name || row.tableName || '-'}
-                          </td>
-                          <td className="px-4 py-2 text-sm text-gray-700">
-                            {row.database || '-'}
-                          </td>
+                  {/* Table */}
+                  <div className="border rounded-md overflow-hidden">
+                    <table className="min-w-full">
+                      <thead className="bg-gray-50 border-b">
+                        <tr>
+                          <th className="px-4 py-2 w-10"></th>
+                          <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Table Name</th>
+                          <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Database</th>
                         </tr>
-                      );
-                    })}
-
-                    {/* empty state when there are no *other* rows */}
-                    {combineSourceAsset && filteredCombineCandidates.length === 0 && (
-                      <tr>
-                        <td colSpan={3} className="px-4 py-10 text-center text-sm text-gray-500">
-                          No other eligible datasets found.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-
-                </table>
-
-              </div>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {filteredCombineCandidates.map((row) => {
+                          const rowAssetId = row.assetId ?? row.id;
+                          const checked = selectedCombineIds.has(rowAssetId);
+                          const disableUnchecked = !checked && selectedCombineIds.size >= MAX_COMBINE;
+                          return (
+                            <tr key={row.id} className="hover:bg-gray-50">
+                              <td className="px-4 py-2 align-middle">
+                                <input
+                                  type="checkbox"
+                                  className="accent-indigo-600 cursor-pointer"
+                                  checked={checked}
+                                  disabled={disableUnchecked}
+                                  onChange={(e) => toggleCombineRow(rowAssetId, e.target.checked)}
+                                />
+                              </td>
+                              <td className="px-4 py-2 text-sm text-gray-800">{row.name || row.tableName || '-'}</td>
+                              <td className="px-4 py-2 text-sm text-gray-700">
+                                {row.platform === 'MSSQL' ? `${row.database}.${row.schema}` : (row.database || '-')}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        {filteredCombineCandidates.length === 0 && (
+                          <tr>
+                            <td colSpan={3} className="px-4 py-10 text-center text-sm text-gray-500">
+                              No tables found for the selected database.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </div>
 
-            {/* Footer (fixed) */}
+            {/* Footer */}
             <div className="px-6 py-4 border-t flex justify-between items-center flex-shrink-0">
               <div className="text-sm text-gray-600">
-                {/* Selected: <span className="font-medium">{selectedCombineIds.size}</span> / {MAX_COMBINE} */}
-                Total tables (incl. source): <span className="font-medium">{1 + selectedCombineIds.size}</span> / {MAX_COMBINE}
+                Selected: <span className="font-medium">{selectedCombineIds.size}</span> / {MAX_COMBINE}
               </div>
               <div className="flex gap-3">
-                <button
-                  className="px-6 py-2 bg-white text-gray-800 border border-gray-400 rounded hover:bg-gray-100"
-                  onClick={closeCombineModal}
-                >
+                <button className="px-6 py-2 bg-white text-gray-800 border border-gray-400 rounded hover:bg-gray-100" onClick={closeCombineModal}>
                   Close
                 </button>
                 <button
-                  className={`px-6 py-2 rounded text-white ${(selectedCombineIds.size > 0 && combineDatasetName.trim())
+                  className={`px-6 py-2 rounded text-white ${selectedCombineIds.size >= 2 && combineDatasetName.trim()
                     ? `bg-${selectedColor}-500 hover:bg-${selectedColor}-600`
                     : 'bg-gray-300 cursor-not-allowed'
                     }`}
-                  disabled={selectedCombineIds.size === 0 || !combineDatasetName.trim() || isCombining}
+                  disabled={selectedCombineIds.size < 2 || !combineDatasetName.trim() || isCombining}
                   onClick={handleCreateCombined}
                 >
                   {isCombining ? 'Combining…' : 'Combine'}
                 </button>
-
               </div>
             </div>
           </div>

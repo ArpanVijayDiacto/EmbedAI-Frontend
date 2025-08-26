@@ -6,6 +6,7 @@ import Domo from '../../assets/domo.png'
 import Snowflake from '../../assets/snowflake.png';
 import MySQL from '../../assets/mysqllogo3.png';
 import MsSQL from '../../assets/MsSql.png';
+import Lakehouse from '../../assets/lakehouse.png'
 
 import { FiEdit } from "react-icons/fi";
 import { GrConfigure } from "react-icons/gr";
@@ -98,6 +99,22 @@ const Configure = () => {
     const [mssqlServerVisibility, setMssqlServerVisibility] = useState(false);
     /* ─── MSSQL-ONLY STATE END ────────────────────────── */
 
+    /* ─── LAKEHOUSE-ONLY STATE START ──────────────────────── */
+    const [saveLakehouseUpdate, setSaveLakehouseUpdate] = useState(false);
+    const [lhAzureClientId, setLhAzureClientId] = useState('');
+    const [lhAzureClientSecret, setLhAzureClientSecret] = useState('');
+    const [lhAzureTenantId, setLhAzureTenantId] = useState('');
+    const [lhSqlServer, setLhSqlServer] = useState('');
+    const [lhSqlDatabase, setLhSqlDatabase] = useState('');
+    const [lhConfigId, setLhConfigId] = useState (null);
+
+    const [lhAzureClientIdVisibility, setLhAzureClientIdVisibility] = useState(false);
+    const [lhAzureClientSecretVisibility, setLhAzureClientSecretVisibility] = useState(false);
+    const [lhAzureTenantIdVisibility, setLhAzureTenantIdVisibility] = useState(false);
+    const [lhSqlServerVisibility, setLhSqlServerVisibility] = useState(false);
+    const [lhSqlDatabaseVisibility, setLhSqlDatabaseVisibility] = useState(false);
+    /* ─── LAKEHOUSE-ONLY STATE END ────────────────────────── */
+
 
 
 
@@ -131,11 +148,14 @@ const Configure = () => {
         setActiveTab(tabName);
         setEditMode(false);
 
+        // inside handleTabClick
         if (primaryActiveTab === 'Databases') {
             if (tabName === 'Snowflake') getSnowflakeConfig();
             else if (tabName === 'MySQL') getMysqlConfig();
             else if (tabName === 'MSSQL') getMssqlConfig();
+            else if (tabName === 'Lakehouse') getLakehouseConfig(); // ← add this
         }
+
     };
     const handlePrimaryTabClick = (tabName) => {
         setPrimaryActiveTab(tabName);
@@ -153,6 +173,8 @@ const Configure = () => {
     const handleEditCredentials = () => {
         // console.log('clicked')
     }
+
+
 
 
     const [isConfiguring, setIsConfiguring] = useState(false);
@@ -275,6 +297,16 @@ const Configure = () => {
         if (id === 'mssqlUsername') setMssqlUsername(value);
         else if (id === 'mssqlPassword') setMssqlPassword(value);
         else if (id === 'mssqlServer') setMssqlServer(value);
+    };
+
+    /* ─── LAKEHOUSE-ONLY ──────────────────────────────────── */
+    const handleLakehouseChange = (e) => {
+        const { id, value } = e.target;
+        if (id === 'lhAzureClientId') setLhAzureClientId(value);
+        else if (id === 'lhAzureClientSecret') setLhAzureClientSecret(value);
+        else if (id === 'lhAzureTenantId') setLhAzureTenantId(value);
+        else if (id === 'lhSqlServer') setLhSqlServer(value);
+        else if (id === 'lhSqlDatabase') setLhSqlDatabase(value);
     };
 
 
@@ -486,7 +518,84 @@ const Configure = () => {
                 } else toast.error('Something went wrong, please try again later');
             });
     };
+    /* ─── LAKEHOUSE-ONLY START ──────────────────────── */
+    const getLakehouseConfig = () => {
+        const token = jwt_decode(cookies.auth);
+        axios
+            .get(`${baseURL}/getLakehouseConfigById`, {
+                data: { userDetails: { adminId: token.adminId } },
+            })
+            .then((res) => {
+                if (!res.data.lakehouseConfig?.length) {
+                    setSaveLakehouseUpdate(true);          // will POST on first save
+                } else {
+                    const cfg = res.data.lakehouseConfig[0];
+                    setLhAzureClientId(cfg.azure_client_id);
+                    setLhAzureClientSecret(cfg.azure_client_secret);
+                    setLhAzureTenantId(cfg.azure_tenant_id);
+                    setLhSqlServer(cfg.sql_server);
+                    setLhSqlDatabase(cfg.sql_database);
+                    setLhConfigId(cfg.id);
+                }
+            })
+            .catch((err) => {
+                // 404 == not configured -> fine
+                if (err.response?.status === 404) setSaveLakehouseUpdate(true);
+                else console.error(err);
+            });
+    };
 
+    const saveLakehouseCredentials = () => {
+        if (!lhAzureClientId || !lhAzureClientSecret || !lhAzureTenantId || !lhSqlServer || !lhSqlDatabase) {
+            const err = {};
+            if (!lhAzureClientId) err.lhAzureClientId = 'Azure Client ID is mandatory';
+            if (!lhAzureClientSecret) err.lhAzureClientSecret = 'Azure Client Secret is mandatory';
+            if (!lhAzureTenantId) err.lhAzureTenantId = 'Azure Tenant ID is mandatory';
+            if (!lhSqlServer) err.lhSqlServer = 'SQL Server is mandatory';
+            if (!lhSqlDatabase) err.lhSqlDatabase = 'SQL Database is mandatory';
+            setFormError(err);
+            return;
+        }
+
+        setFormError({});
+        const token = jwt_decode(cookies.auth);
+        const body = {
+            userDetails: {
+                adminId: token.adminId,
+                organisationId: token.organisationId,
+            },
+            azure_client_id: lhAzureClientId,
+            azure_client_secret: lhAzureClientSecret,
+            azure_tenant_id: lhAzureTenantId,
+            sql_server: lhSqlServer,
+            sql_database: lhSqlDatabase,
+            configId: lhConfigId,        // PUT needs it
+        };
+
+        const isNew = saveLakehouseUpdate || isConfiguring;
+        const request = isNew
+            ? axios.post(`${baseURL}/saveLakehouseConfiguration`, body)
+            : axios.put(`${baseURL}/updateLakehouseConfiguration`, body);
+
+        request
+            .then(() => {
+                toast.success(isNew ? 'Credentials Added Successfully' : 'Credentials Updated Successfully');
+                setEditMode(false);
+                setIsConfiguring(false);
+                setSaveLakehouseUpdate(false);
+                setLhAzureClientIdVisibility(false);
+                setLhAzureClientSecretVisibility(false);
+                setLhAzureTenantIdVisibility(false);
+                setLhSqlServerVisibility(false);
+                setLhSqlDatabaseVisibility(false);
+                getLakehouseConfig();        // refresh state
+            })
+            .catch((error) => {
+                if (error.response?.status === 409) {
+                    setFormError({ duplicateLakehouseData: error.response.data.error });
+                } else toast.error('Something went wrong, please try again later');
+            });
+    };
 
     // Functions to GET credentials for all th different Platforms
 
@@ -813,6 +922,11 @@ const Configure = () => {
                 setMssqlPasswordVisibility(v => !v); break;
             case 'mssqlServer':
                 setMssqlServerVisibility(v => !v); break;
+            case 'lhAzureClientId': setLhAzureClientIdVisibility(v => !v); break;
+            case 'lhAzureClientSecret': setLhAzureClientSecretVisibility(v => !v); break;
+            case 'lhAzureTenantId': setLhAzureTenantIdVisibility(v => !v); break;
+            case 'lhSqlServer': setLhSqlServerVisibility(v => !v); break;
+            case 'lhSqlDatabase': setLhSqlDatabaseVisibility(v => !v); break;
 
 
         }
@@ -914,6 +1028,7 @@ const Configure = () => {
                         )}
 
 
+
                     </div>
 
                     <button
@@ -961,6 +1076,16 @@ const Configure = () => {
                             >
                                 <img src={MsSQL} alt="MSSQL" className="w-4 h-4 mx-1 sm:w-6 sm:h-6" />
                                 <span className="mx-1 text-sm sm:text-base font-medium">MsSQL</span>
+                            </button>
+                            <button
+                                className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === 'Lakehouse'
+                                    ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
+                                    : 'text-gray-700 border-b-2 border-transparent'
+                                    } bg-transparent sm:px-6 whitespace-nowrap focus:outline-none hover:border-gray-400`}
+                                onClick={() => handleTabClick('Lakehouse')}
+                            >
+                                <img src={Lakehouse} alt="Lakehouse" className="w-4 h-4 mx-1 sm:w-6 sm:h-6" />
+                                <span className="mx-1 text-sm sm:text-base font-medium">Lakehouse</span>
                             </button>
 
                         </div>
@@ -2031,6 +2156,237 @@ const Configure = () => {
                         )}
                     </div>
                 )}
+
+                {/* ---------- LAKEHOUSE CREDENTIAL CARD ------------- */}
+                {activeTab === 'Lakehouse' && (
+                    <div className="mt-8">
+                        {(editMode || isConfiguring || (lhAzureClientId && lhAzureClientSecret && lhAzureTenantId && lhSqlServer && lhSqlDatabase)) ? (
+                            /* -------------- FORM CARD -------------- */
+                            <div className="bg-white rounded-2xl shadow-lg p-6">
+                                <form className="space-y-10">
+                                    {/* Azure Client ID */}
+                                    <div className="flex items-center space-x-10">
+                                        <label htmlFor="lhAzureClientId" className="w-36 text-sm font-medium text-gray-700">
+                                            Azure Client ID <span className="text-red-600">*</span>
+                                        </label>
+                                        <div className="flex-grow relative">
+                                            <input
+                                                type={editMode || isConfiguring ? 'text' : lhAzureClientIdVisibility ? 'text' : 'password'}
+                                                id="lhAzureClientId"
+                                                readOnly={!editMode && !isConfiguring}
+                                                value={lhAzureClientId}
+                                                onChange={handleLakehouseChange}
+                                                className={
+                                                    editMode || isConfiguring
+                                                        ? `block mt-2 w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-5 py-2.5 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`
+                                                        : `shadow-sm focus:ring-${selectedColor}-500 focus:border-${selectedColor}-500 block w-full pr-10 sm:text-sm border-gray-300 rounded-md`
+                                                }
+                                            />
+                                            {!editMode && !isConfiguring && (
+                                                <button
+                                                    type="button"
+                                                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                                                    onClick={handleToggleVisibility}
+                                                    data-visibility-type="lhAzureClientId"
+                                                >
+                                                    {lhAzureClientIdVisibility ? <HiOutlineEyeOff className="h-5 w-5 text-gray-400" /> : <HiOutlineEye className="h-5 w-5 text-gray-400" />}
+                                                </button>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 text-sm text-red-600">{formError.lhAzureClientId}</p>
+                                    </div>
+
+                                    {/* Azure Client Secret */}
+                                    <div className="flex items-center space-x-10">
+                                        <label htmlFor="lhAzureClientSecret" className="w-36 text-sm font-medium text-gray-700">
+                                            Azure Client Secret <span className="text-red-600">*</span>
+                                        </label>
+                                        <div className="flex-grow relative">
+                                            <input
+                                                type={editMode || isConfiguring ? 'text' : lhAzureClientSecretVisibility ? 'text' : 'password'}
+                                                id="lhAzureClientSecret"
+                                                readOnly={!editMode && !isConfiguring}
+                                                value={lhAzureClientSecret}
+                                                onChange={handleLakehouseChange}
+                                                className={
+                                                    editMode || isConfiguring
+                                                        ? `block mt-2 w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-5 py-2.5 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`
+                                                        : `shadow-sm focus:ring-${selectedColor}-500 focus:border-${selectedColor}-500 block w-full pr-10 sm:text-sm border-gray-300 rounded-md`
+                                                }
+                                            />
+                                            {!editMode && !isConfiguring && (
+                                                <button
+                                                    type="button"
+                                                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                                                    onClick={handleToggleVisibility}
+                                                    data-visibility-type="lhAzureClientSecret"
+                                                >
+                                                    {lhAzureClientSecretVisibility ? <HiOutlineEyeOff className="h-5 w-5 text-gray-400" /> : <HiOutlineEye className="h-5 w-5 text-gray-400" />}
+                                                </button>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 text-sm text-red-600">{formError.lhAzureClientSecret}</p>
+                                    </div>
+
+                                    {/* Azure Tenant ID */}
+                                    <div className="flex items-center space-x-10">
+                                        <label htmlFor="lhAzureTenantId" className="w-36 text-sm font-medium text-gray-700">
+                                            Azure Tenant ID <span className="text-red-600">*</span>
+                                        </label>
+                                        <div className="flex-grow relative">
+                                            <input
+                                                type={editMode || isConfiguring ? 'text' : lhAzureTenantIdVisibility ? 'text' : 'password'}
+                                                id="lhAzureTenantId"
+                                                readOnly={!editMode && !isConfiguring}
+                                                value={lhAzureTenantId}
+                                                onChange={handleLakehouseChange}
+                                                className={
+                                                    editMode || isConfiguring
+                                                        ? `block mt-2 w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-5 py-2.5 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`
+                                                        : `shadow-sm focus:ring-${selectedColor}-500 focus:border-${selectedColor}-500 block w-full pr-10 sm:text-sm border-gray-300 rounded-md`
+                                                }
+                                            />
+                                            {!editMode && !isConfiguring && (
+                                                <button
+                                                    type="button"
+                                                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                                                    onClick={handleToggleVisibility}
+                                                    data-visibility-type="lhAzureTenantId"
+                                                >
+                                                    {lhAzureTenantIdVisibility ? <HiOutlineEyeOff className="h-5 w-5 text-gray-400" /> : <HiOutlineEye className="h-5 w-5 text-gray-400" />}
+                                                </button>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 text-sm text-red-600">{formError.lhAzureTenantId}</p>
+                                    </div>
+
+                                    {/* SQL Server */}
+                                    <div className="flex items-center space-x-10">
+                                        <label htmlFor="lhSqlServer" className="w-36 text-sm font-medium text-gray-700">
+                                            SQL Server <span className="text-red-600">*</span>
+                                        </label>
+                                        <div className="flex-grow relative">
+                                            <input
+                                                type={editMode || isConfiguring ? 'text' : lhSqlServerVisibility ? 'text' : 'password'}
+                                                id="lhSqlServer"
+                                                readOnly={!editMode && !isConfiguring}
+                                                value={lhSqlServer}
+                                                onChange={handleLakehouseChange}
+                                                className={
+                                                    editMode || isConfiguring
+                                                        ? `block mt-2 w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-5 py-2.5 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`
+                                                        : `shadow-sm focus:ring-${selectedColor}-500 focus:border-${selectedColor}-500 block w-full pr-10 sm:text-sm border-gray-300 rounded-md`
+                                                }
+                                            />
+                                            {!editMode && !isConfiguring && (
+                                                <button
+                                                    type="button"
+                                                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                                                    onClick={handleToggleVisibility}
+                                                    data-visibility-type="lhSqlServer"
+                                                >
+                                                    {lhSqlServerVisibility ? <HiOutlineEyeOff className="h-5 w-5 text-gray-400" /> : <HiOutlineEye className="h-5 w-5 text-gray-400" />}
+                                                </button>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 text-sm text-red-600">{formError.lhSqlServer}</p>
+                                    </div>
+
+                                    {/* SQL Database */}
+                                    <div className="flex items-center space-x-10">
+                                        <label htmlFor="lhSqlDatabase" className="w-36 text-sm font-medium text-gray-700">
+                                            SQL Database <span className="text-red-600">*</span>
+                                        </label>
+                                        <div className="flex-grow relative">
+                                            <input
+                                                type={editMode || isConfiguring ? 'text' : lhSqlDatabaseVisibility ? 'text' : 'password'}
+                                                id="lhSqlDatabase"
+                                                readOnly={!editMode && !isConfiguring}
+                                                value={lhSqlDatabase}
+                                                onChange={handleLakehouseChange}
+                                                className={
+                                                    editMode || isConfiguring
+                                                        ? `block mt-2 w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-5 py-2.5 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`
+                                                        : `shadow-sm focus:ring-${selectedColor}-500 focus:border-${selectedColor}-500 block w-full pr-10 sm:text-sm border-gray-300 rounded-md`
+                                                }
+                                            />
+                                            {!editMode && !isConfiguring && (
+                                                <button
+                                                    type="button"
+                                                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                                                    onClick={handleToggleVisibility}
+                                                    data-visibility-type="lhSqlDatabase"
+                                                >
+                                                    {lhSqlDatabaseVisibility ? <HiOutlineEyeOff className="h-5 w-5 text-gray-400" /> : <HiOutlineEye className="h-5 w-5 text-gray-400" />}
+                                                </button>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 text-sm text-red-600">{formError.lhSqlDatabase}</p>
+                                    </div>
+
+                                    <p className="text-sm text-red-600">{formError.duplicateLakehouseData}</p>
+
+                                    {(editMode || isConfiguring) && (
+                                        <div className="mt-4 flex justify-end space-x-3">
+                                            <button
+                                                type="button"
+                                                className="inline-flex justify-center items-center px-8 py-2 mb-1 leading-5 text-sm transition duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-600 cursor-pointer bg-white hover:bg-gray-100 text-gray-800 font-semibold border border-gray-400 rounded shadow"
+                                                onClick={() => {
+                                                    setEditMode(false);
+                                                    setIsConfiguring(false);
+                                                    setFormError({});
+                                                    getLakehouseConfig();
+                                                }}
+                                            >
+                                                Cancel
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
+                                                onClick={saveLakehouseCredentials}
+                                            >
+                                                Save
+                                            </button>
+                                        </div>
+                                    )}
+                                </form>
+                            </div>
+                        ) : (
+                            /* -------------- EMPTY-STATE CARD -------------- */
+                            <div className="bg-white rounded-2xl shadow-lg py-6 px-8">
+                                <div>
+                                    <img src={ConfigureWrench} alt="wrench" className="w-16 h-16" />
+                                </div>
+                                <h2 className="mt-5 text-lg text-gray-900 capitalize font-medium">
+                                    Configure Lakehouse credentials to get started
+                                </h2>
+                                <div className="flex flex-row justify-between mt-3">
+                                    <div className="flex flex-col text-gray-600 text-sm gap-2">
+                                        <p>Get started by configuring the tool.</p>
+                                        <p>This will allow you to fully utilize all the features of the dashboard.</p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className={`inline-flex truncate justify-center items-center rounded-md bg-${selectedColor}-500 px-3 py-2 mb-1 text-xs font-semibold text-white shadow-sm hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
+                                        onClick={() => {
+                                            setEditMode(true);
+                                            setIsConfiguring(true);
+                                            setLhAzureClientId('');
+                                            setLhAzureClientSecret('');
+                                            setLhAzureTenantId('');
+                                            setLhSqlServer('');
+                                            setLhSqlDatabase('');
+                                        }}
+                                    >
+                                        <GrConfigure className="w-4 h-4 mr-2" />
+                                        <span className="text-sm">Configure</span>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+
 
 
 
