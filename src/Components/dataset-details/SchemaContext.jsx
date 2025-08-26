@@ -1,187 +1,158 @@
-import React, { useMemo, useState } from 'react';
+// SchemaContext.jsx
+import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { useParams } from 'react-router-dom';
+import axios from 'axios';
+import { baseURL } from '../../constants';
+import { useSnackbar } from 'notistack';
 import { DataGrid } from '@mui/x-data-grid';
-import Switch from '@mui/material/Switch';
 import {
-    IconSearch,
-    IconPlus,
-    IconCopy,
-    IconEdit,
-    IconBan,
-    IconTrash,
-    IconDotsVertical,
-    IconX
+    IconSearch, IconPlus, IconEdit, IconTrash, IconDotsVertical, IconX
 } from '@tabler/icons-react';
 import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
+import { Box } from '@mui/material';
 
-export default function SchemaContext() {
-    const [searchTerm, setSearchTerm] = useState('');
-    const [filterMode, setFilterMode] = useState('all'); // 'all' | 'ai' | 'disabled'
-    const [selectAll, setSelectAll] = useState(false);
-    const [selectedRows, setSelectedRows] = useState(new Set());
+/** pick the current table object from the raw payload */
+function getCurrentTable(assetType, raw, activeTable) {
+    if (!raw?.asset) return { platform: '', table: null, item: null };
 
-    const [rowsState, setRowsState] = useState([
-        { id: 1, columnName: 'Dataflow ID', context: 'Unique pipeline identifier.', synonyms: 'pipeline_id, flow_id', aiEnabled: true },
-        { id: 2, columnName: 'Dataflow Last Updated', context: 'UTC timestamp of the last successful run.', synonyms: 'last_run_at, updated_on', aiEnabled: true },
-        { id: 3, columnName: 'Maximum LAST_UPDATED_TIME', context: 'Maximum value observed in LAST_UPDATED_TIME.', synonyms: 'max_updated_at, latest_update', aiEnabled: true },
-        { id: 4, columnName: 'Minimum CREATED_DATE/TIME', context: 'Earliest creation timestamp in the dataset.', synonyms: 'min_created_at, first_created_on', aiEnabled: false },
-        { id: 5, columnName: 'USER_NAME', context: 'User who owns or triggered the flow.', synonyms: 'owner, user, run_by', aiEnabled: true },
-        { id: 6, columnName: 'RECORD_COUNT', context: 'Number of rows processed by the flow.', synonyms: 'row_count, total_records', aiEnabled: true },
-        { id: 7, columnName: 'ERROR_MESSAGE', context: 'Error message if the run failed.', synonyms: 'err_msg, failure_reason', aiEnabled: false },
-        { id: 8, columnName: 'STATUS', context: 'Execution status of the run.', synonyms: 'state, run_status', aiEnabled: true },
-        { id: 9, columnName: 'SOURCE_SYSTEM', context: 'Original system where data came from.', synonyms: 'source_app, origin', aiEnabled: true },
-        { id: 10, columnName: 'TARGET_TABLE', context: 'Destination table where data is written.', synonyms: 'sink_table, output_table', aiEnabled: true }
-    ]);
+    if ((assetType || '').toLowerCase() === 'single') {
+        const platform = raw.asset.platform;
+        const section =
+            platform === 'Snowflake' ? raw.snowflake :
+                platform === 'MySQL' ? raw.mysql :
+                    platform === 'MSSQL' ? raw.mssql :
+                        platform === 'Excel' ? raw.excel : null;
 
-    // ---------- Add Columns modal ----------
-    const [showAddModal, setShowAddModal] = useState(false);
-    const [addSearch, setAddSearch] = useState('');
-    const [selectedAddIds, setSelectedAddIds] = useState(new Set());
-    const [isAdding, setIsAdding] = useState(false);
+        const tList = section?.tables || [];
+        const table = tList.find(t => t.tableName === activeTable) || tList[0] || null;
+        return { platform, table, item: null };
+    }
 
-    const openAddModal = () => { setShowAddModal(true); setAddSearch(''); setSelectedAddIds(new Set()); };
-    const closeAddModal = () => setShowAddModal(false);
+    if ((assetType || '').toLowerCase() === 'combined') {
+        const items = Array.isArray(raw?.combined?.items) ? raw.combined.items : [];
+        const item = items.find(i => i.assetId === activeTable) || items[0] || null;
+        if (!item) return { platform: '', table: null, item: null };
 
-    const addHeaderCheckboxRef = React.useRef(null);
+        const platform = item.platform;
+        const table =
+            platform === 'Snowflake' ? item.snowflake?.tables?.[0] :
+                platform === 'MySQL' ? item.mysql?.tables?.[0] :
+                    platform === 'MSSQL' ? item.mssql?.tables?.[0] :
+                        platform === 'Excel' ? item.excel?.tables?.[0] : null;
 
-    const inferDataType = (name) => {
-        const n = String(name).toUpperCase();
-        if (n.includes('COUNT')) return 'Integer';
-        if (n.includes('ID')) return 'String';
-        if (n.includes('DATE') || n.includes('TIME') || n.includes('UPDATED')) return 'Datetime';
-        if (n.includes('STATUS')) return 'String';
-        if (n.includes('ERROR')) return 'String';
-        return 'String';
-    };
+        return { platform, table, item };
+    }
 
-    const addCandidates = useMemo(() => {
-        const uniq = new Map();
-        rowsState.forEach((r) => {
-            if (!uniq.has(r.id)) {
-                uniq.set(r.id, { id: r.id, name: r.columnName, dataType: inferDataType(r.columnName) });
-            }
-        });
-        return Array.from(uniq.values());
-    }, [rowsState]);
-
-    const filteredAddCandidates = useMemo(() => {
-        const q = addSearch.trim().toLowerCase();
-        if (!q) return addCandidates;
-        return addCandidates.filter(c => c.name.toLowerCase().includes(q) || c.dataType.toLowerCase().includes(q));
-    }, [addCandidates, addSearch]);
-
-    const toggleAddCandidate = (id, checked) => {
-        const next = new Set(selectedAddIds);
-        if (checked) next.add(id); else next.delete(id);
-        setSelectedAddIds(next);
-    };
+    return { platform: '', table: null, item: null };
+}
 
 
-    const visibleAddIds = useMemo(
-        () => filteredAddCandidates.map((c) => c.id),
-        [filteredAddCandidates]
+
+
+/** very light type guess just for the Add list */
+const inferDataType = (name) => {
+    const n = String(name).toUpperCase();
+    if (n.includes('COUNT')) return 'Integer';
+    if (n.includes('ID')) return 'String';
+    if (n.includes('DATE') || n.includes('TIME') || n.includes('UPDATED')) return 'Datetime';
+    if (n.includes('STATUS')) return 'String';
+    if (n.includes('ERROR')) return 'String';
+    return 'String';
+};
+
+export default function SchemaContext({ activeTable, assetType, data }) {
+    const { enqueueSnackbar } = useSnackbar();
+    // parent assetId from URL (supports /dataset/:assetId or /view/:id just like DatasetDetails.jsx)
+    const { id, assetId: assetIdParam } = useParams();
+    const parentAssetId = assetIdParam || id;
+    const isCombined = (assetType || '').toLowerCase() === 'combined';
+    const targetAssetId = isCombined ? activeTable : undefined;
+
+    // ── select table
+    const { table } = useMemo(
+        () => getCurrentTable(assetType, data, activeTable),
+        [assetType, data, activeTable]
     );
 
-    const visibleAddSelectedCount = useMemo(
-        () => visibleAddIds.reduce((acc, id) => acc + (selectedAddIds.has(id) ? 1 : 0), 0),
-        [visibleAddIds, selectedAddIds]
-    );
+     // ADD: stable key for the currently viewed table - MOVED INSIDE COMPONENT
+    const tableKey = useMemo(() => {
+        const isCombined = (assetType || '').toLowerCase() === 'combined';
+        if (isCombined) return activeTable || '';      // child assetId
+        return table?.tableName || '';                 // single: tableName
+    }, [assetType, activeTable, table?.tableName]);
 
-    const addHeaderChecked =
-        visibleAddIds.length > 0 && visibleAddSelectedCount === visibleAddIds.length;
+    // ADD: in-memory cache for per-table rows - MOVED INSIDE COMPONENT
+    const cacheRef = useRef(new Map()); // Map<tableKey, rows[]>
 
-    React.useEffect(() => {
-        if (addHeaderCheckboxRef.current) {
-            addHeaderCheckboxRef.current.indeterminate =
-                visibleAddSelectedCount > 0 && visibleAddSelectedCount < visibleAddIds.length;
-        }
-    }, [visibleAddSelectedCount, visibleAddIds.length]);
-
-    const toggleSelectAllAddVisible = () => {
-        const allSelected =
-            visibleAddIds.length > 0 && visibleAddIds.every((id) => selectedAddIds.has(id));
-
-        const next = new Set(selectedAddIds);
-        if (allSelected) {
-            // unselect all visible
-            visibleAddIds.forEach((id) => next.delete(id));
-        } else {
-            // select all visible
-            visibleAddIds.forEach((id) => next.add(id));
-        }
-        setSelectedAddIds(next);
-    };
-
-    // ---------- Edit AI Dictionary modal ----------
-    const [showEditModal, setShowEditModal] = useState(false);
-    const [editRows, setEditRows] = useState([]); // [{id,columnName,aiEnabled,synonyms:string[],context}]
-    const [editActiveId, setEditActiveId] = useState(null);
-    const [editSearch, setEditSearch] = useState('');
-
-    const openEditModalWithRows = (rows) => {
-        const mapped = rows.map(r => ({
-            id: r.id,
-            columnName: r.columnName,
-            aiEnabled: r.aiEnabled ?? true,
-            synonyms: (r.synonyms ? String(r.synonyms) : '').split(',').map(s => s.trim()).filter(Boolean),
-            context: r.context || ''
+    // ── current DB mappings -> grid state (id = columnName)
+    const initialRows = useMemo(() => {
+        const mappings = Array.isArray(table?.columnMappings) ? table.columnMappings : [];
+        return mappings.map(m => ({
+            id: m.columnName,
+            columnName: m.columnName,
+            context: m.context || '',
+            // store as display string in the grid; convert back to array in the editor
+            synonyms: (Array.isArray(m.synonyms) ? m.synonyms : []).join(', '),
+            aiEnabled: true, // UI flag; server doesn't supply
         }));
-        setEditRows(mapped);
-        setEditActiveId(mapped.length ? mapped[0].id : null);
-        setEditSearch('');
-        setShowEditModal(true);
+    }, [table]);
+
+    // const [rowsState, setRowsState] = useState(initialRows);
+    // useEffect(() => { setRowsState(initialRows); }, [initialRows]);
+
+    // ADD: compute rows from cache (fallback to initialRows)
+    const computeRowsForKey = () => {
+        if (!tableKey) return [];
+        const cached = cacheRef.current.get(tableKey);
+        return cached ? cached : initialRows;
     };
 
-    const closeEditModal = () => setShowEditModal(false);
+    // INIT from cache or payload
+    const [rowsState, setRowsState] = useState(computeRowsForKey());
 
-    const saveEditModal = () => {
-        setRowsState(prev =>
-            prev.map(r => {
-                const edited = editRows.find(e => e.id === r.id);
-                if (!edited) return r;
-                return { ...r, aiEnabled: edited.aiEnabled, synonyms: edited.synonyms.join(', '), context: edited.context };
-            })
-        );
-        setShowEditModal(false);
-    };
+    // When table changes OR payload changes, load from cache/payload
+    useEffect(() => {
+        setRowsState(computeRowsForKey());
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tableKey, initialRows]);
 
-    const activeEditRow = editRows.find(r => r.id === editActiveId);
-    const filteredEditList = useMemo(() => {
-        const q = editSearch.trim().toLowerCase();
-        if (!q) return editRows;
-        return editRows.filter(r => r.columnName.toLowerCase().includes(q));
-    }, [editRows, editSearch]);
+    // Whenever rows change, persist to cache for this table
+    useEffect(() => {
+        if (!tableKey) return;
+        cacheRef.current.set(tableKey, rowsState);
+    }, [tableKey, rowsState]);
 
-    const updateActiveRow = (patch) => setEditRows(prev => prev.map(r => (r.id === editActiveId ? { ...r, ...patch } : r)));
-    const handleAddSynonym = (val) => {
-        const v = val.trim();
-        if (!v || !activeEditRow || activeEditRow.synonyms.includes(v)) return;
-        updateActiveRow({ synonyms: [...activeEditRow.synonyms, v] });
-    };
-    const handleRemoveSynonym = (val) => activeEditRow && updateActiveRow({ synonyms: activeEditRow.synonyms.filter(s => s !== val) });
 
-    // ---------- Flow: Add → Edit ----------
-    const handleAddColumns = () => {
-        if (selectedAddIds.size === 0 || isAdding) return;
-        setIsAdding(true);
-        const toEdit = rowsState.filter(r => selectedAddIds.has(r.id));
-        setShowAddModal(false);
-        openEditModalWithRows(toEdit);
-        setSelectedAddIds(new Set());
-        setAddSearch('');
-        setIsAdding(false);
-    };
+    // ── available table columns (prefer table.columnNames; else sampleRows[0] keys)
+    const availableColumnNames = useMemo(() => {
+        if (Array.isArray(table?.columnNames) && table.columnNames.length) return table.columnNames;
+        const first = (table?.sampleRows && table.sampleRows[0]) ? table.sampleRows[0] : null;
+        return first ? Object.keys(first) : [];
+    }, [table]);
 
-    // ---------- Grid filters/selection ----------
+    // ── ADD modal candidates = available - already-in-db
+    const existingNames = useMemo(() => new Set(rowsState.map(r => r.columnName)), [rowsState]);
+    const addCandidates = useMemo(
+        () => availableColumnNames
+            .filter(name => !existingNames.has(name))
+            .map(name => ({ id: name, name, dataType: inferDataType(name) })),
+        [availableColumnNames, existingNames]
+    );
+
+    // ── search/filter/selection
+    const [searchTerm, setSearchTerm] = useState('');
+    const [selectedRows, setSelectedRows] = useState(new Set());
+    const [selectAll, setSelectAll] = useState(false);
+
     const filteredRows = useMemo(() => {
-        const bySearch = rowsState.filter(r => r.columnName.toLowerCase().includes(searchTerm.toLowerCase()));
-        if (filterMode === 'ai') return bySearch.filter(r => r.aiEnabled);
-        if (filterMode === 'disabled') return bySearch.filter(r => !r.aiEnabled);
-        return bySearch;
-    }, [rowsState, searchTerm, filterMode]);
+        const q = searchTerm.trim().toLowerCase();
+        if (!q) return rowsState;
+        return rowsState.filter(r => r.columnName.toLowerCase().includes(q));
+    }, [rowsState, searchTerm]);
 
     const handleSelectAll = () => {
         const next = !selectAll;
@@ -192,22 +163,46 @@ export default function SchemaContext() {
         const next = new Set(selectedRows);
         next.has(rowId) ? next.delete(rowId) : next.add(rowId);
         setSelectedRows(next);
-        setSelectAll(next.size === filteredRows.length);
+        setSelectAll(next.size > 0 && next.size === filteredRows.length);
     };
-
-    const handleToggleAiEnabled = (rowId) => setRowsState(prev => prev.map(r => (r.id === rowId ? { ...r, aiEnabled: !r.aiEnabled } : r)));
-    React.useEffect(() => {
+    useEffect(() => {
         setSelectAll(selectedRows.size > 0 && selectedRows.size === filteredRows.length);
     }, [filteredRows.length, selectedRows.size]);
 
-    const handleRemoveRow = (id) => {
-        setRowsState(prev => prev.filter(r => r.id !== id));
-        setSelectedRows(prev => { const next = new Set(prev); next.delete(id); return next; });
+    // ─────────────────────────── API helpers ───────────────────────────
+    const withTarget = (body) => (isCombined ? { targetAssetId, ...body } : body);
+
+    const apiAddColumns = async (columns) => {
+        const url = `${baseURL}/dataset/${parentAssetId}/columns`;
+        return axios.post(url, withTarget({ columns }));
     };
-    const handleEditRow = (id) => { console.log('Edit row', id); };
+
+    const apiUpdateColumns = async (updates) => {
+        const url = `${baseURL}/dataset/${parentAssetId}/columns`;
+        return axios.put(url, withTarget({ updates }));
+    };
+
+    const apiDeleteColumns = async (columnNames) => {
+        const url = `${baseURL}/dataset/${parentAssetId}/columns`;
+        // axios.delete requires { data } for a body
+        return axios.delete(url, { data: withTarget({ columnNames }) });
+    };
+
+    // ── Row actions (DELETE)
+    const handleRemoveRow = async (id) => {
+        try {
+            await apiDeleteColumns([id]);
+            setRowsState(prev => prev.filter(r => r.id !== id));
+            setSelectedRows(prev => { const next = new Set(prev); next.delete(id); return next; });
+            enqueueSnackbar(`Removed “${id}”`, { variant: 'success' });
+        } catch (e) {
+            console.error('Delete column failed', e);
+            enqueueSnackbar('Failed to remove column.', { variant: 'error' });
+        }
+    };
 
     const RowActionsCell = React.memo(function RowActionsCell({ id }) {
-        const [anchorEl, setAnchorEl] = React.useState(null);
+        const [anchorEl, setAnchorEl] = useState(null);
         const open = Boolean(anchorEl);
         const handleOpen = (e) => { e.stopPropagation(); setAnchorEl(e.currentTarget); };
         const handleClose = (e) => { e?.stopPropagation?.(); setAnchorEl(null); };
@@ -224,26 +219,22 @@ export default function SchemaContext() {
                     transformOrigin={{ vertical: 'top', horizontal: 'right' }}
                     MenuListProps={{ dense: true }}
                 >
-                    <MenuItem onClick={(e) => { e.stopPropagation(); handleClose(e); handleRemoveRow(id); }}>
+                    <MenuItem onClick={async (e) => {
+                        e.stopPropagation(); handleClose(e);
+                        await handleRemoveRow(id);
+                    }}>
                         <ListItemIcon><IconTrash className="w-4 h-4" /></ListItemIcon>
                         <ListItemText primary="Remove from list" />
-                    </MenuItem>
-                    <MenuItem onClick={(e) => { e.stopPropagation(); handleClose(e); handleEditRow(id); }}>
-                        <ListItemIcon><IconEdit className="w-4 h-4" /></ListItemIcon>
-                        <ListItemText primary="Edit" />
                     </MenuItem>
                 </Menu>
             </>
         );
     });
 
+    // ── Grid
     const columns = [
         {
-            field: 'select',
-            headerName: '',
-            width: 60,
-            sortable: false,
-            resizable: false,
+            field: 'select', headerName: '', width: 60, sortable: false, resizable: false,
             renderHeader: () => (
                 <input
                     type="checkbox"
@@ -266,22 +257,169 @@ export default function SchemaContext() {
         { field: 'columnName', headerName: 'Column Name', flex: 1, resizable: false, renderCell: (p) => <span className="font-medium text-gray-900">{p.value}</span> },
         { field: 'context', headerName: 'Context', flex: 1.2, resizable: false, renderCell: (p) => <span className="text-gray-700">{p.value || '—'}</span> },
         { field: 'synonyms', headerName: 'Synonyms', flex: 1, resizable: false, renderCell: (p) => <span className="text-gray-700">{p.value || '—'}</span> },
-        {
-            field: 'aiEnabled',
-            headerName: 'AI Enabled',
-            width: 150,
-            resizable: false,
-            renderCell: (p) => (
-                <div className="flex items-center justify-center w-full">
-                    <Switch checked={Boolean(p.value)} onChange={() => handleToggleAiEnabled(p.row.id)} inputProps={{ 'aria-label': 'AI enabled switch' }} />
-                </div>
-            )
-        },
         { field: 'actions', headerName: '', width: 80, sortable: false, resizable: false, renderCell: (p) => <RowActionsCell id={p.row.id} /> }
     ];
 
-    const totalEnabled = rowsState.filter((r) => r.aiEnabled).length;
-    const totalDisabled = rowsState.length - totalEnabled;
+    // ── Add Columns modal state
+    const [showAddModal, setShowAddModal] = useState(false);
+    const [addSearch, setAddSearch] = useState('');
+    const [selectedAddIds, setSelectedAddIds] = useState(new Set());
+    const [isAdding, setIsAdding] = useState(false);
+    const addHeaderCheckboxRef = useRef(null);
+
+    const openAddModal = () => { setShowAddModal(true); setAddSearch(''); setSelectedAddIds(new Set()); };
+    const closeAddModal = () => setShowAddModal(false);
+
+    const filteredAddCandidates = useMemo(() => {
+        const q = addSearch.trim().toLowerCase();
+        if (!q) return addCandidates;
+        return addCandidates.filter(c => c.name.toLowerCase().includes(q) || c.dataType.toLowerCase().includes(q));
+    }, [addCandidates, addSearch]);
+
+    const toggleAddCandidate = (id, checked) => {
+        const next = new Set(selectedAddIds);
+        if (checked) next.add(id); else next.delete(id);
+        setSelectedAddIds(next);
+    };
+
+    const visibleAddIds = useMemo(() => filteredAddCandidates.map(c => c.id), [filteredAddCandidates]);
+    const visibleAddSelectedCount = useMemo(
+        () => visibleAddIds.reduce((acc, id) => acc + (selectedAddIds.has(id) ? 1 : 0), 0),
+        [visibleAddIds, selectedAddIds]
+    );
+    const addHeaderChecked = visibleAddIds.length > 0 && visibleAddSelectedCount === visibleAddIds.length;
+
+    useEffect(() => {
+        if (addHeaderCheckboxRef.current) {
+            addHeaderCheckboxRef.current.indeterminate =
+                visibleAddSelectedCount > 0 && visibleAddSelectedCount < visibleAddIds.length;
+        }
+    }, [visibleAddSelectedCount, visibleAddIds.length]);
+
+    const toggleSelectAllAddVisible = () => {
+        const allSelected = visibleAddIds.length > 0 && visibleAddIds.every(id => selectedAddIds.has(id));
+        const next = new Set(selectedAddIds);
+        if (allSelected) visibleAddIds.forEach(id => next.delete(id));
+        else visibleAddIds.forEach(id => next.add(id));
+        setSelectedAddIds(next);
+    };
+
+    // ── Edit modal state/logic
+    const [showEditModal, setShowEditModal] = useState(false);
+    const [editRows, setEditRows] = useState([]);   // [{id, columnName, aiEnabled, synonyms: string[], context, isNew?: boolean}]
+    const [editActiveId, setEditActiveId] = useState(null);
+    const [editSearch, setEditSearch] = useState('');
+
+    const openEditModalWithRows = (rows) => {
+        const mapped = rows.map(r => ({
+            id: r.id,
+            columnName: r.columnName,
+            aiEnabled: r.aiEnabled ?? true,
+            synonyms: Array.isArray(r.synonyms) ? r.synonyms : (String(r.synonyms || '')).split(',').map(s => s.trim()).filter(Boolean),
+            context: r.context || '',
+            isNew: r.isNew === true, // preserve flag from Add flow
+        }));
+        setEditRows(mapped);
+        setEditActiveId(mapped.length ? mapped[0].id : null);
+        setEditSearch('');
+        setShowEditModal(true);
+    };
+    const closeEditModal = () => setShowEditModal(false);
+
+    // SAVE (add new + update existing)
+    const saveEditModal = async () => {
+        const newRows = editRows.filter(r => r.isNew);
+        const existingRows = editRows.filter(r => !r.isNew);
+
+        try {
+            // Add new
+            if (newRows.length) {
+                const payload = newRows.map(r => ({
+                    columnName: r.columnName,
+                    context: r.context || null,
+                    synonyms: r.synonyms || [],
+                }));
+                await apiAddColumns(payload);
+
+                // reflect in grid
+                setRowsState(prev => {
+                    const byId = new Map(prev.map(r => [r.id, r]));
+                    newRows.forEach(er => {
+                        byId.set(er.id, {
+                            id: er.id,
+                            columnName: er.columnName,
+                            aiEnabled: true,
+                            synonyms: er.synonyms.join(', '),
+                            context: er.context,
+                        });
+                    });
+                    return Array.from(byId.values());
+                });
+                enqueueSnackbar(`Added ${newRows.length} column(s).`, { variant: 'success' });
+            }
+
+            // Update existing
+            if (existingRows.length) {
+                const updates = existingRows.map(r => ({
+                    columnName: r.columnName,
+                    context: r.context || null,
+                    synonyms: r.synonyms || [],
+                }));
+                await apiUpdateColumns(updates);
+
+                setRowsState(prev => prev.map(r => {
+                    const er = existingRows.find(x => x.id === r.id);
+                    return er ? { ...r, context: er.context, synonyms: er.synonyms.join(', ') } : r;
+                }));
+                enqueueSnackbar(`Updated ${existingRows.length} column(s).`, { variant: 'success' });
+            }
+
+            setShowEditModal(false);
+        } catch (e) {
+            console.error('Save (add/update) failed', e);
+            enqueueSnackbar('Failed to save changes.', { variant: 'error' });
+        }
+    };
+
+    const activeEditRow = editRows.find(r => r.id === editActiveId);
+    const filteredEditList = useMemo(() => {
+        const q = editSearch.trim().toLowerCase();
+        if (!q) return editRows;
+        return editRows.filter(r => r.columnName.toLowerCase().includes(q));
+    }, [editRows, editSearch]);
+
+    const updateActiveRow = (patch) => setEditRows(prev => prev.map(r => (r.id === editActiveId ? { ...r, ...patch } : r)));
+    const handleAddSynonym = (val) => {
+        const v = val.trim();
+        if (!v || !activeEditRow || activeEditRow.synonyms.includes(v)) return;
+        updateActiveRow({ synonyms: [...activeEditRow.synonyms, v] });
+    };
+    const handleRemoveSynonym = (val) =>
+        activeEditRow && updateActiveRow({ synonyms: activeEditRow.synonyms.filter(s => s !== val) });
+
+    // ── Topbar actions
+    const handleEditAll = () => openEditModalWithRows(rowsState);
+    const handleEditSelection = () =>
+        openEditModalWithRows(rowsState.filter(r => selectedRows.has(r.id)));
+
+    // ── Add flow → open Edit modal prefilled with selected columns (mark as isNew)
+    const startAddFlow = () => {
+        if (selectedAddIds.size === 0 || isAdding) return;
+        setIsAdding(true);
+        const toEdit = Array.from(selectedAddIds).map(id => ({
+            id,
+            columnName: id,
+            aiEnabled: true,
+            synonyms: [],
+            context: '',
+            isNew: true, // mark these as new so Save does POST
+        }));
+        setShowAddModal(false);
+        openEditModalWithRows(toEdit);
+        setSelectedAddIds(new Set());
+        setAddSearch('');
+        setIsAdding(false);
+    };
 
     return (
         <section>
@@ -290,11 +428,11 @@ export default function SchemaContext() {
                 <div className="flex items-center justify-between mb-2">
                     <h1 className="text-2xl font-semibold text-gray-900">Schema Context</h1>
                     <div className="flex items-center space-x-3">
-                        <button onClick={openAddModal} className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition bg-blue-500 hover:bg-blue-600 text-white shadow-sm">
+                        <button onClick={() => setShowAddModal(true)} className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition bg-blue-500 hover:bg-blue-600 text-white shadow-sm">
                             <IconPlus className="w-4 h-4" /><span className="font-medium">Add Columns</span>
                         </button>
 
-                        <button className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-gray-600 bg-gray-100 hover:bg-gray-200 shadow-sm">
+                        <button onClick={handleEditAll} className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-gray-600 bg-gray-100 hover:bg-gray-200 shadow-sm">
                             <IconEdit className="w-4 h-4" /><span className="font-medium">Edit All</span>
                         </button>
                     </div>
@@ -302,7 +440,7 @@ export default function SchemaContext() {
                 <p className="text-gray-500 text-sm">Please add context to your Schema</p>
             </div>
 
-            {/* Search + Filters */}
+            {/* Search + (conditional) Edit Selection */}
             <div className="mb-6">
                 <div className="flex items-center justify-between">
                     <div className="relative flex-1 max-w-md">
@@ -316,26 +454,20 @@ export default function SchemaContext() {
                         />
                     </div>
                     <div className="flex items-center space-x-4 ml-6">
-                        {selectedRows.size === 0 ? (
+                        {selectedRows.size > 0 && (
                             <div className="flex items-center space-x-2">
-                                <button onClick={() => setFilterMode('all')} className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${filterMode === 'all' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>All</button>
-                                <button onClick={() => setFilterMode('ai')} className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${filterMode === 'ai' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>AI enabled columns</button>
-                                <button onClick={() => setFilterMode('disabled')} className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${filterMode === 'disabled' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>Disabled columns</button>
-                            </div>
-                        ) : (
-                            <div className="flex items-center space-x-2">
-                                <button className="inline-flex items-center px-3 py-1 rounded-md text-sm font-medium bg-red-100 text-red-600 hover:bg-red-100 transition-colors"><IconBan className="w-4 h-4 mr-1.5" /><span>Disable</span></button>
-                                <button className="inline-flex items-center px-3 py-1 rounded-md text-sm font-medium bg-blue-100 text-blue-600 hover:bg-blue-100 transition-colors"><IconEdit className="w-4 h-4 mr-1.5" /><span>Edit</span></button>
-                                <button className="inline-flex items-center px-3 py-1 rounded-md text-sm font-medium bg-red-100 text-red-600 hover:bg-red-100 transition-colors"><IconTrash className="w-4 h-4 mr-1.5" /><span>Delete</span></button>
+                                <button onClick={handleEditSelection} className="inline-flex items-center px-3 py-1 rounded-md text-sm font-medium bg-blue-100 text-blue-600 hover:bg-blue-100 transition-colors">
+                                    <IconEdit className="w-4 h-4 mr-1.5" /><span>Edit</span>
+                                </button>
                             </div>
                         )}
                     </div>
                 </div>
             </div>
 
-            {/* Data Grid */}
-            <div className="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm">
-                <div style={{ height: 520, width: '100%' }}>
+            {/* Grid */}
+            <div className="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm mb-8">
+                <Box sx={{ maxHeight: 500, width: '100%' }}>
                     <DataGrid
                         rows={filteredRows}
                         columns={columns}
@@ -346,26 +478,20 @@ export default function SchemaContext() {
                         disableRowSelectionOnClick
                         rowHeight={40}
                         columnHeaderHeight={48}
+                        autoHeight
                         sx={{
                             border: 'none',
+                            '& .MuiDataGrid-main': { minHeight: 0 },
+                            '& .MuiDataGrid-virtualScroller': { overflowY: 'auto', overflowX: 'auto' },
                             '& .MuiDataGrid-columnHeaders': { backgroundColor: '#e5e7eb', borderBottom: '1px solid #d1d5db' },
                             '& .MuiDataGrid-columnHeaderTitle': { fontWeight: 700, color: '#111827' },
-                            '& .MuiDataGrid-cell': { borderBottom: '1px solid #f1f5f9', fontSize: '0.875rem' },
+                            '& .MuiDataGrid-cell': { borderBottom: '1px solid #f1f5f9', fontSize: '0.775rem' },
                             '& .MuiDataGrid-row:hover': { backgroundColor: '#f8fafc' },
                             '& .MuiDataGrid-columnSeparator': { display: 'none' },
-                            '& .MuiDataGrid-footerContainer': { borderTop: '1px solid #e5e7eb', backgroundColor: '#fafafa' }
+                            '& .MuiDataGrid-footerContainer': { borderTop: '1px solid #e5e7eb', backgroundColor: '#fafafa' },
                         }}
                     />
-                </div>
-            </div>
-
-            {/* Summary */}
-            <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
-                <span>Showing {filteredRows.length} of {rowsState.length} columns</span>
-                <div className="flex items-center space-x-4">
-                    <span>{rowsState.filter(r => r.aiEnabled).length} AI enabled</span>
-                    <span>{rowsState.filter(r => !r.aiEnabled).length} disabled</span>
-                </div>
+                </Box>
             </div>
 
             {/* ADD COLUMNS MODAL */}
@@ -377,7 +503,7 @@ export default function SchemaContext() {
                                 <h3 className="text-lg font-semibold text-gray-800">Add columns to your AI Dictionary</h3>
                                 <p className="text-xs text-gray-500 mt-1">Select one or more columns to add.</p>
                             </div>
-                            <button className="text-gray-400 hover:text-gray-600" onClick={closeAddModal} aria-label="Close">
+                            <button className="text-gray-400 hover:text-gray-600" onClick={() => setShowAddModal(false)} aria-label="Close">
                                 <IconX className="w-5 h-5" />
                             </button>
                         </div>
@@ -450,13 +576,13 @@ export default function SchemaContext() {
                         <div className="px-6 py-4 border-t flex justify-between items-center flex-shrink-0">
                             <div className="text-sm text-gray-600">Selected: <span className="font-medium">{selectedAddIds.size}</span></div>
                             <div className="flex gap-3">
-                                <button className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-gray-600 bg-gray-100 hover:bg-gray-200 shadow-sm" onClick={closeAddModal} disabled={isAdding}>
+                                <button className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-gray-600 bg-gray-100 hover:bg-gray-200 shadow-sm" onClick={() => setShowAddModal(false)} disabled={isAdding}>
                                     Close
                                 </button>
                                 <button
                                     className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${selectedAddIds.size > 0 ? 'bg-blue-500 hover:bg-blue-600 text-white' : 'bg-gray-300 text-white cursor-not-allowed'}`}
                                     disabled={selectedAddIds.size === 0 || isAdding}
-                                    onClick={handleAddColumns}
+                                    onClick={startAddFlow}
                                 >
                                     {isAdding ? 'Adding…' : 'Add Columns'}
                                 </button>
@@ -525,14 +651,6 @@ export default function SchemaContext() {
                                                     <div className="text-xs uppercase tracking-wide text-gray-500 mb-1">Column</div>
                                                     <div className="text-lg font-semibold text-gray-900">{activeEditRow.columnName}</div>
                                                 </div>
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-sm text-gray-600">AI Enabled</span>
-                                                    <Switch
-                                                        checked={activeEditRow.aiEnabled}
-                                                        onChange={(e) => updateActiveRow({ aiEnabled: e.target.checked })}
-                                                        inputProps={{ 'aria-label': 'Toggle AI Enabled' }}
-                                                    />
-                                                </div>
                                             </div>
 
                                             <div className="mt-6">
@@ -542,10 +660,10 @@ export default function SchemaContext() {
                                                         {activeEditRow.synonyms.map((s) => (
                                                             <span key={s} className="inline-flex items-center gap-1 rounded bg-gray-100 text-gray-700 px-2 py-0.5 text-xs">
                                                                 {s}
-                                                                <button onClick={() => handleRemoveSynonym(s)} className="hover:text-gray-900" aria-label={`Remove ${s}`}>×</button>
+                                                                <button onClick={() => updateActiveRow({ synonyms: activeEditRow.synonyms.filter(x => x !== s) })} className="hover:text-gray-900" aria-label={`Remove ${s}`}>×</button>
                                                             </span>
                                                         ))}
-                                                        <SynonymInput onAdd={handleAddSynonym} placeholder="Type and press Enter" />
+                                                        <SynonymInput onAdd={(v) => updateActiveRow({ synonyms: [...activeEditRow.synonyms, v] })} placeholder="Type and press Enter" />
                                                     </div>
                                                 </div>
                                             </div>
@@ -592,10 +710,8 @@ export default function SchemaContext() {
 /** tiny input to add synonym chips */
 function SynonymInput({ onAdd, placeholder }) {
     const [val, setVal] = React.useState('');
-    const commit = () => { if (val.trim()) onAdd(val); setVal(''); };
-    const onKeyDown = (e) => {
-        if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); commit(); }
-    };
+    const commit = () => { if (val.trim()) onAdd(val.trim()); setVal(''); };
+    const onKeyDown = (e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); commit(); } };
     return (
         <input
             value={val}
