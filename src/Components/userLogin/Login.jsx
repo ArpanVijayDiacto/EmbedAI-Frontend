@@ -54,7 +54,7 @@ const Login = () => {
                     }, 200);
                 } else if (decoded.role === 2) {
                     setTimeout(() => {
-                        navigate("/dashboard/user-dashboard");
+                        navigate("/dashboard/user-assets");
                     }, 200);
                 }
             }
@@ -106,7 +106,7 @@ const Login = () => {
                             }, redirectTimeout);
                         } else if (decoded.role === 2) {
                             setTimeout(() => {
-                                navigate("/dashboard/user-dashboard");
+                                navigate("/dashboard/user-assets");
                             }, redirectTimeout);
                         }
                     }

@@ -247,7 +247,7 @@ const DatasetDetails = () => {
                                 alt="avatar"
                             />
                         </div> */}
-                        <div className="relative" ref={dropdownRef}>
+                        {/* <div className="relative" ref={dropdownRef}>
                             <button
                                 className="flex items-center text-gray-600 hover:text-gray-800"
                                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
@@ -256,7 +256,6 @@ const DatasetDetails = () => {
                             >
                                 <IconDotsVertical size={20} />
                             </button>
-                            {/* Dropdown menu */}
                             <div
                                 className={`absolute right-0 top-full mt-2 w-48 py-2 origin-top-right bg-white rounded-md shadow-xl border border-gray-200 transition-all duration-300 transform z-50 ${isDropdownOpen
                                     ? 'opacity-100 translate-y-0'
@@ -281,7 +280,7 @@ const DatasetDetails = () => {
                                     <span>Delete Dataset</span>
                                 </button>
                             </div>
-                        </div>
+                        </div> */}
                     </div>
                 </div>
             </div>

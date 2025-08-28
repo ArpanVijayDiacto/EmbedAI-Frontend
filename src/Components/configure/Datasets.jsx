@@ -423,18 +423,6 @@ const Datasets = () => {
 
 
   /* ─────────────── Derived data ─────────────── */
-  // const currentAssets = useMemo(() => {
-  //   if (!databaseAssets.length) return [];
-
-  //   // what the user typed (after the 300 ms debounce)
-  //   const q = debouncedSearchText.trim().toLowerCase();
-  //   if (!q) return databaseAssets;               // empty box → show everything
-
-  //   // 🔍 keep an asset only if its name matches the query
-  //   return databaseAssets.filter(asset =>
-  //     (asset.name || '').toLowerCase().includes(q)
-  //   );
-  // }, [databaseAssets, debouncedSearchText]);
 
   const currentAssets = useMemo(() => {
     if (!databaseAssets.length) return [];
