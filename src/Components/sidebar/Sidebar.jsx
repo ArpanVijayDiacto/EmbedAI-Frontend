@@ -117,13 +117,13 @@ const Sidebar = ({ reRenderSidebar }) => {
       id: "dashboard",
       icon: LuLayoutDashboard,
       label: "Dashboard",
-      roles: [ROLES.SUPER, ROLES.ADMIN, ROLES.USER],
+      roles: [ ROLES.ADMIN, ROLES.USER],
     },
     {
       id: "settings",
       icon: IoSettingsOutline,
       label: "Settings",
-      roles: [ROLES.SUPER, ROLES.ADMIN],
+      roles: [ ROLES.ADMIN],
     },
     // {
     //     id: 'about', icon: IoInformationCircleOutline, label: 'About',

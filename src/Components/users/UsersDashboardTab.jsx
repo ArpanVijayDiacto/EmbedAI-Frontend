@@ -1,5 +1,5 @@
 // UsersDashboardTab.jsx  (parent)
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { IconLayoutDashboard, IconDatabase, IconFileText } from '@tabler/icons-react';
 import { useTheme } from '../../ThemeContext';
 
@@ -7,11 +7,25 @@ import { useTheme } from '../../ThemeContext';
 import UsersDashboards from './UsersDashboards';
 import UsersDatasets from './UsersDatasets';
 import UsersDocuments from './UsersDocuments';
+import { FeatureContext } from '../../context/FeatureContext';
 
 
 export default function UsersDashboardTab() {
     const { selectedColor } = useTheme();
-    const [primaryActiveTab, setPrimaryActiveTab] = useState('Dashboards');
+
+    const featureObject = useContext(FeatureContext)
+      
+      const tabs = []
+      if(featureObject["Embed"]){
+        tabs.push('Dashboards')
+      }
+    
+      if(featureObject["AI Chat"]){
+        tabs.push('Datasets')
+      }
+      console.log("tabs" , tabs)
+      const [primaryActiveTab, setPrimaryActiveTab] = useState(tabs[0]);
+    // const [primaryActiveTab, setPrimaryActiveTab] = useState('Dashboards');
 
     return (
         <div className="py-8 px-10">
@@ -20,7 +34,7 @@ export default function UsersDashboardTab() {
 
             <div className="flex items-center justify-between py-2 border-b mb-2">
                 <div className="flex space-x-1 bg-gray-100 p-1 rounded-md">
-                    {['Dashboards', 'Datasets', 'Documents'].map(tab => {
+                    {tabs.map(tab => {
                         const Icon =
                             tab === 'Dashboards' ? IconLayoutDashboard :
                                 tab === 'Datasets' ? IconDatabase :

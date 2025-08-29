@@ -19,7 +19,7 @@ import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
 import Switch from '@mui/material/Switch';
 import Button from '@mui/material/Button';
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';
-
+import Select from "react-select";
 
 
 const StyledDataGrid = styled(DataGrid)({
@@ -37,6 +37,8 @@ const StyledDataGrid = styled(DataGrid)({
 
 const OrgsList = () => {
     const { selectedColor } = useTheme();
+    const [selectedFeatures, setSelectedFeatures] = useState([]);
+    const [featureOptions , setFeatureOptions] = useState([]);
     const [searchText, setSearchText] = useState('');
     const [debouncedSearchText] = useDebounce(searchText, 300); // Reduced debounce time for responsiveness
     const [show, setShow] = useState(false);
@@ -65,8 +67,17 @@ const OrgsList = () => {
         setJobTitle("");
         setDepartment("");
         setLocation("");
+        setSelectedFeatures([])
     };
-    const handleShow = () => setShow(true);
+    const handleShow =async () => {
+        setShow(true)
+        const featuresList = await axios.get(`${baseURL}/v1/features/all-features-list`);
+        console.log("featuresList", featuresList)
+
+        const options = featuresList?.data?.map((feature) => ({value: feature.featureId , label: feature.featureName , category: feature.categoryName }))
+        setFeatureOptions(options)
+
+    };
 
     const handleChangeFirstName = (event) => {
         setFirstName(event.target.value);
@@ -173,7 +184,7 @@ const OrgsList = () => {
     // }
 
     function saveInfo() {
-        if (firstName && lastName && email && companyName && jobTitle && selectedTools.length > 0) {
+        if (firstName && lastName && email && companyName && jobTitle && selectedFeatures.length > 0) {
             setFormError({});
             axios
                 .post(`${baseURL}/organizationRegistration`, {
@@ -185,7 +196,7 @@ const OrgsList = () => {
                     phone: phone ? phone : null,
                     department: department ? department : null,
                     location: location ? location : null,
-                    selectedTools: selectedTools,
+                    selectedFeatures: selectedFeatures,
                 })
                 .then(function (response) {
                     toast.success("Organization information saved successfully!");
@@ -207,8 +218,8 @@ const OrgsList = () => {
             if (!email) {
                 err.email = "Email is mandatory";
             }
-            if (!selectedTools.length > 0) {
-                err.tool = "At least one tool selection is mandatory";
+            if (!selectedFeatures.length > 0) {
+                err.tool = "At least one feature selection is mandatory";
             }
             if (!companyName) {
                 err.companyName = "Company Name is mandatory";
@@ -529,7 +540,7 @@ const OrgsList = () => {
                                         <p className="text-red-500 text-xs mt-1">{formError.location}</p>
                                     </div>
                                 </div>
-                                <div className="mt-4">
+                                {/* <div className="mt-4">
                                     <label className="text-gray-700">Select Tools <span className="text-red-500 font-bold">*</span></label>
                                     <div className="flex space-x-8 mt-2">
                                         {['PowerBI', 'DOMO', 'Tableau'].map((tool) => (
@@ -547,7 +558,23 @@ const OrgsList = () => {
                                         ))}
                                     </div>
                                     {formError.tool && <p className="text-red-500 text-xs mt-1">{formError.tool}</p>}
-                                </div>
+                                </div> */}
+                                <div className="mt-4">
+  <label className="text-gray-700">
+    Select Features <span className="text-red-500 font-bold">*</span>
+  </label>
+  <Select
+    isMulti
+    options={featureOptions}
+    value={selectedFeatures}
+    onChange={setSelectedFeatures}
+    className="mt-2"
+    placeholder="Choose features..."
+  />
+  {formError.tool && (
+    <p className="text-red-500 text-xs mt-1">{formError.tool}</p>
+  )}
+</div>
                             </form>
                         </div>
 

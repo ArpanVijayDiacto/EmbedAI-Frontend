@@ -4,7 +4,7 @@
 /* ViewDashboard.jsx – COMPLETE function  (all lines included) */
 /* ─────────────────────────────────────────────────────────── */
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useContext } from "react";
 import { useParams } from "react-router-dom";
 import { baseURL } from "../../constants";
 import { useCookies } from "react-cookie";
@@ -54,6 +54,7 @@ import { IconInfoCircle, IconX, IconPlayerPause, IconPlayerStop } from "@tabler/
 
 import { useTheme } from '../../ThemeContext.jsx';
 import { IoChevronBack } from "react-icons/io5";
+import { FeatureContext } from "../../context/FeatureContext.jsx";
 
 
 /* ─────────────────────────────────────────────────────────── */
@@ -225,7 +226,7 @@ const getChatHistory = async ({ assetId, dashboardId } = {}) => {
   }
 };
 
-
+  const featureObject = useContext(FeatureContext)
 
   useEffect(() => {
     if (!id) return;                        // safety
@@ -245,8 +246,11 @@ const getChatHistory = async ({ assetId, dashboardId } = {}) => {
         setIsAiEnabled(false);                      // hide AI if error
       }
     };
-
-    fetchAiFlag();
+    if(featureObject["AI Chat"]){
+      fetchAiFlag();
+    }else{
+      setIsAiEnabled(false)
+    }
   }, [id, token]);
 
 

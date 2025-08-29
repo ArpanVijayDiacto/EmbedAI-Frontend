@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useContext } from 'react';
 
 /* ───────────────  Import Images ─────────────── */
 import SnowflakeIcon from '../../assets/snowflake.png';
@@ -7,6 +7,7 @@ import MySQLIcon from '../../assets/mysqllogo3.png';
 import MssqlIcon from '../../assets/MsSql.png';
 import ExcelIcon from '../../assets/excel.png'
 import DatabaseIcon from '../../assets/database-icon.jpg'
+import Lakehouse from '../../assets/lakehouse.png'
 
 /* ───────────── Third-party hooks & utils ───── */
 import { useDebounce } from 'use-debounce';
@@ -47,6 +48,7 @@ import {
 } from '@tabler/icons-react';
 
 import { AiOutlineMinusCircle, AiOutlinePlusCircle } from 'react-icons/ai';
+import { FeatureContext } from '../../context/FeatureContext.jsx';
 
 const Datasets = () => {
 
@@ -190,9 +192,14 @@ const Datasets = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  
+  const featureObject = useContext(FeatureContext)
+
+  const datasetsObject = featureObject["AI Chat"]
 
   /* Platform filter (with icons) */
   const platformFilterOptions = useMemo(() => {
+    console.log("usememo called")
     const withIcon = (value, text, iconSrc) => ({
       value,
       label: (
@@ -203,14 +210,29 @@ const Datasets = () => {
       ),
       _text: text, // for optional sorting/debug
     });
+    const keyToIconMapping = {
+      'Snowflake': SnowflakeIcon,
+      'MySQL': MySQLIcon,
+      'MSSQL': MssqlIcon,
+      'Excel': ExcelIcon,
+      'Lakehouse': Lakehouse,
+      'ALL': DatabaseIcon
+    }
+    
+    const defaultValues =  Object.entries(datasetsObject).filter(([_ , value]) => value).map(([key]) => {
+      return withIcon(key , key , keyToIconMapping[key])
+    })
 
-    return [
-      withIcon('ALL', 'All platforms', DatabaseIcon),
-      withIcon('Snowflake', 'Snowflake', SnowflakeIcon),
-      withIcon('MySQL', 'MySQL', MySQLIcon),
-      withIcon('MSSQL', 'MSSQL', MssqlIcon),
-      withIcon('Excel', 'Excel', ExcelIcon),
-    ];
+    const returnValue = [withIcon('ALL', 'All platforms', DatabaseIcon) , ...defaultValues ] 
+    console.log("returnValue", returnValue)
+    return returnValue
+    // return [
+    //   withIcon('ALL', 'All platforms', DatabaseIcon),
+    //   withIcon('Snowflake', 'Snowflake', SnowflakeIcon),
+    //   withIcon('MySQL', 'MySQL', MySQLIcon),
+    //   withIcon('MSSQL', 'MSSQL', MssqlIcon),
+    //   withIcon('Excel', 'Excel', ExcelIcon),
+    // ];
   }, []);
 
   const [platformFilter, setPlatformFilter] = useState(platformFilterOptions[0]);
@@ -230,13 +252,21 @@ const Datasets = () => {
     }
   };
 
+ 
   /* ─────────────── Constants ─────────────── */
-  const tablePlatforms = [
-    { value: 'Snowflake', label: 'Snowflake' },
-    { value: 'MySQL', label: 'MySQL' },
-    { value: 'MSSQL', label: 'MSSQL' },
-    { value: 'Excel', label: 'Excel' },
-  ];
+  const tablePlatforms =  Object.entries(datasetsObject).filter(([_ , value]) => value).map(([key , value]) => {
+    return {value: key , label: key}
+  })
+
+
+  
+  
+  // [
+  //   { value: 'Snowflake', label: 'Snowflake' },
+  //   { value: 'MySQL', label: 'MySQL' },
+  //   { value: 'MSSQL', label: 'MSSQL' },
+  //   { value: 'Excel', label: 'Excel' },
+  // ];
 
   /* exact match on backend values + tolerant aliases */
   const platformIcon = (p) => {

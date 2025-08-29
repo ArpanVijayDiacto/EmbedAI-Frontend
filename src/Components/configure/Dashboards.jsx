@@ -185,7 +185,6 @@ const Dashboards = () => {
   const [formError, setFormError] = useState({});
 
   const featureObject = useContext(FeatureContext)
-  console.log("featureObject", featureObject);
 
 // Extract Embed features
 const embedFeatures = featureObject?.Embed || {};
@@ -412,8 +411,8 @@ const platformOptions = Object.entries(embedFeatures)
 
     setFormError({});
     setShow(false);
-    modalPlatformSet(flag);
-
+    setIsAiEnabled(false);
+    setSelectedAsset(null);
     setSelectedDbPlatform("");
     setIsDbPlatformLocked(false);
   };
@@ -547,17 +546,21 @@ const platformOptions = Object.entries(embedFeatures)
 
   function saveDashboardInfo() {
     const err = {};
+    console
     if (!dashboardName) err.dashboardName = "Dashboard Name is mandatory";
     if (!dashboardEmbedId)
       err.dashboardEmbedId = "Dashboard Embed Id is mandatory";
     if (isAiEnabled && !selectedDbPlatform) {
+      console.log("in selectedDbPlatform error")
       err.selectedDbPlatform = "Datasource is mandatory"
     }
     if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
+      console.log("in selectedAsset error")
       err.selectedAsset = "Asset is mandatory"
     }
 
     if (Object.keys(err).length) {
+      console.log("setting error" , err)
       setFormError(err);
       return;
     }
@@ -643,6 +646,29 @@ const platformOptions = Object.entries(embedFeatures)
   }
 
   const updateDashboard = () => {
+    const err = {};
+      if (!dashboardName) err.dashboardName = "Dashboard Name is mandatory";
+      if (!dashboardEmbedId)
+        err.dashboardEmbedId = "Dashboard Embed Id is mandatory";
+      if (!trustedAttributeColumnName)
+        err.trustedAttributeColumnName =
+          "Trusted Attribute Column Name is mandatory";
+      
+    if (isAiEnabled && !selectedDbPlatform) {
+      console.log("in selectedDbPlatform error")
+      err.selectedDbPlatform = "Datasource is mandatory"
+    }
+    if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
+      console.log("in selectedAsset error")
+      err.selectedAsset = "Asset is mandatory"
+    }
+
+    if (Object.keys(err).length) {
+      console.log("setting error" , err)
+      setFormError(err);
+      return;
+    }
+
     if (
       dashboardName &&
       dashboardEmbedId &&
@@ -679,15 +705,6 @@ const platformOptions = Object.entries(embedFeatures)
             setAction({ action: "Dashboard Edited", value: dashboardEmbedId });
           }
         });
-    } else {
-      const err = {};
-      if (!dashboardName) err.dashboardName = "Dashboard Name is mandatory";
-      if (!dashboardEmbedId)
-        err.dashboardEmbedId = "Dashboard Embed Id is mandatory";
-      if (!trustedAttributeColumnName)
-        err.trustedAttributeColumnName =
-          "Trusted Attribute Column Name is mandatory";
-      setFormError(err);
     }
   };
 
@@ -700,10 +717,19 @@ const err = {};
       if (!tableauDashboardEmbedLink)
         err.tableauDashboardEmbedLink = "Dashboard Embed Link is mandatory";
     
-      if (Object.keys(err).length) {
-        setFormError(err);
-        return;
-      }
+    if (isAiEnabled && !selectedDbPlatform) {
+      console.log("in selectedDbPlatform error")
+      err.selectedDbPlatform = "Datasource is mandatory"
+    }
+    if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
+      console.log("in selectedAsset error")
+      err.selectedAsset = "Asset is mandatory"
+    }
+    if (Object.keys(err).length) {
+      console.log("setting error" , err)
+      setFormError(err);
+      return;
+    }
     
 
     /* ─────────── Attribute / Non-attribute paths ─────────── */
@@ -776,6 +802,20 @@ const err = {};
   };
 
   const updateTableauDashboard = () => {
+    const err = {};
+    if (isAiEnabled && !selectedDbPlatform) {
+      console.log("in selectedDbPlatform error")
+      err.selectedDbPlatform = "Datasource is mandatory"
+    }
+    if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
+      console.log("in selectedAsset error")
+      err.selectedAsset = "Asset is mandatory"
+    }
+    if (Object.keys(err).length) {
+      console.log("setting error" , err)
+      setFormError(err);
+      return;
+    }
     if (
       tableauDashboardName &&
       tableauDashboardEmbedLink &&
@@ -828,7 +868,20 @@ const err = {};
       setFormError({ groupType: "Type Selection is mandatory" });
       return;
     }
-
+    const err = {};
+    if (isAiEnabled && !selectedDbPlatform) {
+      console.log("in selectedDbPlatform error")
+      err.selectedDbPlatform = "Datasource is mandatory"
+    }
+    if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
+      console.log("in selectedAsset error")
+      err.selectedAsset = "Asset is mandatory"
+    }
+    if (Object.keys(err).length) {
+      console.log("setting error" , err)
+      setFormError(err);
+      return;
+    }
     /* ---------- CLOSED-GROUP (single role) ---------- */
     if (reportType === "ClosedGroup") {
       if (powerbiDashboardName && reportId && workspaceId && dashboardRole) {
@@ -921,6 +974,21 @@ const err = {};
   }
 
   const updatePowerbiDashboard = () => {
+    const err = {};
+    if (isAiEnabled && !selectedDbPlatform) {
+      console.log("in selectedDbPlatform error")
+      err.selectedDbPlatform = "Datasource is mandatory"
+    }
+    if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
+      console.log("in selectedAsset error")
+      err.selectedAsset = "Asset is mandatory"
+    }
+
+    if (Object.keys(err).length) {
+      console.log("setting error" , err)
+      setFormError(err);
+      return;
+    }
     /* ---------- CLOSED-GROUP ---------- */
     if (isClosedGroup) {
       if (powerbiDashboardName && reportId && workspaceId && dashboardRole) {
@@ -1191,52 +1259,6 @@ const err = {};
       setExcel(file);
     });
   };
-
-  /* ──────────────────────────────  PLATFORM FLAGS  ────────────────────────── */
-  function platformVisibility(platformFlag) {
-    if (platformFlag === 1) {
-      setHasDomo(true);
-      setHasPowerBI(false);
-      setHasTableau(false);
-      setSelectedPlatform("DOMO");
-    } else if (platformFlag === 2) {
-      setHasPowerBI(true);
-      setHasDomo(false);
-      setHasTableau(false);
-      setSelectedPlatform("PowerBi");
-    } else if (platformFlag === 3) {
-      setHasPowerBI(false);
-      setHasDomo(false);
-      setHasTableau(true);
-      setSelectedPlatform("Tableau");
-    } else if (platformFlag === 4) {
-      setHasPowerBI(true);
-      setHasDomo(true);
-      setHasTableau(false);
-      setSelectedPlatform("DOMO");
-    } else if (platformFlag === 5) {
-      setHasPowerBI(false);
-      setHasDomo(true);
-      setHasTableau(true);
-      setSelectedPlatform("DOMO");
-    } else if (platformFlag === 6) {
-      setHasPowerBI(true);
-      setHasDomo(false);
-      setHasTableau(true);
-      setSelectedPlatform("PowerBi");
-    } else if (platformFlag === 7) {
-      setHasPowerBI(true);
-      setHasDomo(true);
-      setHasTableau(true);
-      setSelectedPlatform("DOMO");
-    }
-  }
-
-  function modalPlatformSet(platformFlag) {
-    if ([1, 4, 5, 7].includes(platformFlag)) setSelectedPlatform("DOMO");
-    else if ([2, 6].includes(platformFlag)) setSelectedPlatform("PowerBi");
-    else if (platformFlag === 3) setSelectedPlatform("Tableau");
-  }
 
   /* ──────────────────────────────  NAV / UI  ─────────────────────────────── */
   const viewDashboard = (dashboardId, dashboardPlatform) => {
@@ -1561,6 +1583,7 @@ const err = {};
                   placeholder="Select an Asset"
                 />
                 <p className="text-red-500 text-xs mt-1">
+                  {console.log("formError", formError)}
                   {formError.selectedAsset}
                 </p>
               </div>
