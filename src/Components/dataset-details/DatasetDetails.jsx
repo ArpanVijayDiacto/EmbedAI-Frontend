@@ -240,48 +240,7 @@ const DatasetDetails = () => {
 
                     {/* Right Section */}
                     <div className="flex items-center space-x-4">
-                        {/* <div className="flex items-center">
-                            <img
-                                className="object-cover rounded-full h-7 w-7 cursor-pointer"
-                                src={User}
-                                alt="avatar"
-                            />
-                        </div> */}
-                        <div className="relative" ref={dropdownRef}>
-                            <button
-                                className="flex items-center text-gray-600 hover:text-gray-800"
-                                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                                aria-haspopup="menu"
-                                aria-expanded={isDropdownOpen}
-                            >
-                                <IconDotsVertical size={20} />
-                            </button>
-                            {/* Dropdown menu */}
-                            <div
-                                className={`absolute right-0 top-full mt-2 w-48 py-2 origin-top-right bg-white rounded-md shadow-xl border border-gray-200 transition-all duration-300 transform z-50 ${isDropdownOpen
-                                    ? 'opacity-100 translate-y-0'
-                                    : 'opacity-0 -translate-y-2 pointer-events-none'
-                                    }`}
-                                role="menu"
-                            >
-                                <button
-                                    onClick={handleEdit}
-                                    className="flex items-center w-full px-4 py-3 text-sm text-gray-800 capitalize transition-colors duration-300 transform hover:bg-blue-50"
-                                    role="menuitem"
-                                >
-                                    <IconEdit className="w-5 h-5 mr-3" />
-                                    <span>Edit Dataset</span>
-                                </button>
-                                <button
-                                    onClick={handleDelete}
-                                    className="flex items-center w-full px-4 py-3 text-sm text-gray-800 capitalize transition-colors duration-300 transform hover:bg-red-50 hover:text-red-600"
-                                    role="menuitem"
-                                >
-                                    <IconTrash className="w-5 h-5 mr-3" />
-                                    <span>Delete Dataset</span>
-                                </button>
-                            </div>
-                        </div>
+         
                     </div>
                 </div>
             </div>

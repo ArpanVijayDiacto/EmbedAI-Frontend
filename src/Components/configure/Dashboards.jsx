@@ -249,7 +249,7 @@ const platformOptions = Object.entries(embedFeatures)
         }));
         setUserList(userOptions);
       })
-      .catch(() => {});
+      .catch(() => { });
   }
   const CustomOption = (props) => {
     const { isSelected, isFocused, data } = props;
@@ -276,11 +276,10 @@ const platformOptions = Object.entries(embedFeatures)
       <components.Option {...props}>
         <div
           className={`flex items-center p-2 rounded-lg border transition-all 
-          ${
-            isSelected
+          ${isSelected
               ? "bg-blue-50 border-blue-400"
               : "bg-white border-gray-200"
-          }
+            }
           ${isFocused && !isSelected ? "bg-gray-50 border-gray-300" : ""}
         `}
         >
@@ -332,7 +331,7 @@ const platformOptions = Object.entries(embedFeatures)
   };
 
   const fetchRelatedAssets = async (platform) => {
-    
+
     const fetchAssetsResult = await axios.post(
       `${baseURL}/getAssetsByDatasource`,
       {
@@ -362,10 +361,29 @@ const platformOptions = Object.entries(embedFeatures)
     setSelectedAsset(option);
   };
 
+  // function getDashboards() {
+  //   axios
+  //     .get(`${baseURL}/getDashboardsById`)
+  //     .then((response) => {
+  //       const dashboards = response.data.dashboards;
+  //       setDashboards(dashboards);
+  //       setFilteredDashboards(dashboards);
+
+  //       const dashboardOptions = dashboards.map((d) => ({
+  //         value: d.id,
+  //         label: d.dashboard_name,
+  //       }));
+  //       setDashboardList(dashboardOptions);
+  //     })
+  //     .catch(() => {});
+  // }
+
   function getDashboards() {
     axios
       .get(`${baseURL}/getDashboardsById`)
       .then((response) => {
+        // Add a console.log here to see the response
+        console.log('API Response:', response.data);
         const dashboards = response.data.dashboards;
         setDashboards(dashboards);
         setFilteredDashboards(dashboards);
@@ -376,7 +394,10 @@ const platformOptions = Object.entries(embedFeatures)
         }));
         setDashboardList(dashboardOptions);
       })
-      .catch(() => {});
+      .catch((error) => {
+        // Add a console.log here to see any errors
+        console.log('API Error:', error);
+      });
   }
 
   /* ──────────────────────────────  MODAL CONTROL  ─────────────────────────── */
@@ -540,7 +561,7 @@ const platformOptions = Object.entries(embedFeatures)
 
     return {
       databasePlatform: platform,
-      assetId: selectedAsset.value ,
+      assetId: selectedAsset.value,
     };
   }
 
@@ -554,8 +575,7 @@ const platformOptions = Object.entries(embedFeatures)
       console.log("in selectedDbPlatform error")
       err.selectedDbPlatform = "Datasource is mandatory"
     }
-    if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
-      console.log("in selectedAsset error")
+    if (isAiEnabled && selectedDbPlatform && !selectedAsset) {
       err.selectedAsset = "Asset is mandatory"
     }
 
@@ -1071,7 +1091,7 @@ const err = {};
   /* ──────────────────────────────  EDIT DASHBOARD  ───────────────────────────────── */
 
   const editDashboard = async (dashboard) => {
-    
+
     /* 1. RESET */
     setSelectedDbPlatform("");
     setIsDbPlatformLocked(false);
@@ -1080,7 +1100,7 @@ const err = {};
     const { data } = await axios.get(
       `${baseURL}/getDatasetInfoById/${dashboard.id}`
     );
-    console.log("data" , data)
+    console.log("data", data)
 
     /* 3. AI FLAG */
     const aiFlag = data.is_ai_enabled;
@@ -1090,7 +1110,7 @@ const err = {};
     setIsDashboardEdit(true);
     setDashboardEditId(dashboard.id);
 
-   
+
 
     /* ───────── DOMO ───────── */
     if (dashboard.dashboard_platform_flag === 0) {
@@ -1335,10 +1355,10 @@ const err = {};
             params.value === 1
               ? powerbiLogo
               : params.value === 0
-              ? domoLogo
-              : params.value === 2
-              ? tableauLogo
-              : ""
+                ? domoLogo
+                : params.value === 2
+                  ? tableauLogo
+                  : ""
           }
           alt="dashboard_platform_flag"
         />
@@ -1427,8 +1447,8 @@ const err = {};
         a.dashboard_name < b.dashboard_name
           ? -1
           : a.dashboard_name > b.dashboard_name
-          ? 1
-          : 0
+            ? 1
+            : 0
       )
       .map((dashboard, index) => ({
         id: dashboard.id,
@@ -1636,11 +1656,10 @@ const err = {};
               <button
                 role="tab"
                 type="button"
-                className={`flex items-center h-8 px-3 font-medium rounded-lg outline-none focus:ring-2 focus:ring-transparent focus:ring-inset ${
-                  viewTab === "grid"
+                className={`flex items-center h-8 px-3 font-medium rounded-lg outline-none focus:ring-2 focus:ring-transparent focus:ring-inset ${viewTab === "grid"
                     ? `text-${selectedColor}-500 shadow bg-white`
                     : "hover:text-gray-800"
-                }`}
+                  }`}
                 aria-selected={viewTab === "grid"}
                 onClick={() => handleViewClick("grid")}
               >
@@ -1650,11 +1669,10 @@ const err = {};
               <button
                 role="tab"
                 type="button"
-                className={`flex items-center h-8 px-3 font-medium rounded-lg outline-none focus:ring-2 focus:ring-transparent focus:ring-inset ${
-                  viewTab === "tabular"
+                className={`flex items-center h-8 px-3 font-medium rounded-lg outline-none focus:ring-2 focus:ring-transparent focus:ring-inset ${viewTab === "tabular"
                     ? `text-${selectedColor}-500 shadow bg-white`
                     : "hover:text-gray-800"
-                }`}
+                  }`}
                 aria-selected={viewTab === "tabular"}
                 onClick={() => handleViewClick("tabular")}
               >
@@ -1707,19 +1725,19 @@ const err = {};
                                 dashboard.dashboard_platform_flag === 1
                                   ? powerbiLogo
                                   : dashboard.dashboard_platform_flag === 0
-                                  ? domoLogo
-                                  : dashboard.dashboard_platform_flag === 2
-                                  ? tableauLogo
-                                  : ""
+                                    ? domoLogo
+                                    : dashboard.dashboard_platform_flag === 2
+                                      ? tableauLogo
+                                      : ""
                               }
                               alt={
                                 dashboard.dashboard_platform_flag === 1
                                   ? "PowerBI"
                                   : dashboard.dashboard_platform_flag === 0
-                                  ? "DOMO"
-                                  : dashboard.dashboard_platform_flag === 2
-                                  ? "Tableau"
-                                  : "Dashboard"
+                                    ? "DOMO"
+                                    : dashboard.dashboard_platform_flag === 2
+                                      ? "Tableau"
+                                      : "Dashboard"
                               }
                               className="w-6 h-6 object-contain"
                             />
@@ -1729,10 +1747,10 @@ const err = {};
                               {dashboard.dashboard_platform_flag === 1
                                 ? "PowerBI"
                                 : dashboard.dashboard_platform_flag === 0
-                                ? "DOMO"
-                                : dashboard.dashboard_platform_flag === 2
-                                ? "Tableau"
-                                : "Unknown Platform"}
+                                  ? "DOMO"
+                                  : dashboard.dashboard_platform_flag === 2
+                                    ? "Tableau"
+                                    : "Unknown Platform"}
                             </h3>
                             <p className="text-xs text-gray-500">Dashboard</p>
                           </div>
@@ -1862,11 +1880,11 @@ const err = {};
               // checkboxSelection
               disableSelectionOnClick
               disableRowSelectionOnClick
-              // onRowSelectionModelChange={(newSelectionModel) => {
-              //   // Update the selectedDashboards state
-              //   setSelectedDashboards(newSelectionModel);
-              // }}
-              // selectionModel={selectedDashboards}
+            // onRowSelectionModelChange={(newSelectionModel) => {
+            //   // Update the selectedDashboards state
+            //   setSelectedDashboards(newSelectionModel);
+            // }}
+            // selectionModel={selectedDashboards}
             />
           </div>
         )}

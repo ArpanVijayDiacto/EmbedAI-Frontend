@@ -16,6 +16,7 @@ import * as XLSX from "xlsx";
 import { useNavigate } from "react-router-dom";
 import { FiTrash2 } from "react-icons/fi";
 import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
+import { Switch } from '@mui/material';
 
 
 const StyledDataGrid = styled(DataGrid)({
@@ -47,6 +48,18 @@ const ManageUsers = () => {
   const [debouncedSearchText] = useDebounce(searchText, 300); // Reduced debounce time for responsiveness
   const [anchorEl, setAnchorEl] = useState(null);
   const [currentRow, setCurrentRow] = useState(null);
+
+  const [userAIStatus, setUserAIStatus] = useState({});
+
+  // ✅ INIT from full users list; supports ai_enable or ai_enabled
+  useEffect(() => {
+    const initial = {};
+    users.forEach(u => {
+      initial[u.id] = Boolean(u.ai_enable ?? u.ai_enabled ?? false);
+    });
+    setUserAIStatus(initial);
+  }, [users]);
+
 
   const decoded = jwt_decode(localStorage.getItem("auth"));
   const loggedInUserId = decoded.adminId;
@@ -344,39 +357,39 @@ const ManageUsers = () => {
 
   function deleteUsers() {
     const deletePromises = deleteUserObj.map(userObject =>
-        axios.delete(`${baseURL}/deleteUser/${userObject.id}/${userObject.role}`)
-            .then(() =>
-                axios.post(`${baseURL}/logAdminEvent`, {
-                    eventType: "user deleted",
-                    info: `userName = ${userObject.first_name} ${userObject.last_name}`,
-                })
-            )
+      axios.delete(`${baseURL}/deleteUser/${userObject.id}/${userObject.role}`)
+        .then(() =>
+          axios.post(`${baseURL}/logAdminEvent`, {
+            eventType: "user deleted",
+            info: `userName = ${userObject.first_name} ${userObject.last_name}`,
+          })
+        )
     );
 
     Promise.all(deletePromises)
-        .then(() => {
-            getAllUsers();
-            setFormError({});
-            setDeleteModalShow(false);
-            setDeleteUserObj([]);
-            
-            if (deleteUserObj.length === 1) {
-                toast.success(`User ${deleteUserObj[0].first_name} ${deleteUserObj[0].last_name} has been successfully deleted.`);
-            } else {
-                toast.success(`${deleteUserObj.length} users have been successfully deleted.`);
-            }
-        })
-        .catch((error) => {
-            console.error('Error deleting users:', error);
-            
-            if (deleteUserObj.length === 1) {
-                toast.error(`Failed to delete user ${deleteUserObj[0].first_name} ${deleteUserObj[0].last_name}. Please try again.`);
-            } else {
-                toast.error(`Failed to delete users. Please try again.`);
-            }
-        });
-}
- 
+      .then(() => {
+        getAllUsers();
+        setFormError({});
+        setDeleteModalShow(false);
+        setDeleteUserObj([]);
+
+        if (deleteUserObj.length === 1) {
+          toast.success(`User ${deleteUserObj[0].first_name} ${deleteUserObj[0].last_name} has been successfully deleted.`);
+        } else {
+          toast.success(`${deleteUserObj.length} users have been successfully deleted.`);
+        }
+      })
+      .catch((error) => {
+        console.error('Error deleting users:', error);
+
+        if (deleteUserObj.length === 1) {
+          toast.error(`Failed to delete user ${deleteUserObj[0].first_name} ${deleteUserObj[0].last_name}. Please try again.`);
+        } else {
+          toast.error(`Failed to delete users. Please try again.`);
+        }
+      });
+  }
+
 
   const handleDeleteUserClick = (ids) => {
     const idsArray = Array.isArray(ids) ? ids : [ids];
@@ -434,11 +447,8 @@ const ManageUsers = () => {
     navigate("/dashboard/settings/manage-users/edit-users/" + userId);
   };
 
-  // const handleDeleteUserClick = (id) => {
-  //   const foundUser = users.find((user) => user.id === id);
-  //   setDeleteUserObj(foundUser);
-  //   setDeleteModalShow(true);
-  // };
+
+
 
   const columns = [
     { field: 'number', headerName: 'Id', width: 70, align: 'left', headerAlign: 'left' },
@@ -447,6 +457,24 @@ const ManageUsers = () => {
     { field: 'department', headerName: 'Department', flex: 1 },
     { field: 'location', headerName: 'Location', flex: 1 },
     { field: 'dashboards', headerName: 'Dashboards', type: 'number', flex: 1, align: 'left', headerAlign: 'left' },
+    {
+      field: 'aiEnabled',
+      headerName: 'AI Enable',
+      width: 120,
+      align: 'center',
+      headerAlign: 'center',
+      type: 'boolean',
+      renderCell: (params) => (
+        <Switch
+          checked={params.value}
+          onChange={(event) =>
+            handleAIToggle(params.row.orgId, params.row.id, event.target.checked) // ← send orgId + userId
+          }
+          color="primary"
+          size="small"
+        />
+      ),
+    },
     {
       field: 'actions',
       headerName: 'Actions',
@@ -485,14 +513,41 @@ const ManageUsers = () => {
 
   const rows = filteredUsers.map((user, index) => ({
     id: user.id,
+    orgId: user.organisation_id,              // ← add this
     number: index + 1,
     user: `${user.first_name} ${user.last_name}`,
     role: user.role === 2 ? 'User' : 'Admin',
-    department: user.department ? user.department : "N/A",
-    location: user.location ? user.location : "N/A",
-    dashboards: user.count == null ? 0 : user.count, // Assuming there is a dashboards_count field in the response
+    department: user.department ?? "N/A",
+    location: user.location ?? "N/A",
+    dashboards: user.count ?? 0,
+    aiEnabled: userAIStatus[user.id] ?? Boolean(user.ai_enable ?? user.ai_enabled ?? false),
   }));
 
+  // Handler function for AI toggle (add this to your component)
+  const handleAIToggle = async (orgId, userId, isEnabled) => {
+    // Optimistic UI
+    setUserAIStatus(prev => ({ ...prev, [userId]: isEnabled }));
+
+    try {
+      const { data } = await axios.put(
+        `${baseURL}/v1/features/admin/${orgId}/${userId}/toggle-ai`
+      );
+
+      // Sync with server’s truth
+      setUserAIStatus(prev => ({ ...prev, [userId]: Boolean(data.enabled) }));
+      if (data?.message) {
+        toast.success(data.message);
+      } else {
+        toast.success(`AI ${data.enabled ? 'enabled' : 'disabled'} successfully`);
+      }
+    } catch (err) {
+      // Revert on failure
+      setUserAIStatus(prev => ({ ...prev, [userId]: !isEnabled }));
+      toast.error('Failed to update AI status. Please try again.');
+      console.error('toggle-ai error:', err);
+    }
+  };
+  
   return (
     <div className="py-8 px-10">
       <label className="px-3 text-2xl text-gray-900 capitalize font-medium">
@@ -553,7 +608,7 @@ const ManageUsers = () => {
           initialState={{
             pagination: { paginationModel: { pageSize: 100 } },
           }}
-          pageSizeOptions={[50,100]}
+          pageSizeOptions={[50, 100]}
           autoHeight
           checkboxSelection
           disableSelectionOnClick

@@ -59,7 +59,7 @@ export default function UsersDashboardTab() {
             {/* ---- TAB BODY ---- */}
             {primaryActiveTab === 'Dashboards' && <UsersDashboards />}
             {primaryActiveTab === 'Datasets' && <UsersDatasets />}
-            {primaryActiveTab === 'Documents' && <UsersDocuments />}
+            {/* {primaryActiveTab === 'Documents' && <UsersDocuments />} */}
         </div>
     );
 }

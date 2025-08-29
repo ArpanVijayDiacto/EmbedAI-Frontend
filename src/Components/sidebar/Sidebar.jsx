@@ -397,6 +397,12 @@ const Sidebar = ({ reRenderSidebar }) => {
         path.startsWith(route)
       );
       setActiveSubTab(match ? match[1] : "");
+    }
+    // else if (path.startsWith("/dashboard/view-dashboard")) {
+    else if (path === "/dashboard/user-assets") {
+      // Users landing page: show 'Assets' as the selected secondary item
+      setActiveTab("dashboard");
+      setActiveSubTab("Assets");
     } else if (path.startsWith("/dashboard/view-dashboard")) {
       setActiveTab("dashboard");
       setActiveSubTab(path.split("/").slice(2, 5).join("/"));
@@ -479,8 +485,17 @@ const Sidebar = ({ reRenderSidebar }) => {
                 key={item.id}
                 onClick={() => {
                   setActiveTab(item.id);
-                  if (item.id === "analytics")
+                  // if (item.id === "analytics")
+                  //   navigate("/dashboard/view-analytics-dashboard");
+
+                  // For USERS (role 2), Dashboard icon should land on user-assets
+                  if (item.id === "dashboard" && currentRole === ROLES.USER) {
+                    navigate("/dashboard/user-assets");
+                  } else if (item.id === "analytics") {
+                    // (kept for completeness even though analytics isn't in primaryMenu)
                     navigate("/dashboard/view-analytics-dashboard");
+                  }
+
 
                   if (!isSecondarySidebarOpen) setIsSecondarySidebarOpen(true);
                 }}
@@ -556,8 +571,17 @@ const Sidebar = ({ reRenderSidebar }) => {
                 </div>
               )}
 
+            {/* <nav className="mt-5 -mx-3 space-y-3">
+              {secondarySidebarContent[activeTab] */}
             <nav className="mt-5 -mx-3 space-y-3">
-              {secondarySidebarContent[activeTab]
+              {(
+                // For users on /dashboard/user-assets, show a single 'Assets' item
+                activeTab === "dashboard" &&
+                  currentRole === ROLES.USER &&
+                  locationName.pathname.toLowerCase() === "/dashboard/user-assets"
+                  ? [{ label: "Assets", icon: MdOutlineDashboardCustomize, description: "Your assigned assets." }]
+                  : secondarySidebarContent[activeTab]
+              )
                 .filter(
                   (item) =>
                     item.label
@@ -901,8 +925,13 @@ const ProfileSection = ({
 
 const SidebarItem = ({ activeTab, activeSubTab, item, selectedColor }) => {
   const isDash = activeTab === "dashboard";
+  // const linkTo = isDash
+  //   ? `/dashboard/view-dashboard/${item.value}/${item.key}`
   const linkTo = isDash
-    ? `/dashboard/view-dashboard/${item.value}/${item.key}`
+    ? // 'Assets' stub routes back to /dashboard/user-assets
+    (item.label === "Assets" || item.value == null || item.key == null)
+      ? "/dashboard/user-assets"
+      : `/dashboard/view-dashboard/${item.value}/${item.key}`
     : activeTab === "settings"
       ? `/dashboard/settings/${item.label.toLowerCase().replace(/ /g, "-")}`
       : activeTab === "about"
@@ -911,8 +940,12 @@ const SidebarItem = ({ activeTab, activeSubTab, item, selectedColor }) => {
           ? "/dashboard/orgs"
           : "/dashboard/view-analytics-dashboard";
 
+  // const active = isDash
+  //   ? activeSubTab === `view-dashboard/${item.value}/${item.key}`
   const active = isDash
-    ? activeSubTab === `view-dashboard/${item.value}/${item.key}`
+    ? (item.label === "Assets"
+      ? activeSubTab === "Assets"
+      : activeSubTab === `view-dashboard/${item.value}/${item.key}`)
     : activeSubTab === item.label ||
     (activeTab === "about" && activeSubTab === "About");
 

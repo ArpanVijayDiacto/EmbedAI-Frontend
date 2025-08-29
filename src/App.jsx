@@ -1,6 +1,7 @@
 import { React, useState } from 'react';
 import './App.css'
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import jwt_decode from 'jwt-decode';
 import axios from 'axios';
 import { useCookies } from "react-cookie";
 import { SnackbarProvider } from 'notistack';
@@ -102,6 +103,18 @@ const [sessionExpired, setSessionExpired] = useState(false);
               </ProtectedRoute>
             }
           >
+            {/* Users (role===2) landing: /dashboard -> /dashboard/user-assets */}
+            <Route
+              index
+              element={(() => {
+                try {
+                  const role = jwt_decode(localStorage.getItem("auth"))?.role;
+                  return role === 2 ? <Navigate to="user-assets" replace /> : null;
+                } catch {
+                  return null;
+                }
+              })()}
+            />
             <Route path="settings/branding" element={<Branding />} />
             <Route path="settings/configure" element={<Configure />} />
             <Route path="settings/manage-users" element={<ManageUsers />} />
@@ -112,7 +125,8 @@ const [sessionExpired, setSessionExpired] = useState(false);
             <Route path="settings/add-assets" element={<DashboardTab />} />
             <Route path="view-dashboard/:id/:dashboardPlatform" element={<ViewDashboard />} />
             <Route path="about" element={<About />} />
-            <Route path="user-dashboard" element={<UsersDashboardTab />} />
+            {/* <Route path="user-dashboard" element={<UsersDashboardTab />} /> */}
+            <Route path="user-assets" element={<UsersDashboardTab />} />
             <Route path="orgs" element={<OrgsList />} />
             <Route path="orgs/:orgId" element={<OrgEdit />} />
             <Route

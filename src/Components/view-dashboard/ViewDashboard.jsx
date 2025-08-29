@@ -20,6 +20,8 @@ import Profile from "../../assets/man.png";
 import Robot from "../../assets/robot.png";
 import { LuSend } from "react-icons/lu";
 
+import { useNavigate } from 'react-router-dom';
+
 import {
   FiMinus,
   FiPlus,
@@ -50,7 +52,7 @@ import { TbMicrophoneOff } from "react-icons/tb";
 import VisualizationComponent from "./VisualizationComponent";
 import { Tooltip } from "@mui/material";
 // import { IconInfoCircle, IconX } from "@tabler/icons-react";
-import { IconInfoCircle, IconX, IconPlayerPause, IconPlayerStop } from "@tabler/icons-react";
+import { IconInfoCircle, IconX, IconPlayerPause, IconPlayerStop, IconArrowLeft } from "@tabler/icons-react";
 
 import { useTheme } from '../../ThemeContext.jsx';
 import { IoChevronBack } from "react-icons/io5";
@@ -66,6 +68,8 @@ const ViewDashboard = () => {
   const token = localStorage.getItem("auth");
   const decoded = token ? jwt_decode(token) : null;
   const { id, dashboardPlatform } = useParams();
+
+  const navigate = useNavigate();
 
   const [loadingDashboard, setLoadingDashboard] = useState(false);
   // const [chartsLoading, setChartsLoading] = useState(false);
@@ -200,31 +204,31 @@ const ViewDashboard = () => {
   // };
 
   /* ── helper to fetch chat history ── */
-const getChatHistory = async ({ assetId, dashboardId } = {}) => {
-  // don’t call the backend without a filter (it would 400)
-  if (assetId == null && dashboardId == null) return;
+  const getChatHistory = async ({ assetId, dashboardId } = {}) => {
+    // don’t call the backend without a filter (it would 400)
+    if (assetId == null && dashboardId == null) return;
 
-  try {
-    const params = { userId: decoded?.adminId };
+    try {
+      const params = { userId: decoded?.adminId };
 
-    // assetId can be an array, a primitive, or an { value } object
-    if (Array.isArray(assetId)) {
-      params.assetId = assetId.join(',');          // [50,51,52] -> "50,51,52"
-    } else if (assetId !== undefined && assetId !== null && assetId !== '') {
-      params.assetId = (assetId?.value ?? assetId); // {value:50} or 50 -> 50
+      // assetId can be an array, a primitive, or an { value } object
+      if (Array.isArray(assetId)) {
+        params.assetId = assetId.join(',');          // [50,51,52] -> "50,51,52"
+      } else if (assetId !== undefined && assetId !== null && assetId !== '') {
+        params.assetId = (assetId?.value ?? assetId); // {value:50} or 50 -> 50
+      }
+
+      // dashboardId can be a primitive or { value }
+      if (dashboardId !== undefined && dashboardId !== null && dashboardId !== '') {
+        params.dashboardId = (dashboardId?.value ?? dashboardId); // {value:7} or 7 -> 7
+      }
+
+      const { data } = await axios.get(`${baseURL}/getChatHistory`, { params });
+      setChatHistory(data.history || []);
+    } catch (err) {
+      console.error("Error fetching chat history:", err);
     }
-
-    // dashboardId can be a primitive or { value }
-    if (dashboardId !== undefined && dashboardId !== null && dashboardId !== '') {
-      params.dashboardId = (dashboardId?.value ?? dashboardId); // {value:7} or 7 -> 7
-    }
-
-    const { data } = await axios.get(`${baseURL}/getChatHistory`, { params });
-    setChatHistory(data.history || []);
-  } catch (err) {
-    console.error("Error fetching chat history:", err);
-  }
-};
+  };
 
   const featureObject = useContext(FeatureContext)
 
@@ -256,13 +260,13 @@ const getChatHistory = async ({ assetId, dashboardId } = {}) => {
 
 
 
-useEffect(() => {
-  if (!id) return;
-  if (showHistory) {
-    // fetch for this dashboard when drawer opens
-    getChatHistory({ dashboardId: id });
-  }
-}, [showHistory, id]);
+  useEffect(() => {
+    if (!id) return;
+    if (showHistory) {
+      // fetch for this dashboard when drawer opens
+      getChatHistory({ dashboardId: id });
+    }
+  }, [showHistory, id]);
 
   /* memo‑ised filtered list */
   const filteredHistory = React.useMemo(
@@ -1389,37 +1393,37 @@ useEffect(() => {
 
 
   const handleSaveQuery = async (messageId, dataForCard) => {
-  const sql = dataForCard?.query?.trim();
-  const title = dataForCard?.question?.trim();
+    const sql = dataForCard?.query?.trim();
+    const title = dataForCard?.question?.trim();
 
-  if (!sql) return;                                 // nothing to save
-  if (savingByMessage[messageId]) return;           // already saving
-  if (savedByMessage[messageId]) return;            // already saved locally
-  if (savedQueriesSet.has(sql)) {                   // already saved on server
-    setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
-    return;
-  }
+    if (!sql) return;                                 // nothing to save
+    if (savingByMessage[messageId]) return;           // already saving
+    if (savedByMessage[messageId]) return;            // already saved locally
+    if (savedQueriesSet.has(sql)) {                   // already saved on server
+      setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
+      return;
+    }
 
-  setSavingByMessage(prev => ({ ...prev, [messageId]: true }));
+    setSavingByMessage(prev => ({ ...prev, [messageId]: true }));
 
-  try {
-    await axios.post(`${baseURL}/saveQuery`, {
-      userDetails: { adminId: decoded?.adminId },
-      dashboardId: id,
-      question: title,
-      query: sql,
-    });
+    try {
+      await axios.post(`${baseURL}/saveQuery`, {
+        userDetails: { adminId: decoded?.adminId },
+        dashboardId: id,
+        question: title,
+        query: sql,
+      });
 
-    setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
+      setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
 
-    // refresh the authoritative, filtered history from the server
-    await getChatHistory({ dashboardId: id });
-  } catch (err) {
-    console.error("Error saving query:", err);
-  } finally {
-    setSavingByMessage(prev => ({ ...prev, [messageId]: false }));
-  }
-};
+      // refresh the authoritative, filtered history from the server
+      await getChatHistory({ dashboardId: id });
+    } catch (err) {
+      console.error("Error saving query:", err);
+    } finally {
+      setSavingByMessage(prev => ({ ...prev, [messageId]: false }));
+    }
+  };
 
 
 
@@ -1505,553 +1509,513 @@ useEffect(() => {
   const historySide = showHistory && panel.isMaximized && isWide;   // case 2
 
   return (
-    <div className="flex flex-col h-full relative py-8 px-10">
+    <div className="flex flex-col h-full relative ">
 
-      {/* <div className="flex justify-between items-center">
-        <button className={`bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-bold py-1 px-2 rounded flex items-center gap-1 text-sm`}>
-          <IoChevronBack />
-          Back
+      {/* Fixed Top Navigation Bar */}
+     {/* Fixed Top Navigation Bar */}
+<div className="bg-white border-b border-gray-200 px-6 py-4 flex-shrink-0 relative z-40">
+  <div className="flex items-center justify-between">
+    {/* Left Section */}
+    <div className="flex items-center space-x-4">
+      <button
+        className="flex items-center text-gray-600 hover:text-gray-800"
+       onClick={() => navigate('/dashboard/settings/add-assets')}
+        aria-label="Go back"
+      >
+        <IconArrowLeft size={20} className="mr-1" />
+      </button>
+      <div className="h-7 w-px bg-gray-300"></div>
+      <div className="flex items-center space-x-2 text-gray-600 text-sm">
+        <span>Dashboard name</span>
+      </div>
+    </div>
+
+    {/* Right Section */}
+    <div className="flex items-center space-x-3">
+      {/* Zoom Controls Group */}
+      <div className="flex items-center bg-gray-50 border border-gray-200 rounded-lg p-1">
+        <button
+          onClick={zoomOut}
+          className="p-2 hover:bg-white hover:shadow-sm rounded-md transition-all duration-150"
+        >
+          <FiMinus className="text-gray-600 w-4 h-4" />
         </button>
-
-      </div> */}
-      {/* ───── toolbar row ───── */}
-      <div className="flex justify-end items-center space-x-4">
-        {/* zoom & fullscreen */}
-        <div className="flex items-center space-x-6 bg-white p-1.5 rounded-md shadow w-auto">
-          <div className="flex items-center space-x-1 border-r pr-2">
-            <button
-              onClick={zoomOut}
-              className="p-1.5 hover:bg-gray-100 rounded"
-            >
-              <FiMinus className="text-gray-500 w-4 h-4" />
-            </button>
-            <span className="text-gray-700 text-sm">
-              {Math.round(zoomLevel * 100)}%
-            </span>
-            <button
-              onClick={zoomIn}
-              className="p-1.5 hover:bg-gray-100 rounded"
-            >
-              <FiPlus className="text-gray-500 w-4 h-4" />
-            </button>
-          </div>
-          <button
-            onClick={resetZoom}
-            className="p-1.5 hover:bg-gray-100 rounded"
-          >
-            <TfiArrowsHorizontal className="text-gray-500 w-4 h-4" />
-          </button>
-          <button
-            onClick={toggleFullscreen}
-            className="p-1.5 hover:bg-gray-100 rounded"
-          >
-            <IoIosExpand className="text-gray-500 w-4 h-4" />
-          </button>
+        <div className="px-3 py-2 text-sm font-medium text-gray-700 min-w-[60px] text-center">
+          {Math.round(zoomLevel * 100)}%
         </div>
+        <button
+          onClick={zoomIn}
+          className="p-2 hover:bg-white hover:shadow-sm rounded-md transition-all duration-150"
+        >
+          <FiPlus className="text-gray-600 w-4 h-4" />
+        </button>
+      </div>
 
-        {/* ask‑AI button / panel */}
-        <div ref={aiWrapperRef} className="relative">
-          {/* <button
-            className="p-2 bg-blue-500 text-white rounded-md shadow font-medium hover:bg-blue-600"
-            onClick={openPanel}
-          >
-            Ask AI
-          </button> */}
+      {/* Action Controls Group */}
+      <div className="flex items-center space-x-2">
+        <button
+          onClick={resetZoom}
+          className="p-2.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all duration-150 group"
+          title="Reset Zoom"
+        >
+          <TfiArrowsHorizontal className="text-gray-600 group-hover:text-gray-800 w-4 h-4" />
+        </button>
+        <button
+          onClick={toggleFullscreen}
+          className="p-2.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all duration-150 group"
+          title="Toggle Fullscreen"
+        >
+          <IoIosExpand className="text-gray-600 group-hover:text-gray-800 w-4 h-4" />
+        </button>
+      </div>
 
-          {isAiEnabled && (
-            <Tooltip title="Beta version" arrow>
-              <button
-                onClick={openPanel}
-                className="
-        relative flex items-center space-x-3
-        bg-gradient-to-r from-blue-700 via-blue-500 to-purple-600
-        text-white font-bold py-2 px-5 rounded-md
-        shadow shadow-blue-700/40
-        hover:from-purple-600 hover:via-blue-500 hover:to-blue-700
-        hover:scale-105
-        transition-transform duration-300 ease-in-out
-        focus:outline-none
-        overflow-hidden
-      "
-              >
-                <img src={Robot} alt="Robot icon" className="w-6 h-6" />
-                <span>AI</span>
-              </button>
-            </Tooltip>
-          )}
-
-
-          {panel.isOpen && (
-            <Resizable
-              /* no handles while maximised / minimised */
-              enable={panel.isMaximized || panel.isMinimized ? false : undefined}
-
-              /* controlled size for every mode so css transition can animate */
-              size={
-                panel.isMaximized
-                  ? { width: "100%", height: "100%" }
-                  : panel.isMinimized
-                    ? { width: panel.last.width, height: HEADER_HEIGHT }
-                    : { width: panel.last.width, height: panel.last.height }
-              }
-
-              /* when minimised allow tiny height */
-              minWidth={panel.isMinimized ? 120 : 300}
-              minHeight={panel.isMinimized ? HEADER_HEIGHT : 200}
-              maxWidth="100vw"
-              // maxHeight="100vh"
-              maxHeight={panel.isMaximized ? "100vh" : "95vh"}
-              ref={aiPanelRef}
-              style={styleFromState()}
-
-              onResizeStop={(e, dir, ref) => {
-                if (panel.isMaximized || panel.isMinimized) return;
-
-                const rect = ref.getBoundingClientRect();
-                const safeHeight = Math.min(rect.height, window.innerHeight * 0.95);     // new box
-                setPanel((p) => ({
-                  ...p,
-                  last: {
-                    width: rect.width,
-                    // height: rect.height,
-                    height: safeHeight,
-                    ...toBottomRight(rect)                       // ⬅ keep anchor
-                  }
-                }));
-              }}
-              className={`bg-white border rounded shadow-md flex flex-col transition-all duration-300 ease-in-out
-                                          ${panel.isMinimized ? "overflow-hidden" : ""}`}
+      {/* AI Panel */}
+      <div ref={aiWrapperRef} className="relative">
+        {isAiEnabled && (
+          <Tooltip title="Beta version" arrow>
+            <button
+              onClick={openPanel}
+              className="
+                relative flex items-center space-x-2.5
+                bg-gradient-to-r from-indigo-600 via-blue-600 to-purple-600
+                text-white font-semibold py-2.5 px-4 rounded-lg
+                shadow-lg shadow-indigo-500/25
+                hover:shadow-xl hover:shadow-indigo-500/30
+                hover:-translate-y-0.5
+                transition-all duration-200 ease-out
+                focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2
+                border border-indigo-500/20
+              "
             >
-              {/* header */}
-              <div className="sticky top-0 bg-gradient-app text-white flex items-center justify-between px-4 py-2 border-b">
-                <h2 className="text-lg font-semibold py-2">AI Assistance</h2>
-                <div className="flex items-center space-x-2">
-                  <div className="flex items-center space-x-1 border-r-white border-r pr-2">
+              <div className="relative">
+                <img src={Robot} alt="Robot icon" className="w-5 h-5" />
+                <div className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+              </div>
+              <span className="text-sm">AI </span>
+            </button>
+          </Tooltip>
+        )}
+
+        {panel.isOpen && (
+          <Resizable
+            /* no handles while maximised / minimised */
+            enable={panel.isMaximized || panel.isMinimized ? false : undefined}
+
+            /* controlled size for every mode so css transition can animate */
+            size={
+              panel.isMaximized
+                ? { width: "100%", height: "100%" }
+                : panel.isMinimized
+                  ? { width: panel.last.width, height: HEADER_HEIGHT }
+                  : { width: panel.last.width, height: panel.last.height }
+            }
+
+            /* when minimised allow tiny height */
+            minWidth={panel.isMinimized ? 120 : 300}
+            minHeight={panel.isMinimized ? HEADER_HEIGHT : 200}
+            maxWidth="100vw"
+            maxHeight={panel.isMaximized ? "100vh" : "95vh"}
+            ref={aiPanelRef}
+            style={styleFromState()}
+
+            onResizeStop={(e, dir, ref) => {
+              if (panel.isMaximized || panel.isMinimized) return;
+
+              const rect = ref.getBoundingClientRect();
+              const safeHeight = Math.min(rect.height, window.innerHeight * 0.95);
+              setPanel((p) => ({
+                ...p,
+                last: {
+                  width: rect.width,
+                  height: safeHeight,
+                  ...toBottomRight(rect)
+                }
+              }));
+            }}
+            className={`bg-white border border-gray-300 rounded-xl shadow-2xl flex flex-col transition-all duration-300 ease-in-out
+                      ${panel.isMinimized ? "overflow-hidden" : ""}`}
+          >
+            {/* header */}
+            <div className="sticky top-0 bg-gradient-to-r from-indigo-600 via-blue-600 to-purple-600 text-white flex items-center justify-between px-4 py-3 border-b rounded-t-xl">
+              <h2 className="text-lg font-semibold">AI Assistance</h2>
+              <div className="flex items-center space-x-2">
+                <div className="flex items-center space-x-1 border-r border-white/20 pr-3">
+                  <button
+                    type="button"
+                    className={`py-1.5 px-3 rounded-md text-xs font-medium border border-white/30 outline-none bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-all duration-200 ${!hasAskedQuestion ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                    onClick={resetChat}
+                    disabled={!hasAskedQuestion}
+                  >
+                    New Chat
+                  </button>
+                  <Tooltip title="Data Preview">
                     <button
-                      type="button"
-                      className={`py-2 px-4 rounded-sm text-xs tracking-wider font-semibold border outline-none bg-transparent transition-all duration-300 ${!hasAskedQuestion ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-                      onClick={resetChat}
-                      disabled={!hasAskedQuestion}
+                      onClick={() => setTableInfoModalOpen(true)}
+                      className="flex items-center space-x-1 py-1.5 px-3 rounded-md text-xs text-white hover:bg-white/20 font-medium border border-white/30 outline-none bg-white/10 backdrop-blur-sm transition-all duration-200"
                     >
-                      New Chat
-                    </button>
-                    <Tooltip title="Data Preview">
-                      <button
-                        onClick={() => setTableInfoModalOpen(true)}
-                        className="flex items-center space-x-1 py-2 px-3 rounded-sm text-xs tracking-wider text-white hover:bg-white hover:text-gray-800 font-semibold border outline-none bg-transparent transition-all duration-300"
-                      >
-                        <span>Data Preview</span>
-                      </button>
-                    </Tooltip>
-                    <Tooltip title={showHistory ? "Hide history" : "History"}>
-                      <button
-                        className="p-1.5 text-white rounded"
-                        onClick={() => setShowHistory((h) => !h)}
-                      >
-                        <MdOutlineHistory className="text-white w-6 h-6" />
-                      </button>
-                    </Tooltip>
-
-                  </div>
-                  <Tooltip title={panel.isMaximized ? "Exit fullscreen" : "Fullscreen"}>
-
-                    <button onClick={toggleMaximize} className="p-1">
-                      {panel.isMaximized ? (
-                        <FiMinimize2 className="w-5 h-5" />
-                      ) : (
-                        <FiMaximize2 className="w-5 h-5" />
-                      )}
+                      <span>Data Preview</span>
                     </button>
                   </Tooltip>
-
-                  <Tooltip title={panel.isMinimized ? "Restore" : "Minimize"}>
-                    <button onClick={toggleMinimize} className="p-1.5">
-                      <FiMinus className="text-white w-5 h-5" />
-                    </button>
-                  </Tooltip>
-
-                  <Tooltip title="Close">
-
-                    <button onClick={closePanel} className="p-1">
-                      <AiOutlineClose className="w-5 h-5" />
+                  <Tooltip title={showHistory ? "Hide history" : "History"}>
+                    <button
+                      className="p-2 text-white rounded-md hover:bg-white/20 transition-all duration-200"
+                      onClick={() => setShowHistory((h) => !h)}
+                    >
+                      <MdOutlineHistory className="text-white w-5 h-5" />
                     </button>
                   </Tooltip>
                 </div>
+                <Tooltip title={panel.isMaximized ? "Exit fullscreen" : "Fullscreen"}>
+                  <button onClick={toggleMaximize} className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200">
+                    {panel.isMaximized ? (
+                      <FiMinimize2 className="w-5 h-5" />
+                    ) : (
+                      <FiMaximize2 className="w-5 h-5" />
+                    )}
+                  </button>
+                </Tooltip>
+
+                <Tooltip title={panel.isMinimized ? "Restore" : "Minimize"}>
+                  <button onClick={toggleMinimize} className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200">
+                    <FiMinus className="text-white w-5 h-5" />
+                  </button>
+                </Tooltip>
+
+                <Tooltip title="Close">
+                  <button onClick={closePanel} className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200">
+                    <AiOutlineClose className="w-5 h-5" />
+                  </button>
+                </Tooltip>
               </div>
+            </div>
 
-              {/* body */}
-              {!panel.isMinimized && (
-                <>
-                  <div className="flex-1 overflow-hidden flex">
-                    {/* ------------ main chat ------------ */}
-                    <div
-                      className={`p-4 overflow-y-auto transition-all duration-300
-                                                              ${historyFull ? "hidden w-0"
-                          : showHistory
-                            ? panel.isMaximized
-                              ? "w-3/4"
-                              : "w-1/2"
-                            : "w-full"}`}
-                    >
+            {/* body */}
+            {!panel.isMinimized && (
+              <>
+                <div className="flex-1 overflow-hidden flex">
+                  {/* ------------ main chat ------------ */}
+                  <div
+                    className={`p-4 overflow-y-auto transition-all duration-300
+                              ${historyFull ? "hidden w-0"
+                        : showHistory
+                          ? panel.isMaximized
+                            ? "w-3/4"
+                            : "w-1/2"
+                          : "w-full"}`}
+                  >
 
-                      {messages.map((msg, i) => {
-                        const isUser = msg.role === "user";
-                        const isViz = !!msg.data;
-                        const isError = msg.role === "error";
+                    {messages.map((msg, i) => {
+                      const isUser = msg.role === "user";
+                      const isViz = !!msg.data;
+                      const isError = msg.role === "error";
 
-                        // The two AI bubbles we still want capped at 80%
-                        const isSpecialAI =
-                          !isUser &&
-                          (i === 0 || msg.content === "AI is thinking...");
+                      // The two AI bubbles we still want capped at 80%
+                      const isSpecialAI =
+                        !isUser &&
+                        (i === 0 || msg.content === "AI is thinking...");
 
-                        // Compute the tailwind width-classes
-                        // let widthClasses;
-                        // if (isUser) {
-                        //   // user messages always max 80%
-                        //   widthClasses = "max-w-[80%]";
-                        // } else if (isSpecialAI) {
-                        //   // initial greeting & placeholder
-                        //   widthClasses = "max-w-[80%]";
-                        // } else if (panel.isMaximized) {
-                        //   // when maximized: all other AI replies → 85% width
-                        //   widthClasses = "w-[85%]";
-                        // } else if (isViz) {
-                        //   // viz cards retain your existing sizing
-                        //   widthClasses = "min-w-[75%] max-w-[95%]";
-                        // } else {
-                        //   // default (non-maximized) AI replies → full width
-                        //   widthClasses = "w-full";
-                        // }
+                      let widthClasses;
+                      const isPaused = msg.content === "⏸ Paused" || msg.content === "Command terminated";
 
-                        let widthClasses;
-                        const isPaused = msg.content === "⏸ Paused" || msg.content === "Command terminated";
+                      if (isUser) {
+                        widthClasses = "max-w-[80%]";
+                      } else if (isSpecialAI) {
+                        widthClasses = "max-w-[80%]";
+                      } else if (isPaused) {
+                        widthClasses = "w-auto max-w-max";
+                      } else if (panel.isMaximized) {
+                        widthClasses = "w-[85%]";
+                      } else if (isViz) {
+                        widthClasses = "min-w-[75%] max-w-[95%]";
+                      } else {
+                        widthClasses = "w-full";
+                      }
 
-                        if (isUser) {
-                          widthClasses = "max-w-[80%]";
-                        } else if (isSpecialAI) {
-                          widthClasses = "max-w-[80%]";
-                        } else if (isPaused) {
-                          // Paused/terminated text → bubble only as wide as its content
-                          widthClasses = "w-auto max-w-max";
-                        } else if (panel.isMaximized) {
-                          widthClasses = "w-[85%]";
-                        } else if (isViz) {
-                          widthClasses = "min-w-[75%] max-w-[95%]";
-                        } else {
-                          widthClasses = "w-full";
-                        }
-
-
-                        return (
-                          <div
-                            key={i}
-                            className={`mb-4 flex ${isUser ? "justify-end" : "justify-start"}`}
-                          >
-                            {/* AI avatar */}
-                            {!isUser && (
-                              <div className="flex-shrink-0 h-10 w-10 rounded-full bg-gradient-to-r from-blue-400 to-purple-500 flex items-center justify-center mr-2">
-                                <img src={Robot} alt="avatar" className="w-6 h-6 rounded-full" />
-                              </div>
-                            )}
-
-                            {/* Message bubble */}
-
-                            {/* AI thinking bubble */}
-                            <div
-                              className={`
-                                  p-3 rounded-lg text-sm
-                                  ${isUser ? "bg-blue-500 text-white" : isError ? "bg-red-100 text-red-800" : "bg-gray-100 text-gray-800"}
-                                  ${widthClasses}
-                                `}
-                            >
-                              {isError ? (
-                                <ErrorBubble msg={msg} sendMessage={sendMessage} />
-                              ) : isViz ? (
-                                <VisualizationComponent
-                                  data={msg.data}
-                                  messageIndex={i}
-                                  messageId={msg.id}
-                                  sendMessage={sendMessage}
-                                  chartsLoading={chartLoadingId === msg.id}
-                                  // onHistoryAdd={addHistoryItem}
-                                  // initialSaved={msg.data ? savedQueriesSet.has(msg.data.query) : false}
-                                  onRefreshWithSQL={refreshMessageWithSQL}
-                                  onSaveQuery={(messageId, data) => handleSaveQuery(messageId, data)}
-                                  isSaving={!!savingByMessage[msg.id]}
-                                  isSaved={(savedByMessage[msg.id] || savedQueriesSet.has(msg.data?.query || ""))}
-                                />
-                              ) : msg.content === "AI is thinking..." ? (
-                                // Spinner + text only
-                                <div className="flex items-center gap-3 text-sm text-gray-600 italic">
-                                  <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin"></div>
-                                  <span>AI is thinking...</span>
-                                </div>
-                              ) : (
-                                <p>{msg.content}</p>
-                              )}
+                      return (
+                        <div
+                          key={i}
+                          className={`mb-4 flex ${isUser ? "justify-end" : "justify-start"}`}
+                        >
+                          {/* AI avatar */}
+                          {!isUser && (
+                            <div className="flex-shrink-0 h-10 w-10 rounded-full bg-gradient-to-r from-blue-400 to-purple-500 flex items-center justify-center mr-2">
+                              <img src={Robot} alt="avatar" className="w-6 h-6 rounded-full" />
                             </div>
+                          )}
 
-                            {/* Standalone pause button */}
-                            {msg.content === "AI is thinking..." && (
-                              <button
-                                type="button"
-                                onClick={handlePauseThinking}
-                                className="self-center p-1.5 rounded-full hover:bg-gray-200 text-gray-700 ml-4"
-                                title="Pause"
-                              >
-                                <IconPlayerPause size={18} />
-                              </button>
-                            )}
-
-
-
-                            {/* User avatar */}
-                            {isUser && (
-                              <img src={Profile} alt="User" className="w-8 h-8 rounded-full ml-2" />
-                            )}
-                          </div>
-                        );
-                      })}
-
-
-                      <div ref={messagesEndRef} />
-                    </div>
-
-                    {/* ------------ history pane ------------ */}
-
-                    {showHistory && (
-                      <div
-                        className={`bg-gray-50 h-full flex flex-col z-10 transition-all
-              ${historyFull
-                            ? "w-full" /* covers whole panel (case 1) */
-                            : historySide
-                              ? "w-1/4 border-l" /* ¼ width when maximised (case 2) */
-                              : "w-full border-l"}` /* fallback for narrow panels */}
-                      >
-                        {/* ── fixed header ── */}
-                        <div className="sticky top-0 bg-gray-100 border-b flex items-center px-3 py-2">
-                          <button
-                            onClick={() => setShowHistory(false)}
-                            className="p-1 rounded hover:bg-gray-200"
+                          {/* Message bubble */}
+                          <div
+                            className={`
+                              p-3 rounded-lg text-sm
+                              ${isUser ? "bg-blue-500 text-white" : isError ? "bg-red-100 text-red-800" : "bg-gray-100 text-gray-800"}
+                              ${widthClasses}
+                            `}
                           >
-                            <FiChevronLeft className="w-5 h-5 text-gray-600" />
-                          </button>
-                          <h3 className="flex-1 text-center text-sm font-semibold">
-                            Chat history
-                          </h3>
-                        </div>
-
-                        {/* ── fixed search bar ── */}
-                        <div className="sticky top-[42px] bg-white border-b px-3 py-2">
-                          <div className="flex items-center bg-gray-100 rounded-md px-3 py-2">
-                            <FiSearch className="w-4 h-4 text-gray-500 mr-2" />
-                            <input
-                              type="text"
-                              className="flex-1 bg-transparent text-sm focus:outline-none"
-                              placeholder="Search past chats"
-                              value={historySearch}
-                              onChange={(e) => setHistorySearch(e.target.value)}
-                            />
-                          </div>
-                        </div>
-
-                        {/* ── scrollable list ── */}
-                        <div className="flex-1 overflow-y-auto p-4 space-y-6">
-
-                          {filteredHistory.length === 0 ? (
-                            <p className="text-xs text-gray-500 italic pt-4">
-                              No chats found.
-                            </p>
-                          ) : (
-                            filteredHistory.map((item, idx) => (
-                              <div
-                                key={idx}
-                                className="group flex items-start justify-between w-full hover:bg-gray-100 rounded-md px-2 py-1.5"
-                              >
-                                <button
-                                  // onClick={(e) => {sendMessage( e, item.query)}}
-                                  onClick={(e) => handleHistoryClick(e, item)}
-                                  className="text-left flex-1"
-                                >
-                                  <p className="text-sm font-medium text-gray-800 capitalize line-clamp-2">
-                                    {item.title}
-                                  </p>
-                                  <p className="text-xs text-gray-500 mt-2">
-                                    {new Date(item.timestamp).toLocaleDateString("en-US", {
-                                      day: "2-digit",
-                                      month: "short",
-                                      year: "numeric"
-                                    })},{" "}
-                                    {new Date(item.timestamp).toLocaleTimeString("en-US", {
-                                      hour: "numeric",
-                                      minute: "2-digit",
-                                      hour12: true
-                                    }).toLowerCase()}
-                                  </p>
-                                </button>
-
-                                {/* trash icon – shows on hover or always; here we show always */}
-                                <button
-                                  onClick={() => deleteChat(item.id)}
-                                  className="p-1.5 rounded hover:bg-red-100 ml-2 flex-shrink-0"
-                                  title="Delete chat"
-                                >
-                                  <FiTrash2 className="w-4 h-4 text-red-500" />
-                                </button>
+                            {isError ? (
+                              <ErrorBubble msg={msg} sendMessage={sendMessage} />
+                            ) : isViz ? (
+                              <VisualizationComponent
+                                data={msg.data}
+                                messageIndex={i}
+                                messageId={msg.id}
+                                sendMessage={sendMessage}
+                                chartsLoading={chartLoadingId === msg.id}
+                                onRefreshWithSQL={refreshMessageWithSQL}
+                                onSaveQuery={(messageId, data) => handleSaveQuery(messageId, data)}
+                                isSaving={!!savingByMessage[msg.id]}
+                                isSaved={(savedByMessage[msg.id] || savedQueriesSet.has(msg.data?.query || ""))}
+                              />
+                            ) : msg.content === "AI is thinking..." ? (
+                              <div className="flex items-center gap-3 text-sm text-gray-600 italic">
+                                <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin"></div>
+                                <span>AI is thinking...</span>
                               </div>
-                            ))
+                            ) : (
+                              <p>{msg.content}</p>
+                            )}
+                          </div>
 
+                          {/* Standalone pause button */}
+                          {msg.content === "AI is thinking..." && (
+                            <button
+                              type="button"
+                              onClick={handlePauseThinking}
+                              className="self-center p-1.5 rounded-full hover:bg-gray-200 text-gray-700 ml-4"
+                              title="Pause"
+                            >
+                              <IconPlayerPause size={18} />
+                            </button>
+                          )}
+
+                          {/* User avatar */}
+                          {isUser && (
+                            <img src={Profile} alt="User" className="w-8 h-8 rounded-full ml-2" />
                           )}
                         </div>
-                      </div>
-                    )}
+                      );
+                    })}
+
+                    <div ref={messagesEndRef} />
                   </div>
 
-                  {/* suggested questions */}
-
-
-
-
-                  {!aiIsThinking && (
-                    <div className="px-4 py-3 transition-all duration-300 ease-in-out relative">
-                      {/* Decorative gradient background with subtle pattern */}
-                      <div className="absolute inset-0  opacity-90 z-0">
-                        <div className="absolute inset-0 opacity-5" style={{
-                          backgroundImage: "url('data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%236366f1' fill-opacity='0.2' fill-rule='evenodd'%3E%3Ccircle cx='3' cy='3' r='1.5'/%3E%3Ccircle cx='13' cy='13' r='1.5'/%3E%3C/g%3E%3C/svg%3E')",
-                          backgroundSize: "20px 20px"
-                        }}></div>
+                  {/* ------------ history pane ------------ */}
+                  {showHistory && (
+                    <div
+                      className={`bg-gray-50 h-full flex flex-col z-10 transition-all
+                        ${historyFull
+                          ? "w-full"
+                          : historySide
+                            ? "w-1/4 border-l"
+                            : "w-full border-l"}`}
+                    >
+                      {/* ── fixed header ── */}
+                      <div className="sticky top-0 bg-gray-100 border-b flex items-center px-3 py-2">
+                        <button
+                          onClick={() => setShowHistory(false)}
+                          className="p-1 rounded hover:bg-gray-200"
+                        >
+                          <FiChevronLeft className="w-5 h-5 text-gray-600" />
+                        </button>
+                        <h3 className="flex-1 text-center text-sm font-semibold">
+                          Chat history
+                        </h3>
                       </div>
 
-                      {/* Content with z-index to appear above the background */}
-                      <div className="relative z-10">
-                        <div className="flex justify-start items-center gap-2">
-                          <div className="w-1 h-5 bg-indigo-500 rounded-full mr-1"></div>
-                          <h3 className="text-sm font-medium text-gray-800">
-                            Suggested questions
-                          </h3>
-                          <button
-                            onClick={toggleSuggestions}
-                            className="p-1 hover:bg-white/50 rounded-full transition-all duration-150"
-                            aria-label={suggestionsCollapsed ? "Expand suggestions" : "Collapse suggestions"}
-                          >
-                            {suggestionsCollapsed ? (
-                              <TbCornerRightUp className="w-4 h-4 text-indigo-600" />
-                            ) : (
-                              < TbCornerRightDown className="w-4 h-4 text-indigo-600" />
-                            )}
-                          </button>
+                      {/* ── fixed search bar ── */}
+                      <div className="sticky top-[42px] bg-white border-b px-3 py-2">
+                        <div className="flex items-center bg-gray-100 rounded-md px-3 py-2">
+                          <FiSearch className="w-4 h-4 text-gray-500 mr-2" />
+                          <input
+                            type="text"
+                            className="flex-1 bg-transparent text-sm focus:outline-none"
+                            placeholder="Search past chats"
+                            value={historySearch}
+                            onChange={(e) => setHistorySearch(e.target.value)}
+                          />
                         </div>
+                      </div>
 
-                        {suggestedLoading ? (
-                          <div className="mt-3 flex items-center gap-2 text-xs text-gray-600 italic bg-white/80 rounded-lg p-3 backdrop-blur-sm">
-                            <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin"></div>
-                            Thinking of questions...
-                          </div>
+                      {/* ── scrollable list ── */}
+                      <div className="flex-1 overflow-y-auto p-4 space-y-6">
+                        {filteredHistory.length === 0 ? (
+                          <p className="text-xs text-gray-500 italic pt-4">
+                            No chats found.
+                          </p>
                         ) : (
-                          <>
-                            {!suggestionsCollapsed && (
-                              <div
-                                className={
-                                  panel.isMaximized
-                                    ? "flex flex-row gap-3 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-indigo-200 scrollbar-track-transparent"
-                                    : "flex flex-col gap-2.5"
-                                }
+                          filteredHistory.map((item, idx) => (
+                            <div
+                              key={idx}
+                              className="group flex items-start justify-between w-full hover:bg-gray-100 rounded-md px-2 py-1.5"
+                            >
+                              <button
+                                onClick={(e) => handleHistoryClick(e, item)}
+                                className="text-left flex-1"
                               >
-                                {suggestedQuestions.map((q, idx) => (
-                                  <div
-                                    key={idx}
-                                    onClick={() => handleSuggestedClick(q)}
-                                    className={`mt-2 flex  items-center justify-between bg-white/80 hover:bg-white backdrop-blur-sm rounded-lg px-3.5 py-2.5 cursor-pointer transition-all duration-200 group border border-indigo-100 hover:border-indigo-200 hover:shadow-md inset-0 bg-gradient-to-r from-blue-50 to-purple-50 opacity-90 ${panel.isMaximized
-                                      ? "min-w-max max-w-[90%] flex-shrink-0"
-                                      : "w-full"
-                                      }`}
-                                  >
-                                    <span className="text-xs text-gray-700 break-normal mr-3 line-clamp-2 ">
-                                      {q}
-                                    </span>
-                                    {/* <div className="relative">
-                                      <button
-                                        onClick={(e) => handleCopyQuestion(e, q)}
-                                        className="p-1.5 bg-indigo-50 hover:bg-indigo-100 rounded-full flex-shrink-0 opacity-0 group-hover:opacity-100 transition-all duration-200 absolute -right-1 -top-1 transform -translate-y-1/2 shadow-sm"
-                                        aria-label="Edit question"
-                                      >
-                                        <BiPencil className="w-3 h-3 text-indigo-600" />
-                                      </button>
-                                    </div> */}
-                                  </div>
-                                ))}
+                                <p className="text-sm font-medium text-gray-800 capitalize line-clamp-2">
+                                  {item.title}
+                                </p>
+                                <p className="text-xs text-gray-500 mt-2">
+                                  {new Date(item.timestamp).toLocaleDateString("en-US", {
+                                    day: "2-digit",
+                                    month: "short",
+                                    year: "numeric"
+                                  })},{" "}
+                                  {new Date(item.timestamp).toLocaleTimeString("en-US", {
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                    hour12: true
+                                  }).toLowerCase()}
+                                </p>
+                              </button>
 
-                                {!suggestedLoading && suggestedQuestions.length === 0 && (
-                                  <div className="mt-3 flex items-center justify-center p-4 text-sm text-gray-600 italic  backdrop-blur-sm rounded-lg border border-indigo-100">
-
-                                    No suggestions available right now
-
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </>
+                              <button
+                                onClick={() => deleteChat(item.id)}
+                                className="p-1.5 rounded hover:bg-red-100 ml-2 flex-shrink-0"
+                                title="Delete chat"
+                              >
+                                <FiTrash2 className="w-4 h-4 text-red-500" />
+                              </button>
+                            </div>
+                          ))
                         )}
                       </div>
                     </div>
                   )}
+                </div>
 
-                  {/* input */}
-                  <div className="sticky bottom-0 bg-white border-t px-2 py-3">
-                    <form
-                      onSubmit={sendMessage}
-                      className="flex items-center bg-gray-100 rounded-md px-4 py-2"
-                    >
-                      <input
-                        ref={inputRef}
-                        type="text"
-                        className="flex-grow py-1 bg-transparent focus:outline-none text-sm text-gray-800"
-                        placeholder="Type your question"
-                        value={inputValue}
-                        onChange={(e) => setInputValue(e.target.value)}
-                      />
+                {/* suggested questions */}
+                {!aiIsThinking && (
+                  <div className="px-4 py-3 transition-all duration-300 ease-in-out relative">
+                    {/* Decorative gradient background with subtle pattern */}
+                    <div className="absolute inset-0  opacity-90 z-0">
+                      <div className="absolute inset-0 opacity-5" style={{
+                        backgroundImage: "url('data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%236366f1' fill-opacity='0.2' fill-rule='evenodd'%3E%3Ccircle cx='3' cy='3' r='1.5'/%3E%3Ccircle cx='13' cy='13' r='1.5'/%3E%3C/g%3E%3C/svg%3E')",
+                        backgroundSize: "20px 20px"
+                      }}></div>
+                    </div>
 
-                      {isListening ? (
+                    {/* Content with z-index to appear above the background */}
+                    <div className="relative z-10">
+                      <div className="flex justify-start items-center gap-2">
+                        <div className="w-1 h-5 bg-indigo-500 rounded-full mr-1"></div>
+                        <h3 className="text-sm font-medium text-gray-800">
+                          Suggested questions
+                        </h3>
                         <button
-                          type="button"
-                          onClick={handleStopVoiceInput}
-                          className="mx-1 p-2 bg-red-500 text-white rounded-full animate-pulse"
-                          disabled={isLoadingResponse}
+                          onClick={toggleSuggestions}
+                          className="p-1 hover:bg-white/50 rounded-full transition-all duration-150"
+                          aria-label={suggestionsCollapsed ? "Expand suggestions" : "Collapse suggestions"}
                         >
-                          <TbMicrophoneOff size={18} />
+                          {suggestionsCollapsed ? (
+                            <TbCornerRightUp className="w-4 h-4 text-indigo-600" />
+                          ) : (
+                            <TbCornerRightDown className="w-4 h-4 text-indigo-600" />
+                          )}
                         </button>
+                      </div>
+
+                      {suggestedLoading ? (
+                        <div className="mt-3 flex items-center gap-2 text-xs text-gray-600 italic bg-white/80 rounded-lg p-3 backdrop-blur-sm">
+                          <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin"></div>
+                          Thinking of questions...
+                        </div>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={handleVoiceInput}
-                          className="text-gray-500 mx-1 p-2 rounded-full hover:bg-gray-200 transition-colors duration-200"
-                          disabled={isLoadingResponse}
-                        >
-                          <TbMicrophone size={18} />
-                        </button>
+                        <>
+                          {!suggestionsCollapsed && (
+                            <div
+                              className={
+                                panel.isMaximized
+                                  ? "flex flex-row gap-3 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-indigo-200 scrollbar-track-transparent"
+                                  : "flex flex-col gap-2.5"
+                              }
+                            >
+                              {suggestedQuestions.map((q, idx) => (
+                                <div
+                                  key={idx}
+                                  onClick={() => handleSuggestedClick(q)}
+                                  className={`mt-2 flex  items-center justify-between bg-white/80 hover:bg-white backdrop-blur-sm rounded-lg px-3.5 py-2.5 cursor-pointer transition-all duration-200 group border border-indigo-100 hover:border-indigo-200 hover:shadow-md inset-0 bg-gradient-to-r from-blue-50 to-purple-50 opacity-90 ${panel.isMaximized
+                                    ? "min-w-max max-w-[90%] flex-shrink-0"
+                                    : "w-full"
+                                    }`}
+                                >
+                                  <span className="text-xs text-gray-700 break-normal mr-3 line-clamp-2 ">
+                                    {q}
+                                  </span>
+                                </div>
+                              ))}
+
+                              {!suggestedLoading && suggestedQuestions.length === 0 && (
+                                <div className="mt-3 flex items-center justify-center p-4 text-sm text-gray-600 italic  backdrop-blur-sm rounded-lg border border-indigo-100">
+                                  No suggestions available right now
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </>
                       )}
-                      <button
-                        type="submit"
-                        className="p-2 rounded-full text-white ml-1 bg-gradient-app btn-with-hover-effect"
-                      >
-                        <LuSend className="w-5 h-5" />
-                      </button>
-                    </form>
-                    <p className="mt-2 text-right text-xs text-gray-500 italic">
-                      EmbedAI can make mistakes. Verify important information.
-                    </p>
+                    </div>
                   </div>
-                </>
-              )}
-            </Resizable>
-          )}
-        </div>
+                )}
+
+                {/* input */}
+                <div className="sticky bottom-0 bg-white border-t px-2 py-3">
+                  <form
+                    onSubmit={sendMessage}
+                    className="flex items-center bg-gray-100 rounded-md px-4 py-2"
+                  >
+                    <input
+                      ref={inputRef}
+                      type="text"
+                      className="flex-grow py-1 bg-transparent focus:outline-none text-sm text-gray-800"
+                      placeholder="Type your question"
+                      value={inputValue}
+                      onChange={(e) => setInputValue(e.target.value)}
+                    />
+
+                    {isListening ? (
+                      <button
+                        type="button"
+                        onClick={handleStopVoiceInput}
+                        className="mx-1 p-2 bg-red-500 text-white rounded-full animate-pulse"
+                        disabled={isLoadingResponse}
+                      >
+                        <TbMicrophoneOff size={18} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleVoiceInput}
+                        className="text-gray-500 mx-1 p-2 rounded-full hover:bg-gray-200 transition-colors duration-200"
+                        disabled={isLoadingResponse}
+                      >
+                        <TbMicrophone size={18} />
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      className="p-2 rounded-full text-white ml-1 bg-gradient-app btn-with-hover-effect"
+                    >
+                      <LuSend className="w-5 h-5" />
+                    </button>
+                  </form>
+                  <p className="mt-2 text-right text-xs text-gray-500 italic">
+                    EmbedAI can make mistakes. Verify important information.
+                  </p>
+                </div>
+              </>
+            )}
+          </Resizable>
+        )}
       </div>
+    </div>
+  </div>
+</div>
+
 
 
 
       {/* ───── dashboard embeds ───── */}
-      <div className="flex flex-col justify-center items-center h-full bg-white p-2 mt-4">
+      <div className="flex flex-col justify-center items-center h-full bg-white p-2 mt-4 py-8 px-10">
         {loadingDashboard ? (
           <div className="flex justify-center items-center w-full h-full">
             <LoaderDashboard />
