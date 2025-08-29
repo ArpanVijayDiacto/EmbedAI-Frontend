@@ -15,6 +15,7 @@ import MenuItem from '@mui/material/MenuItem';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { styled } from '@mui/material/styles';
 import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
+import { IconDatabase } from '@tabler/icons-react';
 
 const StyledDataGrid = styled(DataGrid)({
   '& .MuiDataGrid-columnHeader': {
@@ -156,6 +157,9 @@ const EditUsers = () => {
   const [dashboards, setDashboards] = useState([]);
   const [assignedDashboards, setAssignedDashboards] = useState([]);
   const [groupsAssignedDashboards, setGroupsAssignedDashboards] = useState([]);
+
+  const [assignedDatasets, setAssignedDatasets] = useState([]);
+
   const [editMode, setEditMode] = useState(false);
   const [filterRowId, setFilterRowId] = useState("");
   const [deleteModalShow, setDeleteModalShow] = useState(false);
@@ -484,6 +488,59 @@ const EditUsers = () => {
       });
   }
 
+
+  // Assigned Datasets: fetch assets shared to this userId (adminId)
+  const getAssignedDatasets = async () => {
+    try {
+      const resp = await axios.get(`${baseURL}/getAssetsById`, {
+        params: { adminId: userId },
+      });
+      const {
+        snowflakeAssets = [],
+        mysqlAssets = [],
+        mssqlAssets = [],
+        excelAssets = [],
+      } = resp.data || {};
+
+      const humanize = (p) => p.charAt(0).toUpperCase() + p.slice(1);
+      const pickName = (a) =>
+        a.table_name ||
+        a.database_name ||
+        a.schema_name ||
+        a.warehouse_name ||
+        a.s3_key ||
+        a.asset_uuid ||
+        a.id; // safe fallback
+
+      const flatten = (arr, platform) =>
+        arr.map((a) => ({
+          id: `${platform}-${a.dbId ?? a.id}`, // DataGrid unique id
+          platform: humanize(platform),
+          asset_name: pickName(a),
+          asset_type: a.combined_asset_id ? 'combined' : 'single',
+        }));
+
+      const rows = [
+        ...flatten(snowflakeAssets, 'snowflake'),
+        ...flatten(mysqlAssets, 'mysql'),
+        ...flatten(mssqlAssets, 'mssql'),
+        ...flatten(excelAssets, 'excel'),
+      ].map((r, idx) => ({ ...r, sno: idx + 1 }));
+
+      setAssignedDatasets(rows);
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to load assigned datasets');
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'assignedDatasets') {
+      getAssignedDatasets();
+    }
+  }, [activeTab, userId]);
+
+
   const [anchorEl, setAnchorEl] = useState(null);
   const [currentRow, setCurrentRow] = useState(null);
 
@@ -624,6 +681,13 @@ const EditUsers = () => {
     assignedByGroups: dashboard.name,
   }));
 
+  const datasetColumns = [
+    { field: 'sno', headerName: 'S.No', width: 90, align: 'center', headerAlign: 'center' },
+    { field: 'platform', headerName: 'Platform', flex: 1 },
+    { field: 'asset_name', headerName: 'Asset Name', flex: 1 },
+    { field: 'asset_type', headerName: 'Asset Type', flex: 1 },
+  ];
+
 
   return (
     <div className="py-8 px-10">
@@ -670,18 +734,18 @@ const EditUsers = () => {
               Assigned Dashboards
             </span>
           </button>
-          {/* <button
-            className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === 'assignedTables'
+          <button
+            className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === 'assignedDatasets'
               ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
               : 'text-gray-700 border-b-2 border-transparent'
               } bg-transparent sm:px-4 whitespace-nowrap focus:outline-none hover:border-gray-400`}
-            onClick={() => handleTabClick('assignedTables')}
+            onClick={() => handleTabClick('assignedDatasets')}
           >
-            <LuTable2 className="w-4 h-4 mx-1 sm:w-5 sm:h-5" />
+            <IconDatabase className="w-4 h-4 mx-1 sm:w-5 sm:h-5" />
             <span className="mx-1 text-xs sm:text-sm font-medium">
-              Assigned Tables
+              Assigned Datasets
             </span>
-          </button> */}
+          </button>
         </div>
       </div>
 
@@ -953,6 +1017,26 @@ const EditUsers = () => {
           </>
         )}
 
+        {activeTab === 'assignedDatasets' && (
+          <>
+            <div className='flex justify-between mb-2'>
+              <p className='text-sm text-gray-900 my-auto font-medium ml-4'>Assigned Datasets</p>
+            </div>
+            <div className="mt-4" style={{ height: 'auto', width: '100%' }}>
+              <StyledDataGrid
+                rows={assignedDatasets}
+                columns={datasetColumns}
+                rowHeight={45}
+                columnHeaderHeight={50}
+                initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
+                pageSizeOptions={[10, 25, 50]}
+                autoHeight
+                disableSelectionOnClick
+                disableRowSelectionOnClick
+              />
+            </div>
+          </>
+        )}
 
         <>
           {show && (

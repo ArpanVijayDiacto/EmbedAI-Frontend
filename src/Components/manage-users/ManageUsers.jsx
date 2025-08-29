@@ -51,16 +51,15 @@ const ManageUsers = () => {
 
   const [userAIStatus, setUserAIStatus] = useState({});
 
-  // Initialize AI status when users are loaded
+  // ✅ INIT from full users list; supports ai_enable or ai_enabled
   useEffect(() => {
-    if (filteredUsers.length > 0) {
-      const initialStatus = {};
-      filteredUsers.forEach(user => {
-        initialStatus[user.id] = user.ai_enabled || false;
-      });
-      setUserAIStatus(initialStatus);
-    }
-  }, [filteredUsers]);
+    const initial = {};
+    users.forEach(u => {
+      initial[u.id] = Boolean(u.ai_enable ?? u.ai_enabled ?? false);
+    });
+    setUserAIStatus(initial);
+  }, [users]);
+
 
   const decoded = jwt_decode(localStorage.getItem("auth"));
   const loggedInUserId = decoded.adminId;
@@ -448,64 +447,7 @@ const ManageUsers = () => {
     navigate("/dashboard/settings/manage-users/edit-users/" + userId);
   };
 
-  // const handleDeleteUserClick = (id) => {
-  //   const foundUser = users.find((user) => user.id === id);
-  //   setDeleteUserObj(foundUser);
-  //   setDeleteModalShow(true);
-  // };
 
-  // const columns = [
-  //   { field: 'number', headerName: 'Id', width: 70, align: 'left', headerAlign: 'left' },
-  //   { field: 'user', headerName: 'Users', flex: 1 },
-  //   { field: 'role', headerName: 'Role', flex: 1 },
-  //   { field: 'department', headerName: 'Department', flex: 1 },
-  //   { field: 'location', headerName: 'Location', flex: 1 },
-  //   { field: 'dashboards', headerName: 'Dashboards', type: 'number', flex: 1, align: 'left', headerAlign: 'left' },
-  //   {
-  //     field: 'actions',
-  //     headerName: 'Actions',
-  //     width: 100,
-  //     align: 'center',
-  //     headerAlign: 'center',
-  //     renderCell: (params) => (
-  //       <>
-  //         <GridActionsCellItem
-  //           icon={<MoreVertIcon />}
-  //           label="Options"
-  //           onClick={(event) => handleOpenMenu(event, params.row)}
-  //         />
-  //         <Menu
-  //           anchorEl={anchorEl}
-  //           open={Boolean(anchorEl) && currentRow?.id === params.row.id}
-  //           onClose={handleCloseMenu}
-  //         >
-  //           <MenuItem onClick={() => {
-  //             editUser(params.row.id);
-  //             handleCloseMenu();
-  //           }}>
-  //             View
-  //           </MenuItem>
-  //           <MenuItem onClick={() => {
-  //             handleDeleteUserClick(params.row.id);
-  //             handleCloseMenu();
-  //           }}>
-  //             Delete
-  //           </MenuItem>
-  //         </Menu>
-  //       </>
-  //     ),
-  //   },
-  // ];
-
-  // const rows = filteredUsers.map((user, index) => ({
-  //   id: user.id,
-  //   number: index + 1,
-  //   user: `${user.first_name} ${user.last_name}`,
-  //   role: user.role === 2 ? 'User' : 'Admin',
-  //   department: user.department ? user.department : "N/A",
-  //   location: user.location ? user.location : "N/A",
-  //   dashboards: user.count == null ? 0 : user.count, // Assuming there is a dashboards_count field in the response
-  // }));
 
 
   const columns = [
@@ -525,7 +467,9 @@ const ManageUsers = () => {
       renderCell: (params) => (
         <Switch
           checked={params.value}
-          onChange={(event) => handleAIToggle(params.row.id, event.target.checked)}
+          onChange={(event) =>
+            handleAIToggle(params.row.orgId, params.row.id, event.target.checked) // ← send orgId + userId
+          }
           color="primary"
           size="small"
         />
@@ -569,29 +513,41 @@ const ManageUsers = () => {
 
   const rows = filteredUsers.map((user, index) => ({
     id: user.id,
+    orgId: user.organisation_id,              // ← add this
     number: index + 1,
     user: `${user.first_name} ${user.last_name}`,
     role: user.role === 2 ? 'User' : 'Admin',
-    department: user.department ? user.department : "N/A",
-    location: user.location ? user.location : "N/A",
-    dashboards: user.count == null ? 0 : user.count,
-    aiEnabled: userAIStatus[user.id] || false, // Get from state instead of user data directly
+    department: user.department ?? "N/A",
+    location: user.location ?? "N/A",
+    dashboards: user.count ?? 0,
+    aiEnabled: userAIStatus[user.id] ?? Boolean(user.ai_enable ?? user.ai_enabled ?? false),
   }));
 
   // Handler function for AI toggle (add this to your component)
- const handleAIToggle = (userId, isEnabled) => {
-  // Update local state to reflect the toggle
-  setUserAIStatus(prev => ({
-    ...prev,
-    [userId]: isEnabled
-  }));
-  
-  console.log(`AI ${isEnabled ? 'enabled' : 'disabled'} for user ID: ${userId}`);
-  
-  // Here you can add API call to update backend
-  // updateUserAIStatus(userId, isEnabled);
-};
+  const handleAIToggle = async (orgId, userId, isEnabled) => {
+    // Optimistic UI
+    setUserAIStatus(prev => ({ ...prev, [userId]: isEnabled }));
 
+    try {
+      const { data } = await axios.put(
+        `${baseURL}/v1/features/admin/${orgId}/${userId}/toggle-ai`
+      );
+
+      // Sync with server’s truth
+      setUserAIStatus(prev => ({ ...prev, [userId]: Boolean(data.enabled) }));
+      if (data?.message) {
+        toast.success(data.message);
+      } else {
+        toast.success(`AI ${data.enabled ? 'enabled' : 'disabled'} successfully`);
+      }
+    } catch (err) {
+      // Revert on failure
+      setUserAIStatus(prev => ({ ...prev, [userId]: !isEnabled }));
+      toast.error('Failed to update AI status. Please try again.');
+      console.error('toggle-ai error:', err);
+    }
+  };
+  
   return (
     <div className="py-8 px-10">
       <label className="px-3 text-2xl text-gray-900 capitalize font-medium">
