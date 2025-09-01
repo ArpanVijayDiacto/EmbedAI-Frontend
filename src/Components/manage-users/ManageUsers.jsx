@@ -456,7 +456,7 @@ const ManageUsers = () => {
     { field: 'role', headerName: 'Role', flex: 1 },
     { field: 'department', headerName: 'Department', flex: 1 },
     { field: 'location', headerName: 'Location', flex: 1 },
-    { field: 'dashboards', headerName: 'Dashboards', type: 'number', flex: 1, align: 'left', headerAlign: 'left' },
+    // { field: 'dashboards', headerName: 'Dashboards', type: 'number', flex: 1, align: 'left', headerAlign: 'left' },
     {
       field: 'aiEnabled',
       headerName: 'AI Enable',
@@ -519,7 +519,7 @@ const ManageUsers = () => {
     role: user.role === 2 ? 'User' : 'Admin',
     department: user.department ?? "N/A",
     location: user.location ?? "N/A",
-    dashboards: user.count ?? 0,
+    // dashboards: user.count ?? 0,
     aiEnabled: userAIStatus[user.id] ?? Boolean(user.ai_enable ?? user.ai_enabled ?? false),
   }));
 
