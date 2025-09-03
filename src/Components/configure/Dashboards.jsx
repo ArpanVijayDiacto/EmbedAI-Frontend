@@ -567,7 +567,7 @@ const platformOptions = Object.entries(embedFeatures)
 
   function saveDashboardInfo() {
     const err = {};
-    console
+
     if (!dashboardName) err.dashboardName = "Dashboard Name is mandatory";
     if (!dashboardEmbedId)
       err.dashboardEmbedId = "Dashboard Embed Id is mandatory";
@@ -665,19 +665,15 @@ const platformOptions = Object.entries(embedFeatures)
     }
   }
 
-  const updateDashboard = () => {
+   const updateDashboard = () => {
     const err = {};
-      if (!dashboardName) err.dashboardName = "Dashboard Name is mandatory";
-      if (!dashboardEmbedId)
-        err.dashboardEmbedId = "Dashboard Embed Id is mandatory";
-      if (!trustedAttributeColumnName)
-        err.trustedAttributeColumnName =
-          "Trusted Attribute Column Name is mandatory";
-      
     if (isAiEnabled && !selectedDbPlatform) {
       console.log("in selectedDbPlatform error")
       err.selectedDbPlatform = "Datasource is mandatory"
     }
+    if (isTrustedChecked && !trustedAttributeColumnName)
+        err.trustedAttributeColumnName =
+          "Trusted Attribute Column Name is mandatory";
     if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
       console.log("in selectedAsset error")
       err.selectedAsset = "Asset is mandatory"
@@ -688,7 +684,6 @@ const platformOptions = Object.entries(embedFeatures)
       setFormError(err);
       return;
     }
-
     if (
       dashboardName &&
       dashboardEmbedId &&
@@ -725,8 +720,9 @@ const platformOptions = Object.entries(embedFeatures)
             setAction({ action: "Dashboard Edited", value: dashboardEmbedId });
           }
         });
-    }
+    } 
   };
+ 
 
   /* ──────────────────────────────  TABLEAU CRUD  ─────────────────────────── */
   const saveTableauDashboardInfo = () => {
@@ -832,7 +828,7 @@ const err = {};
       err.selectedAsset = "Asset is mandatory"
     }
     if (Object.keys(err).length) {
-      console.log("setting error" , err)
+      console.log("setting error" , err)          
       setFormError(err);
       return;
     }
