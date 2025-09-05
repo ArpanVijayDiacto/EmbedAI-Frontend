@@ -516,8 +516,8 @@
 //         try {
 //             /* ❶  SQL + table rows */
 //             const { data: ask } = await axios.post(endpoint, payload);
-//             const tableData = ask.domoResult?.columns
-//                 ? ask.domoResult
+//             const tableData = ask.result?.columns
+//                 ? ask.result
 //                 : toDomoResult(ask.results);
 //             if (ask.error && /dataset is too large/i.test(ask.error)) {
 //                 throw new Error(ask.error);
@@ -1613,7 +1613,7 @@ const Interact = () => {
         const payload = { assetId: selectedAsset.value, table: selectedAsset.label };
 
         try {
-            const { data } = await axios.post(endpoint, payload);
+            const { data } = await axios.get(endpoint, payload);
 
             setRecommendedQuestions(data.suggestedQuestions || []);
             setTableInfo(data.table_info || []);
@@ -1716,10 +1716,11 @@ const Interact = () => {
         // --- choose endpoint & payload (keep your existing switch) ---
         let endpoint = '';
         switch (selectedPlatform.value) {
-            case 'MySQL': endpoint = `${baseURL}/api/ask-question-mysql`; break;
-            case 'MSSQL': endpoint = `${baseURL}/api/ask-question-mssql`; break;
+            case 'MySQL': endpoint = `${baseURL}/v1/ai/api/ask-question/${selectedAsset.value}`; break;
+            case 'MSSQL': endpoint = `${baseURL}/v1/ai/api/ask-question/${selectedAsset.value}`; break;
             case 'Excel': endpoint = `${baseURL}/api/ask-question-excel`; break;
-            case 'Snowflake': endpoint = `${baseURL}/api/ask-question-snowflake`; break;
+            case 'Snowflake': endpoint = `${baseURL}/v1/ai/api/ask-question/${selectedAsset.value}`; break;
+            case 'Lakehouse': endpoint = `${baseURL}/v1/ai/api/ask-question/${selectedAsset.value}`; break;
             default:
                 enqueueSnackbar('Unsupported platform.', { variant: 'error' });
                 setIsLoadingResponse(false);
@@ -1736,8 +1737,8 @@ const Interact = () => {
         try {
             const { data: ask } = await axios.post(endpoint, payload);
 
-            const tableData = ask.domoResult?.columns
-                ? ask.domoResult
+            const tableData = ask.result?.columns
+                ? ask.result
                 : toDomoResult(ask.results);
 
             if (ask.error && /dataset is too large/i.test(ask.error)) {
@@ -1883,8 +1884,8 @@ const Interact = () => {
 
         try {
             const { data: ask } = await axios.post(endpoint, payload);
-            const tableData = ask.domoResult?.columns
-                ? ask.domoResult
+            const tableData = ask.result?.columns
+                ? ask.result
                 : toDomoResult(ask.results);
 
             // update base data for THIS bubble
