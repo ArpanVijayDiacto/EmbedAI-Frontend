@@ -1557,6 +1557,7 @@ const Interact = () => {
     useEffect(() => {
         if (location.state && location.state.asset) {
             const asset = location.state.asset;
+            console.log("assert " , asset)
             const platformOption = { value: asset.platform, label: asset.platform };
             setSelectedPlatform(platformOption);
 
@@ -1570,6 +1571,7 @@ const Interact = () => {
                         s3_key: asset.s3_key ?? '',
                     });
                 } else {
+                    console.log("no match found, setting asset directly")
                     setSelectedAsset({
                         value: asset.dbId,
                         label: asset.name,
