@@ -1592,13 +1592,16 @@ const Interact = () => {
         let endpoint = '';
         switch (selectedPlatform.value) {
             case 'MySQL':
-                endpoint = `${baseURL}/api/get-recommended-questions-mysql`;
+                endpoint = `${baseURL}/v1/ai/api/recommended-questions/${selectedAsset.value}`;
                 break;
             case 'MSSQL':
-                endpoint = `${baseURL}/api/get-recommended-questions-mssql`;
+                endpoint = `${baseURL}/v1/ai/api/recommended-questions/${selectedAsset.value}`;
                 break;
             case 'Snowflake':
-                endpoint = `${baseURL}/api/get-recommended-questions-snowflake`;
+                endpoint = `${baseURL}/v1/ai/api/recommended-questions/${selectedAsset.value}`;
+                break;
+            case 'Lakehouse':
+                endpoint = `${baseURL}/v1/ai/api/recommended-questions/${selectedAsset.value}`;
                 break;
             case 'Excel':
                 endpoint = `${baseURL}/api/recommended-questions-excel`;
