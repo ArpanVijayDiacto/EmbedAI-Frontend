@@ -1,5 +1,3 @@
-
-
 /* ─────────────────────────────────────────────────────────── */
 /* ViewDashboard.jsx – COMPLETE function  (all lines included) */
 /* ─────────────────────────────────────────────────────────── */
@@ -20,7 +18,7 @@ import Profile from "../../assets/man.png";
 import Robot from "../../assets/robot.png";
 import { LuSend } from "react-icons/lu";
 
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from "react-router-dom";
 
 import {
   FiMinus,
@@ -32,15 +30,9 @@ import {
   FiChevronLeft,
   FiSearch,
   FiTrash2,
-
 } from "react-icons/fi";
 
-import {
-  FiRefreshCw,
-  FiEdit2,
-  FiCheck,
-  FiX
-} from "react-icons/fi";
+import { FiRefreshCw, FiEdit2, FiCheck, FiX } from "react-icons/fi";
 import { MdOutlineHistory } from "react-icons/md";
 import { TbCornerRightDown, TbCornerRightUp } from "react-icons/tb";
 import { TfiArrowsHorizontal } from "react-icons/tfi";
@@ -52,12 +44,17 @@ import { TbMicrophoneOff } from "react-icons/tb";
 import VisualizationComponent from "./VisualizationComponent";
 import { Tooltip } from "@mui/material";
 // import { IconInfoCircle, IconX } from "@tabler/icons-react";
-import { IconInfoCircle, IconX, IconPlayerPause, IconPlayerStop, IconArrowLeft } from "@tabler/icons-react";
+import {
+  IconInfoCircle,
+  IconX,
+  IconPlayerPause,
+  IconPlayerStop,
+  IconArrowLeft,
+} from "@tabler/icons-react";
 
-import { useTheme } from '../../ThemeContext.jsx';
+import { useTheme } from "../../ThemeContext.jsx";
 import { IoChevronBack } from "react-icons/io5";
 import { FeatureContext } from "../../context/FeatureContext.jsx";
-
 
 /* ─────────────────────────────────────────────────────────── */
 
@@ -79,8 +76,8 @@ const ViewDashboard = () => {
   const [messages, setMessages] = useState([
     {
       role: "ai",
-      content: "Hello, I'm your AI assistant. How can I help you today?"
-    }
+      content: "Hello, I'm your AI assistant. How can I help you today?",
+    },
   ]);
   const [inputValue, setInputValue] = useState("");
   const [aiIsThinking, setAiIsThinking] = useState(false);
@@ -98,7 +95,7 @@ const ViewDashboard = () => {
 
   // Add a new state to track if a question has been asked
   const [hasAskedQuestion, setHasAskedQuestion] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState("");
 
   /* refs */
   const aiWrapperRef = useRef(null);
@@ -108,16 +105,14 @@ const ViewDashboard = () => {
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const messagesEndRef = useRef(null);
-  const baselineTextRef = useRef('');
+  const baselineTextRef = useRef("");
   const recognitionRef = useRef(null);
   const silenceTimerRef = useRef(null);
 
   // Sticky horizontal scrollbar refs
-  const tableScrollRef = useRef(null);     // REAL scroll container around the table
-  const hProxyRef = useRef(null);          // sticky proxy scrollbar (always visible)
-  const hProxyInnerRef = useRef(null);     // inner element that mirrors table scrollWidth
-
-
+  const tableScrollRef = useRef(null); // REAL scroll container around the table
+  const hProxyRef = useRef(null); // sticky proxy scrollbar (always visible)
+  const hProxyInnerRef = useRef(null); // inner element that mirrors table scrollWidth
 
   /* misc ui */
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -125,11 +120,8 @@ const ViewDashboard = () => {
   const [isLoadingResponse, setIsLoadingResponse] = useState(false);
   const [dataSample, setDataSample] = useState([]);
 
-
-
-
   const [panel, setPanel] = useState(() => {
-    const isSmall = window.innerWidth <= 768;      // ← tweak breakpoint if needed
+    const isSmall = window.innerWidth <= 768; // ← tweak breakpoint if needed
     return {
       isOpen: false,
       isMaximized: false,
@@ -144,7 +136,7 @@ const ViewDashboard = () => {
   });
 
   /* height of the header so the “minimized” view shows only that bar */
-  const HEADER_HEIGHT = 56;   // px
+  const HEADER_HEIGHT = 56; // px
 
   /* power BI / tableau */
   const [powerBiAccessToken, setPowerBiAccessToken] = useState("");
@@ -155,7 +147,7 @@ const ViewDashboard = () => {
 
   /* chat‑history  search */
   const [chatHistory, setChatHistory] = useState([]);
-  const [isAiEnabled, setIsAiEnabled] = useState(null);   // null = loading
+  const [isAiEnabled, setIsAiEnabled] = useState(null); // null = loading
 
   // tracks controllers for all in-flight ask/insight/chart requests
   const askControllersRef = useRef([]);
@@ -172,13 +164,13 @@ const ViewDashboard = () => {
     askControllersRef.current.push(ctrl);
   };
   const clearControllers = () => {
-    askControllersRef.current.forEach(c => {
-      try { c.abort(); } catch { }
+    askControllersRef.current.forEach((c) => {
+      try {
+        c.abort();
+      } catch {}
     });
     askControllersRef.current = [];
   };
-
-
 
   const savedQueriesSet = React.useMemo(
     () => new Set(chatHistory.map((h) => h.query)),
@@ -213,14 +205,18 @@ const ViewDashboard = () => {
 
       // assetId can be an array, a primitive, or an { value } object
       if (Array.isArray(assetId)) {
-        params.assetId = assetId.join(',');          // [50,51,52] -> "50,51,52"
-      } else if (assetId !== undefined && assetId !== null && assetId !== '') {
-        params.assetId = (assetId?.value ?? assetId); // {value:50} or 50 -> 50
+        params.assetId = assetId.join(","); // [50,51,52] -> "50,51,52"
+      } else if (assetId !== undefined && assetId !== null && assetId !== "") {
+        params.assetId = assetId?.value ?? assetId; // {value:50} or 50 -> 50
       }
 
       // dashboardId can be a primitive or { value }
-      if (dashboardId !== undefined && dashboardId !== null && dashboardId !== '') {
-        params.dashboardId = (dashboardId?.value ?? dashboardId); // {value:7} or 7 -> 7
+      if (
+        dashboardId !== undefined &&
+        dashboardId !== null &&
+        dashboardId !== ""
+      ) {
+        params.dashboardId = dashboardId?.value ?? dashboardId; // {value:7} or 7 -> 7
       }
 
       const { data } = await axios.get(`${baseURL}/getChatHistory`, { params });
@@ -230,35 +226,32 @@ const ViewDashboard = () => {
     }
   };
 
-  const featureObject = useContext(FeatureContext)
+  const featureObject = useContext(FeatureContext);
 
   useEffect(() => {
-    if (!id) return;                        // safety
+    if (!id) return; // safety
 
     const fetchAiFlag = async () => {
       try {
         const resp = await fetch(`${baseURL}/ai-flag/${id}`, {
           method: "GET",
-          headers: { accessToken: token }
+          headers: { accessToken: token },
         });
         if (!resp.ok) throw new Error(await resp.text());
 
-        const { isAiEnabled } = await resp.json();  // 0 or 1
-        setIsAiEnabled(Boolean(isAiEnabled));       // true | false
+        const { isAiEnabled } = await resp.json(); // 0 or 1
+        setIsAiEnabled(Boolean(isAiEnabled)); // true | false
       } catch (e) {
         console.error("AI-flag check failed:", e.message);
-        setIsAiEnabled(false);                      // hide AI if error
+        setIsAiEnabled(false); // hide AI if error
       }
     };
-    if(featureObject["AI Chat"]){
+    if (featureObject["AI Chat"]) {
       fetchAiFlag();
-    }else{
-      setIsAiEnabled(false)
+    } else {
+      setIsAiEnabled(false);
     }
   }, [id, token]);
-
-
-
 
   useEffect(() => {
     if (!id) return;
@@ -280,7 +273,7 @@ const ViewDashboard = () => {
   const deleteChat = async (historyId) => {
     try {
       await axios.delete(`${baseURL}/chatHistory/${historyId}`, {
-        data: { userId: decoded?.adminId }
+        data: { userId: decoded?.adminId },
       });
       /* remove locally */
       setChatHistory((prev) => prev.filter((h) => h.id !== historyId));
@@ -299,7 +292,7 @@ const ViewDashboard = () => {
 
     const syncWidth = () => {
       // mirror the table’s horizontal scrollable width
-      innerEl.style.width = tableEl.scrollWidth + 'px';
+      innerEl.style.width = tableEl.scrollWidth + "px";
     };
     syncWidth();
 
@@ -307,20 +300,22 @@ const ViewDashboard = () => {
     const ro = new ResizeObserver(syncWidth);
     ro.observe(tableEl);
 
-    const onProxyScroll = () => { tableEl.scrollLeft = proxyEl.scrollLeft; };
-    const onTableScroll = () => { proxyEl.scrollLeft = tableEl.scrollLeft; };
+    const onProxyScroll = () => {
+      tableEl.scrollLeft = proxyEl.scrollLeft;
+    };
+    const onTableScroll = () => {
+      proxyEl.scrollLeft = tableEl.scrollLeft;
+    };
 
-    proxyEl.addEventListener('scroll', onProxyScroll, { passive: true });
-    tableEl.addEventListener('scroll', onTableScroll, { passive: true });
+    proxyEl.addEventListener("scroll", onProxyScroll, { passive: true });
+    tableEl.addEventListener("scroll", onTableScroll, { passive: true });
 
     return () => {
       ro.disconnect();
-      proxyEl.removeEventListener('scroll', onProxyScroll);
-      tableEl.removeEventListener('scroll', onTableScroll);
+      proxyEl.removeEventListener("scroll", onProxyScroll);
+      tableEl.removeEventListener("scroll", onTableScroll);
     };
   }, [tableInfoModalOpen, dataSample]);
-
-
 
   /* -------- helper: style derived from panel state -------- */
   const transition = "all .28s cubic-bezier(.25,1,.5,1)";
@@ -334,7 +329,7 @@ const ViewDashboard = () => {
         width: "100vw",
         height: "100vh",
         zIndex: 50,
-        transition
+        transition,
       };
     }
     if (panel.isMinimized) {
@@ -342,10 +337,10 @@ const ViewDashboard = () => {
         position: "fixed",
         bottom: 20,
         right: 20,
-        width: panel.last.width,      // keeps full header width
-        height: HEADER_HEIGHT,        // header only
+        width: panel.last.width, // keeps full header width
+        height: HEADER_HEIGHT, // header only
         zIndex: 45,
-        transition
+        transition,
       };
     }
     // const { width, height, bottom, right } = panel.last;
@@ -360,10 +355,9 @@ const ViewDashboard = () => {
       width,
       height,
       zIndex: 45,
-      transition
+      transition,
     };
   };
-
 
   const handlePauseThinking = () => {
     // abort all in-flight pieces (ask + insights + charts)
@@ -374,8 +368,8 @@ const ViewDashboard = () => {
     const thinkingId = currentThinkingIdRef.current;
     if (!thinkingId) return;
 
-    setMessages(prev =>
-      prev.map(m =>
+    setMessages((prev) =>
+      prev.map((m) =>
         m.id === thinkingId
           ? { ...m, content: wasTerminated ? "Command terminated" : "⏸ Paused" }
           : m
@@ -383,21 +377,23 @@ const ViewDashboard = () => {
     );
   };
 
-
-
   // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   //  Speech-to-Text Functionality with Auto-Pause & Cumulative Input
   // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   const handleVoiceInput = () => {
-    if (!('SpeechRecognition' in window) && !('webkitSpeechRecognition' in window)) {
+    if (
+      !("SpeechRecognition" in window) &&
+      !("webkitSpeechRecognition" in window)
+    ) {
       console.log("Speech recognition is not supported in your browser.");
       return;
     }
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
     const recognition = new SpeechRecognition();
     recognition.continuous = true; // keep recognition running
     recognition.interimResults = true; // show interim results
-    recognition.lang = 'en-US';
+    recognition.lang = "en-US";
     recognitionRef.current = recognition;
 
     // Save the existing message so we can append new text
@@ -409,8 +405,8 @@ const ViewDashboard = () => {
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
 
     recognition.onresult = (event) => {
-      let newFinal = '';
-      let newInterim = '';
+      let newFinal = "";
+      let newInterim = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
         if (event.results[i].isFinal) {
           newFinal += event.results[i][0].transcript;
@@ -464,7 +460,6 @@ const ViewDashboard = () => {
 
   /* --------------- effects --------------- */
 
-
   /* outside-click closes panel */
   useEffect(() => {
     const handleOutside = (e) => {
@@ -475,12 +470,13 @@ const ViewDashboard = () => {
       if (aiWrapperRef.current?.contains(e.target)) return;
 
       /* walk the event path and bail if it touches any MUI DataGrid / pop-over */
-      const path = e.composedPath ? e.composedPath() : [];    // Safari safe-guard
-      const ignore = path.some((el) =>
-        el?.classList?.contains?.('MuiDataGrid-root') ||  // grid body
-        el?.classList?.contains?.('MuiPopover-root') ||   // column/filter pop-over
-        el?.classList?.contains?.('MuiPopper-root') ||    // generic poppers
-        el?.getAttribute?.('role') === 'menu'             // MUI menus
+      const path = e.composedPath ? e.composedPath() : []; // Safari safe-guard
+      const ignore = path.some(
+        (el) =>
+          el?.classList?.contains?.("MuiDataGrid-root") || // grid body
+          el?.classList?.contains?.("MuiPopover-root") || // column/filter pop-over
+          el?.classList?.contains?.("MuiPopper-root") || // generic poppers
+          el?.getAttribute?.("role") === "menu" // MUI menus
       );
       if (ignore) return;
 
@@ -493,10 +489,9 @@ const ViewDashboard = () => {
       }));
     };
 
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
   }, [panel.isOpen]);
-
 
   /* zoom transforms */
   useEffect(() => {
@@ -535,14 +530,14 @@ const ViewDashboard = () => {
       setMessages([
         {
           role: "ai",
-          content: "Hello, I'm your AI assistant. How can I help you today?"
-        }
+          content: "Hello, I'm your AI assistant. How can I help you today?",
+        },
       ]);
       setLoadingDashboard(true);
 
       const res = await fetch(`${baseURL}/domo/dashboard/${id}`, {
         method: "GET",
-        headers: { accessToken: token }
+        headers: { accessToken: token },
       });
 
       setLoadingDashboard(false);
@@ -557,7 +552,7 @@ const ViewDashboard = () => {
         await axios.post(`${baseURL}/logEvent`, {
           eventType: "View Dashboard",
           dashboardId: id,
-          userId: decoded.adminId
+          userId: decoded.adminId,
         });
       }
     } catch (error) {
@@ -571,8 +566,8 @@ const ViewDashboard = () => {
       setMessages([
         {
           role: "ai",
-          content: "Hello, I'm your AI assistant. How can I help you today?"
-        }
+          content: "Hello, I'm your AI assistant. How can I help you today?",
+        },
       ]);
 
       const res = await axios.get(`${baseURL}/getEmbedToken/${id}`);
@@ -589,8 +584,8 @@ const ViewDashboard = () => {
       setMessages([
         {
           role: "ai",
-          content: "Hello, I'm your AI assistant. How can I help you today?"
-        }
+          content: "Hello, I'm your AI assistant. How can I help you today?",
+        },
       ]);
 
       const res = await axios.get(`${baseURL}/getTableauToken/${id}`);
@@ -601,11 +596,10 @@ const ViewDashboard = () => {
     }
   };
 
-
   /* helper – turn a DOMRect into our “bottom/right” record */
   const toBottomRight = (rect) => ({
     bottom: window.innerHeight - rect.bottom,
-    right: window.innerWidth - rect.right
+    right: window.innerWidth - rect.right,
   });
 
   /* --------------- zoom / fullscreen helpers --------------- */
@@ -632,7 +626,7 @@ const ViewDashboard = () => {
       ...p,
       isOpen: true,
       isMaximized: false,
-      isMinimized: false
+      isMinimized: false,
     }));
   };
 
@@ -644,20 +638,18 @@ const ViewDashboard = () => {
         const domEl =
           aiPanelRef.current?.resizable ?? aiPanelRef.current ?? null;
 
-
-        const rect = domEl
-          ? domEl.getBoundingClientRect()
-          : null;
+        const rect = domEl ? domEl.getBoundingClientRect() : null;
         return {
           ...p,
           last: {
-
             width: rect ? rect.width : p.last.width,
             height: rect ? rect.height : p.last.height,
-            ...(rect ? toBottomRight(rect) : { bottom: p.last.bottom, right: p.last.right })
+            ...(rect
+              ? toBottomRight(rect)
+              : { bottom: p.last.bottom, right: p.last.right }),
           },
           isMaximized: true,
-          isMinimized: false
+          isMinimized: false,
         };
       }
       return { ...p, isMaximized: false };
@@ -668,7 +660,7 @@ const ViewDashboard = () => {
     setPanel((p) => ({
       ...p,
       isMinimized: !p.isMinimized,
-      isMaximized: false
+      isMaximized: false,
     }));
   };
 
@@ -677,7 +669,7 @@ const ViewDashboard = () => {
       ...p,
       isOpen: false,
       isMaximized: false,
-      isMinimized: false
+      isMinimized: false,
     }));
   };
 
@@ -686,23 +678,30 @@ const ViewDashboard = () => {
   const isEmptyResult = (domoResult) => {
     if (!domoResult) return true;
     const { columns, rows } = domoResult;
-    return !Array.isArray(columns) || !Array.isArray(rows) || columns.length === 0 || rows.length === 0;
+    return (
+      !Array.isArray(columns) ||
+      !Array.isArray(rows) ||
+      columns.length === 0 ||
+      rows.length === 0
+    );
   };
 
   const isSingleCell = (domoResult) => {
     if (!domoResult) return false;
     const { columns, rows } = domoResult;
-    return Array.isArray(columns) && Array.isArray(rows) && columns.length === 1 && rows.length <= 1;
+    return (
+      Array.isArray(columns) &&
+      Array.isArray(rows) &&
+      columns.length === 1 &&
+      rows.length <= 1
+    );
   };
-
-
 
   const handleSuggestedClick = (q) => {
     // Directly call sendMessage with the question text
     // Pass a fake event or a dummy event with preventDefault since sendMessage expects event as first param
-    sendMessage({ preventDefault: () => { } }, q);
+    sendMessage({ preventDefault: () => {} }, q);
   };
-
 
   const handleCopyQuestion = (e, q) => {
     e.stopPropagation();
@@ -719,8 +718,8 @@ const ViewDashboard = () => {
     setMessages([
       {
         role: "ai",
-        content: "Hello, I'm your AI assistant. How can I help you today?"
-      }
+        content: "Hello, I'm your AI assistant. How can I help you today?",
+      },
     ]);
     setSuggestedQuestions([]);
     setInputValue("");
@@ -737,19 +736,18 @@ const ViewDashboard = () => {
   const handleHistoryClick = (e, item) => {
     /* hide drawer and fire the saved question */
     setShowHistory(false);
-    sendMessage(e, item.query, item.title);   // (query, title)
+    sendMessage(e, item.query, item.title); // (query, title)
   };
 
-
-
-
   const fetchSuggestedQuestions = async () => {
+    console.log("Fetching suggested questions for dashboard ID:");
     setSuggestedLoading(true);
     setIsLoadingPrompts(true);
 
     try {
       /* ❶  Find out which data-platform backs this dashboard */
       let platform; // safe default
+      let assetId;
       try {
         console.log("Dashboard ID being sent:", id);
         const { data } = await axios.get(
@@ -757,34 +755,22 @@ const ViewDashboard = () => {
         );
 
         platform = data.assetPlatform;
+        assetId = data.assetId;
         console.log("Asset platform:", platform);
       } catch (err) {
         console.warn("Could not fetch asset info");
       }
 
-      /* ❂  Pick the proper back-end endpoint for that platform */
-      let endpoint;
-      if (platform === 'Snowflake') {
-        endpoint = "api/get-recommended-questions-snowflake";
-      } else if (platform === "MySQL") {
-        endpoint = "api/get-recommended-questions-mysql";
-      } else if (platform === "MSSQL") {
-        endpoint = "api/get-recommended-questions-mssql";
-      } else if (platform === "Excel") {
-        endpoint = "api/recommended-questions-excel";
-      } else {
-        setSuggestedLoading(false);
-        setIsLoadingPrompts(false);
-        return;
-      }
-
       /* ❃  Call it */
-      const { data } = await axios.post(`${baseURL}/${endpoint}`, {
-        userDetails: { adminId: decoded?.adminId },
-        dashboardId: id,
-        previous: suggestedQuestions
-      });
-
+      const { data } = await axios.get(
+        `${baseURL}/v1/ai/api/recommended-questions/${assetId}`,
+        {
+          userDetails: { adminId: decoded?.adminId },
+          dashboardId: id,
+          previous: suggestedQuestions,
+        }
+      );
+      console.log("Suggested questions response:", data);
       /* ❹  Normalise output shape */
       const qs = data.suggestedQuestions || data.recommended_questions || [];
       setSuggestedQuestions(qs);
@@ -830,7 +816,6 @@ const ViewDashboard = () => {
       if (tableNames.length > 0) {
         setActiveTable(tableNames[0]);
       }
-
     } catch (err) {
       console.error("Error fetching suggested questions:", err);
       setSuggestedQuestions([]);
@@ -865,8 +850,8 @@ const ViewDashboard = () => {
     if (!query && !inputValue.trim()) return;
 
     setHasAskedQuestion(true);
-    setSuggestedQuestions([]);
-    setSuggestedLoading(true);
+    // setSuggestedQuestions([]);
+    // setSuggestedLoading(true);
 
     const questionContent =
       title || inputValue || (typeof query === "string" ? query : "");
@@ -903,7 +888,7 @@ const ViewDashboard = () => {
     setMessages((prev) => [
       ...prev,
       { role: "user", id: userMsgId, content: questionContent },
-      { role: "ai", id: thinkingMsgId, content: "AI is thinking..." }
+      { role: "ai", id: thinkingMsgId, content: "AI is thinking..." },
     ]);
     setInputValue("");
     setAiIsThinking(true);
@@ -911,33 +896,39 @@ const ViewDashboard = () => {
     try {
       /* Detect platform (stateless lookup) */
       let platform;
+      let assetId;
       try {
         const { data } = await axios.get(
           `${baseURL}/dashboard-asset-info/${id}`
         );
         platform = data.assetPlatform;
+        assetId = data.assetId;
       } catch (err) {
         console.warn("Asset-info lookup failed, defaulting to Snowflake");
       }
 
       /* Route to correct /ask endpoint */
       let endpoint;
-      if (platform === "Snowflake") endpoint = "api/ask-question-snowflake";
-      else if (platform === "MySQL") endpoint = "api/ask-question-mysql";
-      else if (platform === "MSSQL") endpoint = "api/ask-question-mssql";
-      else if (platform === "Excel") endpoint = "api/ask-question-excel";
+      if (platform === "Snowflake")
+        endpoint = `v1/ai/api/ask-question/${assetId}`;
+      else if (platform === "MySQL")
+        endpoint = `v1/ai/api/ask-question/${assetId}`;
+      else if (platform === "MSSQL")
+        endpoint = `v1/ai/api/ask-question/${assetId}`;
+      else if (platform === "Excel")
+        endpoint = `v1/ai/api/ask-question-excel/${assetId}`;
 
       /* Build payload so only one field is sent */
       const payload = {
         userDetails: { adminId: decoded?.adminId },
-        dashboardId: id
+        dashboardId: id,
       };
       if (typeof query === "string" && query.trim() !== "") {
-        payload.queryInput = query; // edited-run / retry SQL
+        payload.question = query; // edited-run / retry SQL
       } else {
         payload.question = questionContent; // natural language
       }
-
+      console.log("Sending to /" + endpoint, payload);
       // const { data: domoRes } = await axios.post(
       //   `${baseURL}/${endpoint}`,
       //   payload
@@ -953,29 +944,29 @@ const ViewDashboard = () => {
 
       /* Swap placeholder bubble with initial table */
       setChartLoadingId(thinkingMsgId);
-      setMessages(prev =>
-        prev.map(msg =>
+      setMessages((prev) =>
+        prev.map((msg) =>
           msg.id === thinkingMsgId
             ? {
-              role: "ai",
-              id: thinkingMsgId,
-              content: "",
-              data: {
-                domoResult: domoRes.domoResult,
-                query: domoRes.query,
-                question: questionContent,
-                // ★ NEW: always overwrite empty-state flags
-                noData: Boolean(domoRes.noData),
-                backendReason: domoRes.messageKey || null
+                role: "ai",
+                id: thinkingMsgId,
+                content: "",
+                data: {
+                  domoResult: domoRes.result,
+                  query: domoRes.query,
+                  question: questionContent,
+                  // ★ NEW: always overwrite empty-state flags
+                  noData: Boolean(domoRes.noData),
+                  backendReason: domoRes.messageKey || null,
+                },
               }
-            }
             : msg
         )
       );
 
       // ---- guards ----
-      const empty = domoRes.noData || isEmptyResult(domoRes.domoResult);
-      const singleCell = !empty && isSingleCell(domoRes.domoResult);
+      const empty = domoRes.noData || isEmptyResult(domoRes.result);
+      const singleCell = !empty && isSingleCell(domoRes.result);
 
       // If empty → stop here (no insights, no charts)
       if (empty) {
@@ -983,16 +974,16 @@ const ViewDashboard = () => {
           prev.map((msg) =>
             msg.id === thinkingMsgId
               ? {
-                ...msg,
-                content:
-                  "No data available. Try a different question or adjust filters.",
-                data: {
-                  ...msg.data,
-                  insights: [],
-                  chart_types: [],
-                  chart_type_mappings: []
+                  ...msg,
+                  content:
+                    "No data available. Try a different question or adjust filters.",
+                  data: {
+                    ...msg.data,
+                    insights: [],
+                    chart_types: [],
+                    chart_type_mappings: [],
+                  },
                 }
-              }
               : msg
           )
         );
@@ -1009,100 +1000,117 @@ const ViewDashboard = () => {
       // completion_tokens: domoRes.completion_tokens || 0
       // });
 
-      const insightsCtrl = new AbortController();
-      registerController(insightsCtrl);
-      const insightsPromise = axios.post(`${baseURL}/getInsights`, {
-        userDetails: { adminId: decoded?.adminId },
-        dashboardId: id,
-        question: questionContent,
-        responseData: domoRes.domoResult,
-        prompt_tokens: domoRes.prompt_tokens || 0,
-        completion_tokens: domoRes.completion_tokens || 0
-      }, { signal: insightsCtrl.signal });
+      if (featureObject["AI Flow"]) {
+        const promises = [];
 
+        // Insights
+        if (featureObject["AI Flow"]["Insights"]) {
+          const insightsCtrl = new AbortController();
+          registerController(insightsCtrl);
 
-      // const chartsPromise = singleCell
-      //   ? Promise.resolve({
-      //     data: {
-      //       chart_types: [],
-      //       chart_type_mappings: [],
-      //       noVisual: true,
-      //       reason: "single_cell"
-      //     }
-      //   })
-      //   : axios.post(`${baseURL}/getCharts`, {
-      //     userDetails: { adminId: decoded?.adminId },
-      //     dashboardId: id,
-      //     question: questionContent,
-      //     responseData: domoRes.domoResult,
-      //     prompt_tokens: domoRes.prompt_tokens || 0,
-      //     completion_tokens: domoRes.completion_tokens || 0
-      //   });
-
-      const chartsPromise = singleCell
-        ? Promise.resolve({ data: { chart_types: [], chart_type_mappings: [], noVisual: true, reason: "single_cell" } })
-        : (() => {
-          const chartsCtrl = new AbortController();
-          registerController(chartsCtrl);
-          return axios.post(`${baseURL}/getCharts`, {
-            userDetails: { adminId: decoded?.adminId },
-            dashboardId: id,
-            question: questionContent,
-            responseData: domoRes.domoResult,
-            prompt_tokens: domoRes.prompt_tokens || 0,
-            completion_tokens: domoRes.completion_tokens || 0
-          }, { signal: chartsCtrl.signal });
-        })();
-
-      /* Stream whichever returns first into the bubble */
-      insightsPromise
-        .then(({ data }) => {
-          setMessages((prev) =>
-            prev.map((msg) =>
-              msg.id === thinkingMsgId
-                ? {
-                  ...msg,
-                  data: {
-                    ...msg.data,
-                    insights: data.insights || []
-                  }
-                }
-                : msg
+          const insightsPromise = axios
+            .post(
+              `${baseURL}/v1/ai/api/getInsights`,
+              {
+                userDetails: { adminId: decoded?.adminId },
+                assetIdArray: domoRes.assetIds || [],
+                question: questionContent,
+                responseData: domoRes.result,
+                platform: domoRes.platform,
+                prompt_tokens: domoRes.prompt_tokens || 0,
+                completion_tokens: domoRes.completion_tokens || 0,
+              },
+              { signal: insightsCtrl.signal }
             )
-          );
-        })
-        .catch((err) => {
-          console.error("Insights error:", err);
-        });
+            .then(({ data }) => {
+              console.log("Insights received:", data);
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === thinkingMsgId
+                    ? {
+                        ...msg,
+                        data: {
+                          ...msg.data,
+                          insights: data.insights || [],
+                        },
+                      }
+                    : msg
+                )
+              );
+            })
+            .catch((err) => {
+              console.error("Insights error:", err);
+            });
 
-      chartsPromise
-        .then(({ data }) => {
-          setMessages((prev) =>
-            prev.map((msg) =>
-              msg.id === thinkingMsgId
-                ? {
-                  ...msg,
-                  data: {
-                    ...msg.data,
-                    chart_types: data.noVisual ? [] : data.chart_types || [],
-                    chart_type_mappings: data.noVisual
-                      ? []
-                      : data.chart_type_mappings || []
-                  }
-                }
-                : msg
-            )
-          );
-        })
-        .catch((err) => {
-          console.error("Charts error:", err);
-        });
+          promises.push(insightsPromise);
+        }
 
-      /* Wait for both (to stop spinner) but AFTER streaming */
-      await Promise.allSettled([insightsPromise, chartsPromise]);
+        // Charts
+        if (featureObject["AI Flow"]["Charts"]) {
+          const chartsPromise = singleCell
+            ? Promise.resolve({
+                data: {
+                  chart_types: [],
+                  chart_type_mappings: [],
+                  noVisual: true,
+                  reason: "single_cell",
+                },
+              })
+            : (() => {
+                const chartsCtrl = new AbortController();
+                registerController(chartsCtrl);
+
+                return axios.post(
+                  `${baseURL}/getCharts`,
+                  {
+                    userDetails: { adminId: decoded?.adminId },
+                    question: questionContent,
+                    assetIdArray: domoRes.assetIds || [],
+                    platform: domoRes.platform,
+                    responseData: domoRes.result,
+                    prompt_tokens: domoRes.prompt_tokens || 0,
+                    completion_tokens: domoRes.completion_tokens || 0,
+                  },
+                  { signal: chartsCtrl.signal }
+                );
+              })();
+
+          chartsPromise
+            .then(({ data }) => {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === thinkingMsgId
+                    ? {
+                        ...msg,
+                        data: {
+                          ...msg.data,
+                          chart_types: data.noVisual
+                            ? []
+                            : data.chart_types || [],
+                          chart_type_mappings: data.noVisual
+                            ? []
+                            : data.chart_type_mappings || [],
+                        },
+                      }
+                    : msg
+                )
+              );
+            })
+            .catch((err) => {
+              console.error("Charts error:", err);
+            });
+
+          promises.push(chartsPromise);
+        }
+
+        // ✅ Wait for whichever features exist
+        if (promises.length > 0) {
+          await Promise.allSettled(promises);
+        }
+      }
     } catch (err) {
       // axios uses CanceledError for AbortController
-      if (err?.name === 'CanceledError' || err?.message === 'canceled') {
+      if (err?.name === "CanceledError" || err?.message === "canceled") {
         // already handled by handlePauseThinking()
         return;
       }
@@ -1112,12 +1120,12 @@ const ViewDashboard = () => {
         prev.map((msg) =>
           msg.id === thinkingMsgId
             ? {
-              role: "error",
-              id: thinkingMsgId,
-              content:
-                err?.response?.data?.message || "Something went wrong.",
-              question: questionContent
-            }
+                role: "error",
+                id: thinkingMsgId,
+                content:
+                  err?.response?.data?.message || "Something went wrong.",
+                question: questionContent,
+              }
             : msg
         )
       );
@@ -1127,7 +1135,7 @@ const ViewDashboard = () => {
       currentThinkingIdRef.current = null;
       setAiIsThinking(false);
       setChartLoadingId(null);
-      fetchSuggestedQuestions();
+      // fetchSuggestedQuestions();
     }
   };
 
@@ -1172,21 +1180,21 @@ const ViewDashboard = () => {
       prev.map((m) =>
         m.id === messageId
           ? {
-            ...m,
-            content: "", // keep it an AI card
-            data: {
-              ...m.data,
-              domoResult: null,
-              insights: [],
-              chart_types: [],
-              chart_type_mappings: [],
-              question: questionContent,
-              // ★ reset empty-state flags so bubble doesn't stay stuck
-              noData: false,
-              backendReason: null,
-              noVisual: false
+              ...m,
+              content: "", // keep it an AI card
+              data: {
+                ...m.data,
+                domoResult: null,
+                insights: [],
+                chart_types: [],
+                chart_type_mappings: [],
+                question: questionContent,
+                // ★ reset empty-state flags so bubble doesn't stay stuck
+                noData: false,
+                backendReason: null,
+                noVisual: false,
+              },
             }
-          }
           : m
       )
     );
@@ -1194,26 +1202,37 @@ const ViewDashboard = () => {
     try {
       // Detect platform (same as in sendMessage)
       let platform;
+      let assetId;
       try {
-        const { data } = await axios.get(`${baseURL}/dashboard-asset-info/${id}`);
+        const { data } = await axios.get(
+          `${baseURL}/dashboard-asset-info/${id}`
+        );
         platform = data.assetPlatform;
+        assetId = data.assetId;
       } catch {
         console.warn("Asset-info lookup failed, defaulting to Snowflake");
       }
 
       let endpoint;
-      if (platform === "Snowflake") endpoint = "api/ask-question-snowflake";
-      else if (platform === "MySQL") endpoint = "api/ask-question-mysql";
-      else if (platform === "MSSQL") endpoint = "api/ask-question-mssql";
-      else if (platform === "Excel") endpoint = "api/ask-question-excel";
+      if (platform === "Snowflake")
+        endpoint = `v1/ai/api/ask-question/${assetId}`;
+      else if (platform === "MySQL")
+        endpoint = `v1/ai/api/ask-question/${assetId}`;
+      else if (platform === "MSSQL")
+        endpoint = `v1/ai/api/ask-question/${assetId}`;
+      else if (platform === "Excel")
+        endpoint = `v1/ai/api/ask-question-excel/${assetId}`;
 
       // run with SQL (no new user bubble)
       const payload = {
         userDetails: { adminId: decoded?.adminId },
         dashboardId: id,
-        queryInput: sql
+        queryInput: sql,
       };
-      const { data: domoRes } = await axios.post(`${baseURL}/${endpoint}`, payload);
+      const { data: domoRes } = await axios.post(
+        `${baseURL}/${endpoint}`,
+        payload
+      );
 
       // update the same bubble with new base data first
       // ★ overwrite empty-state flags from the latest response
@@ -1221,24 +1240,24 @@ const ViewDashboard = () => {
         prev.map((m) =>
           m.id === messageId
             ? {
-              ...m,
-              content: "",
-              data: {
-                ...m.data,
-                domoResult: domoRes.domoResult,
-                query: domoRes.query,
-                question: questionContent,
-                noData: Boolean(domoRes.noData),
-                backendReason: domoRes.messageKey || domoRes.reason || null,
-                noVisual: Boolean(domoRes.noVisual)
+                ...m,
+                content: "",
+                data: {
+                  ...m.data,
+                  domoResult: domoRes.result,
+                  query: domoRes.query,
+                  question: questionContent,
+                  noData: Boolean(domoRes.noData),
+                  backendReason: domoRes.messageKey || domoRes.reason || null,
+                  noVisual: Boolean(domoRes.noVisual),
+                },
               }
-            }
             : m
         )
       );
 
-      const empty = domoRes.noData || isEmptyResult(domoRes.domoResult);
-      const singleCell = !empty && isSingleCell(domoRes.domoResult);
+      const empty = domoRes.noData || isEmptyResult(domoRes.result);
+      const singleCell = !empty && isSingleCell(domoRes.result);
 
       if (empty) {
         // keep flags & stop; JSX handles the empty state rendering
@@ -1246,14 +1265,14 @@ const ViewDashboard = () => {
           prev.map((m) =>
             m.id === messageId
               ? {
-                ...m,
-                data: {
-                  ...m.data,
-                  insights: [],
-                  chart_types: [],
-                  chart_type_mappings: []
+                  ...m,
+                  data: {
+                    ...m.data,
+                    insights: [],
+                    chart_types: [],
+                    chart_type_mappings: [],
+                  },
                 }
-              }
               : m
           )
         );
@@ -1261,72 +1280,111 @@ const ViewDashboard = () => {
       }
 
       // insights always
-      const insightsPromise = axios.post(`${baseURL}/getInsights`, {
-        userDetails: { adminId: decoded?.adminId },
-        dashboardId: id,
-        question: questionContent,
-        responseData: domoRes.domoResult,
-        prompt_tokens: domoRes.prompt_tokens || 0,
-        completion_tokens: domoRes.completion_tokens || 0
-      });
+      if (featureObject["AI Flow"]) {
+        const promises = [];
 
-      // charts only if not single-cell
-      const chartsPromise = singleCell
-        ? Promise.resolve({
-          data: {
-            chart_types: [],
-            chart_type_mappings: [],
-            noVisual: true,
-            reason: "single_cell"
-          }
-        })
-        : axios.post(`${baseURL}/getCharts`, {
-          userDetails: { adminId: decoded?.adminId },
-          dashboardId: id,
-          question: questionContent,
-          responseData: domoRes.domoResult,
-          prompt_tokens: domoRes.prompt_tokens || 0,
-          completion_tokens: domoRes.completion_tokens || 0
-        });
+        // Insights
+        if (featureObject["AI Flow"]["Insights"]) {
+          const insightsCtrl = new AbortController();
+          registerController(insightsCtrl);
 
-      insightsPromise
-        .then(({ data }) => {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === messageId
-                ? { ...m, data: { ...m.data, insights: data.insights || [] } }
-                : m
+          const insightsPromise = axios
+            .post(
+              `${baseURL}/getInsights`,
+              {
+                userDetails: { adminId: decoded?.adminId },
+                assetIdArray: domoRes.assetIds || [],
+                question: questionContent,
+                responseData: domoRes.result,
+                prompt_tokens: domoRes.prompt_tokens || 0,
+                completion_tokens: domoRes.completion_tokens || 0,
+              },
+              { signal: insightsCtrl.signal }
             )
-          );
-        })
-        .catch((err) => console.error("Insights error:", err));
+            .then(({ data }) => {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === thinkingMsgId
+                    ? {
+                        ...msg,
+                        data: {
+                          ...msg.data,
+                          insights: data.insights || [],
+                        },
+                      }
+                    : msg
+                )
+              );
+            })
+            .catch((err) => {
+              console.error("Insights error:", err);
+            });
 
-      chartsPromise
-        .then(({ data }) => {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === messageId
-                ? {
-                  ...m,
-                  data: {
-                    ...m.data,
-                    chart_types: data.noVisual ? [] : data.chart_types || [],
-                    chart_type_mappings: data.noVisual
-                      ? []
-                      : data.chart_type_mappings || [],
-                    // keep a consistent place for noVisual/ reason too
-                    noVisual: Boolean(data.noVisual),
-                    backendReason:
-                      data.reason || m.data.backendReason || null
-                  }
-                }
-                : m
-            )
-          );
-        })
-        .catch((err) => console.error("Charts error:", err));
+          promises.push(insightsPromise);
+        }
 
-      await Promise.allSettled([insightsPromise, chartsPromise]);
+        // Charts
+        if (featureObject["AI Flow"]["Charts"]) {
+          const chartsPromise = singleCell
+            ? Promise.resolve({
+                data: {
+                  chart_types: [],
+                  chart_type_mappings: [],
+                  noVisual: true,
+                  reason: "single_cell",
+                },
+              })
+            : (() => {
+                const chartsCtrl = new AbortController();
+                registerController(chartsCtrl);
+
+                return axios.post(
+                  `${baseURL}/getCharts`,
+                  {
+                    userDetails: { adminId: decoded?.adminId },
+                    dashboardId: id,
+                    question: questionContent,
+                    responseData: domoRes.result,
+                    prompt_tokens: domoRes.prompt_tokens || 0,
+                    completion_tokens: domoRes.completion_tokens || 0,
+                  },
+                  { signal: chartsCtrl.signal }
+                );
+              })();
+
+          chartsPromise
+            .then(({ data }) => {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === thinkingMsgId
+                    ? {
+                        ...msg,
+                        data: {
+                          ...msg.data,
+                          chart_types: data.noVisual
+                            ? []
+                            : data.chart_types || [],
+                          chart_type_mappings: data.noVisual
+                            ? []
+                            : data.chart_type_mappings || [],
+                        },
+                      }
+                    : msg
+                )
+              );
+            })
+            .catch((err) => {
+              console.error("Charts error:", err);
+            });
+
+          promises.push(chartsPromise);
+        }
+
+        // ✅ Wait for whichever features exist
+        if (promises.length > 0) {
+          await Promise.allSettled(promises);
+        }
+      }
     } catch (err) {
       console.error(err);
       // turn this very bubble into an error state (preserve original question text)
@@ -1334,11 +1392,12 @@ const ViewDashboard = () => {
         prev.map((m) =>
           m.id === messageId
             ? {
-              role: "error",
-              id: messageId,
-              content: err?.response?.data?.message || "Something went wrong.",
-              question: target.data?.question || ""
-            }
+                role: "error",
+                id: messageId,
+                content:
+                  err?.response?.data?.message || "Something went wrong.",
+                question: target.data?.question || "",
+              }
             : m
         )
       );
@@ -1347,7 +1406,6 @@ const ViewDashboard = () => {
       fetchSuggestedQuestions();
     }
   };
-
 
   // const handleSaveQuery = async (messageId, dataForCard) => {
   //   const sql = dataForCard?.query?.trim();
@@ -1391,20 +1449,20 @@ const ViewDashboard = () => {
   //   }
   // };
 
-
   const handleSaveQuery = async (messageId, dataForCard) => {
     const sql = dataForCard?.query?.trim();
     const title = dataForCard?.question?.trim();
 
-    if (!sql) return;                                 // nothing to save
-    if (savingByMessage[messageId]) return;           // already saving
-    if (savedByMessage[messageId]) return;            // already saved locally
-    if (savedQueriesSet.has(sql)) {                   // already saved on server
-      setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
+    if (!sql) return; // nothing to save
+    if (savingByMessage[messageId]) return; // already saving
+    if (savedByMessage[messageId]) return; // already saved locally
+    if (savedQueriesSet.has(sql)) {
+      // already saved on server
+      setSavedByMessage((prev) => ({ ...prev, [messageId]: true }));
       return;
     }
 
-    setSavingByMessage(prev => ({ ...prev, [messageId]: true }));
+    setSavingByMessage((prev) => ({ ...prev, [messageId]: true }));
 
     try {
       await axios.post(`${baseURL}/saveQuery`, {
@@ -1414,18 +1472,16 @@ const ViewDashboard = () => {
         query: sql,
       });
 
-      setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
+      setSavedByMessage((prev) => ({ ...prev, [messageId]: true }));
 
       // refresh the authoritative, filtered history from the server
       await getChatHistory({ dashboardId: id });
     } catch (err) {
       console.error("Error saving query:", err);
     } finally {
-      setSavingByMessage(prev => ({ ...prev, [messageId]: false }));
+      setSavingByMessage((prev) => ({ ...prev, [messageId]: false }));
     }
   };
-
-
 
   // directly inside ViewDashboard.jsx (or pull out to ErrorBubble.jsx)
   const ErrorBubble = ({ msg, sendMessage }) => {
@@ -1433,18 +1489,14 @@ const ViewDashboard = () => {
     const [draft, setDraft] = React.useState(msg.question);
 
     /* --- helpers --- */
-    const retry = () =>
-      sendMessage({ preventDefault() { } }, msg.question);          // silent “fake” event
+    const retry = () => sendMessage({ preventDefault() {} }, msg.question); // silent “fake” event
 
     const runEdited = () => {
       if (draft.trim()) {
         setIsEditing(false);
-        sendMessage({ preventDefault() { } }, draft);
+        sendMessage({ preventDefault() {} }, draft);
       }
     };
-
-
-
 
     return (
       <div className="text-sm text-red-700 flex flex-col space-y-2">
@@ -1461,14 +1513,20 @@ const ViewDashboard = () => {
               <p className="flex-1 mr-2 break-words">{msg.question}</p>
 
               {/* retry */}
-              <button title="Retry" onClick={retry}
-                className="p-1 hover:bg-red-100 rounded-full mr-1">
+              <button
+                title="Retry"
+                onClick={retry}
+                className="p-1 hover:bg-red-100 rounded-full mr-1"
+              >
                 <FiRefreshCw className="w-4 h-4" />
               </button>
 
               {/* edit */}
-              <button title="Edit question" onClick={() => setIsEditing(true)}
-                className="p-1 hover:bg-red-100 rounded-full">
+              <button
+                title="Edit question"
+                onClick={() => setIsEditing(true)}
+                className="p-1 hover:bg-red-100 rounded-full"
+              >
                 <FiEdit2 className="w-4 h-4" />
               </button>
             </>
@@ -1481,14 +1539,20 @@ const ViewDashboard = () => {
               />
 
               {/* run */}
-              <button title="Run" onClick={runEdited}
-                className="p-1 hover:bg-green-100 rounded-full mr-1">
+              <button
+                title="Run"
+                onClick={runEdited}
+                className="p-1 hover:bg-green-100 rounded-full mr-1"
+              >
                 <FiCheck className="w-4 h-4 text-green-700" />
               </button>
 
               {/* cancel edit */}
-              <button title="Cancel" onClick={() => setIsEditing(false)}
-                className="p-1 hover:bg-red-100 rounded-full">
+              <button
+                title="Cancel"
+                onClick={() => setIsEditing(false)}
+                className="p-1 hover:bg-red-100 rounded-full"
+              >
                 <FiX className="w-4 h-4" />
               </button>
             </>
@@ -1498,84 +1562,83 @@ const ViewDashboard = () => {
     );
   };
 
-
   /* --------------- render --------------- */
 
   /* width‑based logic for history drawer */
-  const panelCurrentWidth =
-    panel.isMaximized ? window.innerWidth : panel.last.width;
+  const panelCurrentWidth = panel.isMaximized
+    ? window.innerWidth
+    : panel.last.width;
   const isWide = panelCurrentWidth >= window.innerWidth / 2;
-  const historyFull = showHistory && !panel.isMaximized && isWide;   // case 1
-  const historySide = showHistory && panel.isMaximized && isWide;   // case 2
+  const historyFull = showHistory && !panel.isMaximized && isWide; // case 1
+  const historySide = showHistory && panel.isMaximized && isWide; // case 2
 
   return (
     <div className="flex flex-col h-full relative ">
-
       {/* Fixed Top Navigation Bar */}
-     {/* Fixed Top Navigation Bar */}
-<div className="bg-white border-b border-gray-200 px-6 py-4 flex-shrink-0 relative z-40">
-  <div className="flex items-center justify-between">
-    {/* Left Section */}
-    <div className="flex items-center space-x-4">
-      <button
-        className="flex items-center text-gray-600 hover:text-gray-800"
-       onClick={() => navigate('/dashboard/settings/add-assets')}
-        aria-label="Go back"
-      >
-        <IconArrowLeft size={20} className="mr-1" />
-      </button>
-      <div className="h-7 w-px bg-gray-300"></div>
-      <div className="flex items-center space-x-2 text-gray-600 text-sm">
-        <span>Dashboard name</span>
-      </div>
-    </div>
-
-    {/* Right Section */}
-    <div className="flex items-center space-x-3">
-      {/* Zoom Controls Group */}
-      <div className="flex items-center bg-gray-50 border border-gray-200 rounded-lg p-1">
-        <button
-          onClick={zoomOut}
-          className="p-2 hover:bg-white hover:shadow-sm rounded-md transition-all duration-150"
-        >
-          <FiMinus className="text-gray-600 w-4 h-4" />
-        </button>
-        <div className="px-3 py-2 text-sm font-medium text-gray-700 min-w-[60px] text-center">
-          {Math.round(zoomLevel * 100)}%
-        </div>
-        <button
-          onClick={zoomIn}
-          className="p-2 hover:bg-white hover:shadow-sm rounded-md transition-all duration-150"
-        >
-          <FiPlus className="text-gray-600 w-4 h-4" />
-        </button>
-      </div>
-
-      {/* Action Controls Group */}
-      <div className="flex items-center space-x-2">
-        <button
-          onClick={resetZoom}
-          className="p-2.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all duration-150 group"
-          title="Reset Zoom"
-        >
-          <TfiArrowsHorizontal className="text-gray-600 group-hover:text-gray-800 w-4 h-4" />
-        </button>
-        <button
-          onClick={toggleFullscreen}
-          className="p-2.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all duration-150 group"
-          title="Toggle Fullscreen"
-        >
-          <IoIosExpand className="text-gray-600 group-hover:text-gray-800 w-4 h-4" />
-        </button>
-      </div>
-
-      {/* AI Panel */}
-      <div ref={aiWrapperRef} className="relative">
-        {isAiEnabled && (
-          <Tooltip title="Beta version" arrow>
+      {/* Fixed Top Navigation Bar */}
+      <div className="bg-white border-b border-gray-200 px-6 py-4 flex-shrink-0 relative z-40">
+        <div className="flex items-center justify-between">
+          {/* Left Section */}
+          <div className="flex items-center space-x-4">
             <button
-              onClick={openPanel}
-              className="
+              className="flex items-center text-gray-600 hover:text-gray-800"
+              onClick={() => navigate("/dashboard/settings/add-assets")}
+              aria-label="Go back"
+            >
+              <IconArrowLeft size={20} className="mr-1" />
+            </button>
+            <div className="h-7 w-px bg-gray-300"></div>
+            <div className="flex items-center space-x-2 text-gray-600 text-sm">
+              <span>Dashboard name</span>
+            </div>
+          </div>
+
+          {/* Right Section */}
+          <div className="flex items-center space-x-3">
+            {/* Zoom Controls Group */}
+            <div className="flex items-center bg-gray-50 border border-gray-200 rounded-lg p-1">
+              <button
+                onClick={zoomOut}
+                className="p-2 hover:bg-white hover:shadow-sm rounded-md transition-all duration-150"
+              >
+                <FiMinus className="text-gray-600 w-4 h-4" />
+              </button>
+              <div className="px-3 py-2 text-sm font-medium text-gray-700 min-w-[60px] text-center">
+                {Math.round(zoomLevel * 100)}%
+              </div>
+              <button
+                onClick={zoomIn}
+                className="p-2 hover:bg-white hover:shadow-sm rounded-md transition-all duration-150"
+              >
+                <FiPlus className="text-gray-600 w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Action Controls Group */}
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={resetZoom}
+                className="p-2.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all duration-150 group"
+                title="Reset Zoom"
+              >
+                <TfiArrowsHorizontal className="text-gray-600 group-hover:text-gray-800 w-4 h-4" />
+              </button>
+              <button
+                onClick={toggleFullscreen}
+                className="p-2.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all duration-150 group"
+                title="Toggle Fullscreen"
+              >
+                <IoIosExpand className="text-gray-600 group-hover:text-gray-800 w-4 h-4" />
+              </button>
+            </div>
+
+            {/* AI Panel */}
+            <div ref={aiWrapperRef} className="relative">
+              {isAiEnabled && (
+                <Tooltip title="Beta version" arrow>
+                  <button
+                    onClick={openPanel}
+                    className="
                 relative flex items-center space-x-2.5
                 bg-gradient-to-r from-indigo-600 via-blue-600 to-purple-600
                 text-white font-semibold py-2.5 px-4 rounded-lg
@@ -1586,433 +1649,505 @@ const ViewDashboard = () => {
                 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2
                 border border-indigo-500/20
               "
-            >
-              <div className="relative">
-                <img src={Robot} alt="Robot icon" className="w-5 h-5" />
-                <div className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-              </div>
-              <span className="text-sm">AI </span>
-            </button>
-          </Tooltip>
-        )}
+                  >
+                    <div className="relative">
+                      <img src={Robot} alt="Robot icon" className="w-5 h-5" />
+                      <div className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                    </div>
+                    <span className="text-sm">AI </span>
+                  </button>
+                </Tooltip>
+              )}
 
-        {panel.isOpen && (
-          <Resizable
-            /* no handles while maximised / minimised */
-            enable={panel.isMaximized || panel.isMinimized ? false : undefined}
+              {panel.isOpen && (
+                <Resizable
+                  /* no handles while maximised / minimised */
+                  enable={
+                    panel.isMaximized || panel.isMinimized ? false : undefined
+                  }
+                  /* controlled size for every mode so css transition can animate */
+                  size={
+                    panel.isMaximized
+                      ? { width: "100%", height: "100%" }
+                      : panel.isMinimized
+                      ? { width: panel.last.width, height: HEADER_HEIGHT }
+                      : { width: panel.last.width, height: panel.last.height }
+                  }
+                  /* when minimised allow tiny height */
+                  minWidth={panel.isMinimized ? 120 : 300}
+                  minHeight={panel.isMinimized ? HEADER_HEIGHT : 200}
+                  maxWidth="100vw"
+                  maxHeight={panel.isMaximized ? "100vh" : "95vh"}
+                  ref={aiPanelRef}
+                  style={styleFromState()}
+                  onResizeStop={(e, dir, ref) => {
+                    if (panel.isMaximized || panel.isMinimized) return;
 
-            /* controlled size for every mode so css transition can animate */
-            size={
-              panel.isMaximized
-                ? { width: "100%", height: "100%" }
-                : panel.isMinimized
-                  ? { width: panel.last.width, height: HEADER_HEIGHT }
-                  : { width: panel.last.width, height: panel.last.height }
-            }
-
-            /* when minimised allow tiny height */
-            minWidth={panel.isMinimized ? 120 : 300}
-            minHeight={panel.isMinimized ? HEADER_HEIGHT : 200}
-            maxWidth="100vw"
-            maxHeight={panel.isMaximized ? "100vh" : "95vh"}
-            ref={aiPanelRef}
-            style={styleFromState()}
-
-            onResizeStop={(e, dir, ref) => {
-              if (panel.isMaximized || panel.isMinimized) return;
-
-              const rect = ref.getBoundingClientRect();
-              const safeHeight = Math.min(rect.height, window.innerHeight * 0.95);
-              setPanel((p) => ({
-                ...p,
-                last: {
-                  width: rect.width,
-                  height: safeHeight,
-                  ...toBottomRight(rect)
-                }
-              }));
-            }}
-            className={`bg-white border border-gray-300 rounded-xl shadow-2xl flex flex-col transition-all duration-300 ease-in-out
+                    const rect = ref.getBoundingClientRect();
+                    const safeHeight = Math.min(
+                      rect.height,
+                      window.innerHeight * 0.95
+                    );
+                    setPanel((p) => ({
+                      ...p,
+                      last: {
+                        width: rect.width,
+                        height: safeHeight,
+                        ...toBottomRight(rect),
+                      },
+                    }));
+                  }}
+                  className={`bg-white border border-gray-300 rounded-xl shadow-2xl flex flex-col transition-all duration-300 ease-in-out
                       ${panel.isMinimized ? "overflow-hidden" : ""}`}
-          >
-            {/* header */}
-            <div className="sticky top-0 bg-gradient-to-r from-indigo-600 via-blue-600 to-purple-600 text-white flex items-center justify-between px-4 py-3 border-b rounded-t-xl">
-              <h2 className="text-lg font-semibold">AI Assistance</h2>
-              <div className="flex items-center space-x-2">
-                <div className="flex items-center space-x-1 border-r border-white/20 pr-3">
-                  <button
-                    type="button"
-                    className={`py-1.5 px-3 rounded-md text-xs font-medium border border-white/30 outline-none bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-all duration-200 ${!hasAskedQuestion ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-                    onClick={resetChat}
-                    disabled={!hasAskedQuestion}
-                  >
-                    New Chat
-                  </button>
-                  <Tooltip title="Data Preview">
-                    <button
-                      onClick={() => setTableInfoModalOpen(true)}
-                      className="flex items-center space-x-1 py-1.5 px-3 rounded-md text-xs text-white hover:bg-white/20 font-medium border border-white/30 outline-none bg-white/10 backdrop-blur-sm transition-all duration-200"
-                    >
-                      <span>Data Preview</span>
-                    </button>
-                  </Tooltip>
-                  <Tooltip title={showHistory ? "Hide history" : "History"}>
-                    <button
-                      className="p-2 text-white rounded-md hover:bg-white/20 transition-all duration-200"
-                      onClick={() => setShowHistory((h) => !h)}
-                    >
-                      <MdOutlineHistory className="text-white w-5 h-5" />
-                    </button>
-                  </Tooltip>
-                </div>
-                <Tooltip title={panel.isMaximized ? "Exit fullscreen" : "Fullscreen"}>
-                  <button onClick={toggleMaximize} className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200">
-                    {panel.isMaximized ? (
-                      <FiMinimize2 className="w-5 h-5" />
-                    ) : (
-                      <FiMaximize2 className="w-5 h-5" />
-                    )}
-                  </button>
-                </Tooltip>
-
-                <Tooltip title={panel.isMinimized ? "Restore" : "Minimize"}>
-                  <button onClick={toggleMinimize} className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200">
-                    <FiMinus className="text-white w-5 h-5" />
-                  </button>
-                </Tooltip>
-
-                <Tooltip title="Close">
-                  <button onClick={closePanel} className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200">
-                    <AiOutlineClose className="w-5 h-5" />
-                  </button>
-                </Tooltip>
-              </div>
-            </div>
-
-            {/* body */}
-            {!panel.isMinimized && (
-              <>
-                <div className="flex-1 overflow-hidden flex">
-                  {/* ------------ main chat ------------ */}
-                  <div
-                    className={`p-4 overflow-y-auto transition-all duration-300
-                              ${historyFull ? "hidden w-0"
-                        : showHistory
-                          ? panel.isMaximized
-                            ? "w-3/4"
-                            : "w-1/2"
-                          : "w-full"}`}
-                  >
-
-                    {messages.map((msg, i) => {
-                      const isUser = msg.role === "user";
-                      const isViz = !!msg.data;
-                      const isError = msg.role === "error";
-
-                      // The two AI bubbles we still want capped at 80%
-                      const isSpecialAI =
-                        !isUser &&
-                        (i === 0 || msg.content === "AI is thinking...");
-
-                      let widthClasses;
-                      const isPaused = msg.content === "⏸ Paused" || msg.content === "Command terminated";
-
-                      if (isUser) {
-                        widthClasses = "max-w-[80%]";
-                      } else if (isSpecialAI) {
-                        widthClasses = "max-w-[80%]";
-                      } else if (isPaused) {
-                        widthClasses = "w-auto max-w-max";
-                      } else if (panel.isMaximized) {
-                        widthClasses = "w-[85%]";
-                      } else if (isViz) {
-                        widthClasses = "min-w-[75%] max-w-[95%]";
-                      } else {
-                        widthClasses = "w-full";
-                      }
-
-                      return (
-                        <div
-                          key={i}
-                          className={`mb-4 flex ${isUser ? "justify-end" : "justify-start"}`}
+                >
+                  {/* header */}
+                  <div className="sticky top-0 bg-gradient-to-r from-indigo-600 via-blue-600 to-purple-600 text-white flex items-center justify-between px-4 py-3 border-b rounded-t-xl">
+                    <h2 className="text-lg font-semibold">AI Assistance</h2>
+                    <div className="flex items-center space-x-2">
+                      <div className="flex items-center space-x-1 border-r border-white/20 pr-3">
+                        <button
+                          type="button"
+                          className={`py-1.5 px-3 rounded-md text-xs font-medium border border-white/30 outline-none bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-all duration-200 ${
+                            !hasAskedQuestion
+                              ? "opacity-50 cursor-not-allowed"
+                              : "cursor-pointer"
+                          }`}
+                          onClick={resetChat}
+                          disabled={!hasAskedQuestion}
                         >
-                          {/* AI avatar */}
-                          {!isUser && (
-                            <div className="flex-shrink-0 h-10 w-10 rounded-full bg-gradient-to-r from-blue-400 to-purple-500 flex items-center justify-center mr-2">
-                              <img src={Robot} alt="avatar" className="w-6 h-6 rounded-full" />
-                            </div>
+                          New Chat
+                        </button>
+                        <Tooltip title="Data Preview">
+                          <button
+                            onClick={() => setTableInfoModalOpen(true)}
+                            className="flex items-center space-x-1 py-1.5 px-3 rounded-md text-xs text-white hover:bg-white/20 font-medium border border-white/30 outline-none bg-white/10 backdrop-blur-sm transition-all duration-200"
+                          >
+                            <span>Data Preview</span>
+                          </button>
+                        </Tooltip>
+                        <Tooltip
+                          title={showHistory ? "Hide history" : "History"}
+                        >
+                          <button
+                            className="p-2 text-white rounded-md hover:bg-white/20 transition-all duration-200"
+                            onClick={() => setShowHistory((h) => !h)}
+                          >
+                            <MdOutlineHistory className="text-white w-5 h-5" />
+                          </button>
+                        </Tooltip>
+                      </div>
+                      <Tooltip
+                        title={
+                          panel.isMaximized ? "Exit fullscreen" : "Fullscreen"
+                        }
+                      >
+                        <button
+                          onClick={toggleMaximize}
+                          className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200"
+                        >
+                          {panel.isMaximized ? (
+                            <FiMinimize2 className="w-5 h-5" />
+                          ) : (
+                            <FiMaximize2 className="w-5 h-5" />
                           )}
+                        </button>
+                      </Tooltip>
 
-                          {/* Message bubble */}
-                          <div
-                            className={`
+                      <Tooltip
+                        title={panel.isMinimized ? "Restore" : "Minimize"}
+                      >
+                        <button
+                          onClick={toggleMinimize}
+                          className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200"
+                        >
+                          <FiMinus className="text-white w-5 h-5" />
+                        </button>
+                      </Tooltip>
+
+                      <Tooltip title="Close">
+                        <button
+                          onClick={closePanel}
+                          className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200"
+                        >
+                          <AiOutlineClose className="w-5 h-5" />
+                        </button>
+                      </Tooltip>
+                    </div>
+                  </div>
+
+                  {/* body */}
+                  {!panel.isMinimized && (
+                    <>
+                      <div className="flex-1 overflow-hidden flex">
+                        {/* ------------ main chat ------------ */}
+                        <div
+                          className={`p-4 overflow-y-auto transition-all duration-300
+                              ${
+                                historyFull
+                                  ? "hidden w-0"
+                                  : showHistory
+                                  ? panel.isMaximized
+                                    ? "w-3/4"
+                                    : "w-1/2"
+                                  : "w-full"
+                              }`}
+                        >
+                          {messages.map((msg, i) => {
+                            const isUser = msg.role === "user";
+                            const isViz = !!msg.data;
+                            const isError = msg.role === "error";
+
+                            // The two AI bubbles we still want capped at 80%
+                            const isSpecialAI =
+                              !isUser &&
+                              (i === 0 || msg.content === "AI is thinking...");
+
+                            let widthClasses;
+                            const isPaused =
+                              msg.content === "⏸ Paused" ||
+                              msg.content === "Command terminated";
+
+                            if (isUser) {
+                              widthClasses = "max-w-[80%]";
+                            } else if (isSpecialAI) {
+                              widthClasses = "max-w-[80%]";
+                            } else if (isPaused) {
+                              widthClasses = "w-auto max-w-max";
+                            } else if (panel.isMaximized) {
+                              widthClasses = "w-[85%]";
+                            } else if (isViz) {
+                              widthClasses = "min-w-[75%] max-w-[95%]";
+                            } else {
+                              widthClasses = "w-full";
+                            }
+
+                            return (
+                              <div
+                                key={i}
+                                className={`mb-4 flex ${
+                                  isUser ? "justify-end" : "justify-start"
+                                }`}
+                              >
+                                {/* AI avatar */}
+                                {!isUser && (
+                                  <div className="flex-shrink-0 h-10 w-10 rounded-full bg-gradient-to-r from-blue-400 to-purple-500 flex items-center justify-center mr-2">
+                                    <img
+                                      src={Robot}
+                                      alt="avatar"
+                                      className="w-6 h-6 rounded-full"
+                                    />
+                                  </div>
+                                )}
+
+                                {/* Message bubble */}
+                                <div
+                                  className={`
                               p-3 rounded-lg text-sm
-                              ${isUser ? "bg-blue-500 text-white" : isError ? "bg-red-100 text-red-800" : "bg-gray-100 text-gray-800"}
+                              ${
+                                isUser
+                                  ? "bg-blue-500 text-white"
+                                  : isError
+                                  ? "bg-red-100 text-red-800"
+                                  : "bg-gray-100 text-gray-800"
+                              }
                               ${widthClasses}
                             `}
-                          >
-                            {isError ? (
-                              <ErrorBubble msg={msg} sendMessage={sendMessage} />
-                            ) : isViz ? (
-                              <VisualizationComponent
-                                data={msg.data}
-                                messageIndex={i}
-                                messageId={msg.id}
-                                sendMessage={sendMessage}
-                                chartsLoading={chartLoadingId === msg.id}
-                                onRefreshWithSQL={refreshMessageWithSQL}
-                                onSaveQuery={(messageId, data) => handleSaveQuery(messageId, data)}
-                                isSaving={!!savingByMessage[msg.id]}
-                                isSaved={(savedByMessage[msg.id] || savedQueriesSet.has(msg.data?.query || ""))}
-                              />
-                            ) : msg.content === "AI is thinking..." ? (
-                              <div className="flex items-center gap-3 text-sm text-gray-600 italic">
-                                <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin"></div>
-                                <span>AI is thinking...</span>
-                              </div>
-                            ) : (
-                              <p>{msg.content}</p>
-                            )}
-                          </div>
-
-                          {/* Standalone pause button */}
-                          {msg.content === "AI is thinking..." && (
-                            <button
-                              type="button"
-                              onClick={handlePauseThinking}
-                              className="self-center p-1.5 rounded-full hover:bg-gray-200 text-gray-700 ml-4"
-                              title="Pause"
-                            >
-                              <IconPlayerPause size={18} />
-                            </button>
-                          )}
-
-                          {/* User avatar */}
-                          {isUser && (
-                            <img src={Profile} alt="User" className="w-8 h-8 rounded-full ml-2" />
-                          )}
-                        </div>
-                      );
-                    })}
-
-                    <div ref={messagesEndRef} />
-                  </div>
-
-                  {/* ------------ history pane ------------ */}
-                  {showHistory && (
-                    <div
-                      className={`bg-gray-50 h-full flex flex-col z-10 transition-all
-                        ${historyFull
-                          ? "w-full"
-                          : historySide
-                            ? "w-1/4 border-l"
-                            : "w-full border-l"}`}
-                    >
-                      {/* ── fixed header ── */}
-                      <div className="sticky top-0 bg-gray-100 border-b flex items-center px-3 py-2">
-                        <button
-                          onClick={() => setShowHistory(false)}
-                          className="p-1 rounded hover:bg-gray-200"
-                        >
-                          <FiChevronLeft className="w-5 h-5 text-gray-600" />
-                        </button>
-                        <h3 className="flex-1 text-center text-sm font-semibold">
-                          Chat history
-                        </h3>
-                      </div>
-
-                      {/* ── fixed search bar ── */}
-                      <div className="sticky top-[42px] bg-white border-b px-3 py-2">
-                        <div className="flex items-center bg-gray-100 rounded-md px-3 py-2">
-                          <FiSearch className="w-4 h-4 text-gray-500 mr-2" />
-                          <input
-                            type="text"
-                            className="flex-1 bg-transparent text-sm focus:outline-none"
-                            placeholder="Search past chats"
-                            value={historySearch}
-                            onChange={(e) => setHistorySearch(e.target.value)}
-                          />
-                        </div>
-                      </div>
-
-                      {/* ── scrollable list ── */}
-                      <div className="flex-1 overflow-y-auto p-4 space-y-6">
-                        {filteredHistory.length === 0 ? (
-                          <p className="text-xs text-gray-500 italic pt-4">
-                            No chats found.
-                          </p>
-                        ) : (
-                          filteredHistory.map((item, idx) => (
-                            <div
-                              key={idx}
-                              className="group flex items-start justify-between w-full hover:bg-gray-100 rounded-md px-2 py-1.5"
-                            >
-                              <button
-                                onClick={(e) => handleHistoryClick(e, item)}
-                                className="text-left flex-1"
-                              >
-                                <p className="text-sm font-medium text-gray-800 capitalize line-clamp-2">
-                                  {item.title}
-                                </p>
-                                <p className="text-xs text-gray-500 mt-2">
-                                  {new Date(item.timestamp).toLocaleDateString("en-US", {
-                                    day: "2-digit",
-                                    month: "short",
-                                    year: "numeric"
-                                  })},{" "}
-                                  {new Date(item.timestamp).toLocaleTimeString("en-US", {
-                                    hour: "numeric",
-                                    minute: "2-digit",
-                                    hour12: true
-                                  }).toLowerCase()}
-                                </p>
-                              </button>
-
-                              <button
-                                onClick={() => deleteChat(item.id)}
-                                className="p-1.5 rounded hover:bg-red-100 ml-2 flex-shrink-0"
-                                title="Delete chat"
-                              >
-                                <FiTrash2 className="w-4 h-4 text-red-500" />
-                              </button>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* suggested questions */}
-                {!aiIsThinking && (
-                  <div className="px-4 py-3 transition-all duration-300 ease-in-out relative">
-                    {/* Decorative gradient background with subtle pattern */}
-                    <div className="absolute inset-0  opacity-90 z-0">
-                      <div className="absolute inset-0 opacity-5" style={{
-                        backgroundImage: "url('data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%236366f1' fill-opacity='0.2' fill-rule='evenodd'%3E%3Ccircle cx='3' cy='3' r='1.5'/%3E%3Ccircle cx='13' cy='13' r='1.5'/%3E%3C/g%3E%3C/svg%3E')",
-                        backgroundSize: "20px 20px"
-                      }}></div>
-                    </div>
-
-                    {/* Content with z-index to appear above the background */}
-                    <div className="relative z-10">
-                      <div className="flex justify-start items-center gap-2">
-                        <div className="w-1 h-5 bg-indigo-500 rounded-full mr-1"></div>
-                        <h3 className="text-sm font-medium text-gray-800">
-                          Suggested questions
-                        </h3>
-                        <button
-                          onClick={toggleSuggestions}
-                          className="p-1 hover:bg-white/50 rounded-full transition-all duration-150"
-                          aria-label={suggestionsCollapsed ? "Expand suggestions" : "Collapse suggestions"}
-                        >
-                          {suggestionsCollapsed ? (
-                            <TbCornerRightUp className="w-4 h-4 text-indigo-600" />
-                          ) : (
-                            <TbCornerRightDown className="w-4 h-4 text-indigo-600" />
-                          )}
-                        </button>
-                      </div>
-
-                      {suggestedLoading ? (
-                        <div className="mt-3 flex items-center gap-2 text-xs text-gray-600 italic bg-white/80 rounded-lg p-3 backdrop-blur-sm">
-                          <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin"></div>
-                          Thinking of questions...
-                        </div>
-                      ) : (
-                        <>
-                          {!suggestionsCollapsed && (
-                            <div
-                              className={
-                                panel.isMaximized
-                                  ? "flex flex-row gap-3 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-indigo-200 scrollbar-track-transparent"
-                                  : "flex flex-col gap-2.5"
-                              }
-                            >
-                              {suggestedQuestions.map((q, idx) => (
-                                <div
-                                  key={idx}
-                                  onClick={() => handleSuggestedClick(q)}
-                                  className={`mt-2 flex  items-center justify-between bg-white/80 hover:bg-white backdrop-blur-sm rounded-lg px-3.5 py-2.5 cursor-pointer transition-all duration-200 group border border-indigo-100 hover:border-indigo-200 hover:shadow-md inset-0 bg-gradient-to-r from-blue-50 to-purple-50 opacity-90 ${panel.isMaximized
-                                    ? "min-w-max max-w-[90%] flex-shrink-0"
-                                    : "w-full"
-                                    }`}
                                 >
-                                  <span className="text-xs text-gray-700 break-normal mr-3 line-clamp-2 ">
-                                    {q}
-                                  </span>
+                                  {isError ? (
+                                    <ErrorBubble
+                                      msg={msg}
+                                      sendMessage={sendMessage}
+                                    />
+                                  ) : isViz ? (
+                                    <VisualizationComponent
+                                      data={msg.data}
+                                      messageIndex={i}
+                                      messageId={msg.id}
+                                      sendMessage={sendMessage}
+                                      chartsLoading={chartLoadingId === msg.id}
+                                      onRefreshWithSQL={refreshMessageWithSQL}
+                                      onSaveQuery={(messageId, data) =>
+                                        handleSaveQuery(messageId, data)
+                                      }
+                                      isSaving={!!savingByMessage[msg.id]}
+                                      isSaved={
+                                        savedByMessage[msg.id] ||
+                                        savedQueriesSet.has(
+                                          msg.data?.query || ""
+                                        )
+                                      }
+                                    />
+                                  ) : msg.content === "AI is thinking..." ? (
+                                    <div className="flex items-center gap-3 text-sm text-gray-600 italic">
+                                      <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin"></div>
+                                      <span>AI is thinking...</span>
+                                    </div>
+                                  ) : (
+                                    <p>{msg.content}</p>
+                                  )}
                                 </div>
-                              ))}
 
-                              {!suggestedLoading && suggestedQuestions.length === 0 && (
-                                <div className="mt-3 flex items-center justify-center p-4 text-sm text-gray-600 italic  backdrop-blur-sm rounded-lg border border-indigo-100">
-                                  No suggestions available right now
-                                </div>
+                                {/* Standalone pause button */}
+                                {msg.content === "AI is thinking..." && (
+                                  <button
+                                    type="button"
+                                    onClick={handlePauseThinking}
+                                    className="self-center p-1.5 rounded-full hover:bg-gray-200 text-gray-700 ml-4"
+                                    title="Pause"
+                                  >
+                                    <IconPlayerPause size={18} />
+                                  </button>
+                                )}
+
+                                {/* User avatar */}
+                                {isUser && (
+                                  <img
+                                    src={Profile}
+                                    alt="User"
+                                    className="w-8 h-8 rounded-full ml-2"
+                                  />
+                                )}
+                              </div>
+                            );
+                          })}
+
+                          <div ref={messagesEndRef} />
+                        </div>
+
+                        {/* ------------ history pane ------------ */}
+                        {showHistory && (
+                          <div
+                            className={`bg-gray-50 h-full flex flex-col z-10 transition-all
+                        ${
+                          historyFull
+                            ? "w-full"
+                            : historySide
+                            ? "w-1/4 border-l"
+                            : "w-full border-l"
+                        }`}
+                          >
+                            {/* ── fixed header ── */}
+                            <div className="sticky top-0 bg-gray-100 border-b flex items-center px-3 py-2">
+                              <button
+                                onClick={() => setShowHistory(false)}
+                                className="p-1 rounded hover:bg-gray-200"
+                              >
+                                <FiChevronLeft className="w-5 h-5 text-gray-600" />
+                              </button>
+                              <h3 className="flex-1 text-center text-sm font-semibold">
+                                Chat history
+                              </h3>
+                            </div>
+
+                            {/* ── fixed search bar ── */}
+                            <div className="sticky top-[42px] bg-white border-b px-3 py-2">
+                              <div className="flex items-center bg-gray-100 rounded-md px-3 py-2">
+                                <FiSearch className="w-4 h-4 text-gray-500 mr-2" />
+                                <input
+                                  type="text"
+                                  className="flex-1 bg-transparent text-sm focus:outline-none"
+                                  placeholder="Search past chats"
+                                  value={historySearch}
+                                  onChange={(e) =>
+                                    setHistorySearch(e.target.value)
+                                  }
+                                />
+                              </div>
+                            </div>
+
+                            {/* ── scrollable list ── */}
+                            <div className="flex-1 overflow-y-auto p-4 space-y-6">
+                              {filteredHistory.length === 0 ? (
+                                <p className="text-xs text-gray-500 italic pt-4">
+                                  No chats found.
+                                </p>
+                              ) : (
+                                filteredHistory.map((item, idx) => (
+                                  <div
+                                    key={idx}
+                                    className="group flex items-start justify-between w-full hover:bg-gray-100 rounded-md px-2 py-1.5"
+                                  >
+                                    <button
+                                      onClick={(e) =>
+                                        handleHistoryClick(e, item)
+                                      }
+                                      className="text-left flex-1"
+                                    >
+                                      <p className="text-sm font-medium text-gray-800 capitalize line-clamp-2">
+                                        {item.title}
+                                      </p>
+                                      <p className="text-xs text-gray-500 mt-2">
+                                        {new Date(
+                                          item.timestamp
+                                        ).toLocaleDateString("en-US", {
+                                          day: "2-digit",
+                                          month: "short",
+                                          year: "numeric",
+                                        })}
+                                        ,{" "}
+                                        {new Date(item.timestamp)
+                                          .toLocaleTimeString("en-US", {
+                                            hour: "numeric",
+                                            minute: "2-digit",
+                                            hour12: true,
+                                          })
+                                          .toLowerCase()}
+                                      </p>
+                                    </button>
+
+                                    <button
+                                      onClick={() => deleteChat(item.id)}
+                                      className="p-1.5 rounded hover:bg-red-100 ml-2 flex-shrink-0"
+                                      title="Delete chat"
+                                    >
+                                      <FiTrash2 className="w-4 h-4 text-red-500" />
+                                    </button>
+                                  </div>
+                                ))
                               )}
                             </div>
-                          )}
-                        </>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* suggested questions */}
+                      {!aiIsThinking && (
+                        <div className="px-4 py-3 transition-all duration-300 ease-in-out relative">
+                          {/* Decorative gradient background with subtle pattern */}
+                          <div className="absolute inset-0  opacity-90 z-0">
+                            <div
+                              className="absolute inset-0 opacity-5"
+                              style={{
+                                backgroundImage:
+                                  "url('data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%236366f1' fill-opacity='0.2' fill-rule='evenodd'%3E%3Ccircle cx='3' cy='3' r='1.5'/%3E%3Ccircle cx='13' cy='13' r='1.5'/%3E%3C/g%3E%3C/svg%3E')",
+                                backgroundSize: "20px 20px",
+                              }}
+                            ></div>
+                          </div>
+
+                          {/* Content with z-index to appear above the background */}
+                          <div className="relative z-10">
+                            <div className="flex justify-start items-center gap-2">
+                              <div className="w-1 h-5 bg-indigo-500 rounded-full mr-1"></div>
+                              <h3 className="text-sm font-medium text-gray-800">
+                                Suggested questions
+                              </h3>
+                              <button
+                                onClick={toggleSuggestions}
+                                className="p-1 hover:bg-white/50 rounded-full transition-all duration-150"
+                                aria-label={
+                                  suggestionsCollapsed
+                                    ? "Expand suggestions"
+                                    : "Collapse suggestions"
+                                }
+                              >
+                                {suggestionsCollapsed ? (
+                                  <TbCornerRightUp className="w-4 h-4 text-indigo-600" />
+                                ) : (
+                                  <TbCornerRightDown className="w-4 h-4 text-indigo-600" />
+                                )}
+                              </button>
+                            </div>
+
+                            {suggestedLoading ? (
+                              <div className="mt-3 flex items-center gap-2 text-xs text-gray-600 italic bg-white/80 rounded-lg p-3 backdrop-blur-sm">
+                                <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin"></div>
+                                Thinking of questions...
+                              </div>
+                            ) : (
+                              <>
+                                {!suggestionsCollapsed && (
+                                  <div
+                                    className={
+                                      panel.isMaximized
+                                        ? "flex flex-row gap-3 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-indigo-200 scrollbar-track-transparent"
+                                        : "flex flex-col gap-2.5"
+                                    }
+                                  >
+                                    {suggestedQuestions.map((q, idx) => (
+                                      <div
+                                        key={idx}
+                                        onClick={() => handleSuggestedClick(q)}
+                                        className={`mt-2 flex  items-center justify-between bg-white/80 hover:bg-white backdrop-blur-sm rounded-lg px-3.5 py-2.5 cursor-pointer transition-all duration-200 group border border-indigo-100 hover:border-indigo-200 hover:shadow-md inset-0 bg-gradient-to-r from-blue-50 to-purple-50 opacity-90 ${
+                                          panel.isMaximized
+                                            ? "min-w-max max-w-[90%] flex-shrink-0"
+                                            : "w-full"
+                                        }`}
+                                      >
+                                        <span className="text-xs text-gray-700 break-normal mr-3 line-clamp-2 ">
+                                          {q}
+                                        </span>
+                                      </div>
+                                    ))}
+
+                                    {!suggestedLoading &&
+                                      suggestedQuestions.length === 0 && (
+                                        <div className="mt-3 flex items-center justify-center p-4 text-sm text-gray-600 italic  backdrop-blur-sm rounded-lg border border-indigo-100">
+                                          No suggestions available right now
+                                        </div>
+                                      )}
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </div>
                       )}
-                    </div>
-                  </div>
-                )}
 
-                {/* input */}
-                <div className="sticky bottom-0 bg-white border-t px-2 py-3">
-                  <form
-                    onSubmit={sendMessage}
-                    className="flex items-center bg-gray-100 rounded-md px-4 py-2"
-                  >
-                    <input
-                      ref={inputRef}
-                      type="text"
-                      className="flex-grow py-1 bg-transparent focus:outline-none text-sm text-gray-800"
-                      placeholder="Type your question"
-                      value={inputValue}
-                      onChange={(e) => setInputValue(e.target.value)}
-                    />
+                      {/* input */}
+                      <div className="sticky bottom-0 bg-white border-t px-2 py-3">
+                        <form
+                          onSubmit={sendMessage}
+                          className="flex items-center bg-gray-100 rounded-md px-4 py-2"
+                        >
+                          <input
+                            ref={inputRef}
+                            type="text"
+                            className="flex-grow py-1 bg-transparent focus:outline-none text-sm text-gray-800"
+                            placeholder="Type your question"
+                            value={inputValue}
+                            onChange={(e) => setInputValue(e.target.value)}
+                          />
 
-                    {isListening ? (
-                      <button
-                        type="button"
-                        onClick={handleStopVoiceInput}
-                        className="mx-1 p-2 bg-red-500 text-white rounded-full animate-pulse"
-                        disabled={isLoadingResponse}
-                      >
-                        <TbMicrophoneOff size={18} />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleVoiceInput}
-                        className="text-gray-500 mx-1 p-2 rounded-full hover:bg-gray-200 transition-colors duration-200"
-                        disabled={isLoadingResponse}
-                      >
-                        <TbMicrophone size={18} />
-                      </button>
-                    )}
-                    <button
-                      type="submit"
-                      className="p-2 rounded-full text-white ml-1 bg-gradient-app btn-with-hover-effect"
-                    >
-                      <LuSend className="w-5 h-5" />
-                    </button>
-                  </form>
-                  <p className="mt-2 text-right text-xs text-gray-500 italic">
-                    EmbedAI can make mistakes. Verify important information.
-                  </p>
-                </div>
-              </>
-            )}
-          </Resizable>
-        )}
+                          {isListening ? (
+                            <button
+                              type="button"
+                              onClick={handleStopVoiceInput}
+                              className="mx-1 p-2 bg-red-500 text-white rounded-full animate-pulse"
+                              disabled={isLoadingResponse}
+                            >
+                              <TbMicrophoneOff size={18} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={handleVoiceInput}
+                              className="text-gray-500 mx-1 p-2 rounded-full hover:bg-gray-200 transition-colors duration-200"
+                              disabled={isLoadingResponse}
+                            >
+                              <TbMicrophone size={18} />
+                            </button>
+                          )}
+                          <button
+                            type="submit"
+                            className="p-2 rounded-full text-white ml-1 bg-gradient-app btn-with-hover-effect"
+                          >
+                            <LuSend className="w-5 h-5" />
+                          </button>
+                        </form>
+                        <p className="mt-2 text-right text-xs text-gray-500 italic">
+                          EmbedAI can make mistakes. Verify important
+                          information.
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </Resizable>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
-</div>
-
-
-
 
       {/* ───── dashboard embeds ───── */}
       <div className="flex flex-col justify-center items-center h-full bg-white p-2 mt-4 py-8 px-10">
@@ -2027,7 +2162,12 @@ const ViewDashboard = () => {
             className="w-full h-full max-w-full max-h-full overflow-hidden"
           >
             {dashboardPlatform === "0" && (
-              <iframe ref={iframeRef} id="iframe1" src="" className="w-full h-full" />
+              <iframe
+                ref={iframeRef}
+                id="iframe1"
+                src=""
+                className="w-full h-full"
+              />
             )}
             {dashboardPlatform === "1" && (
               <div ref={powerBIRef} className="w-full h-full">
@@ -2040,8 +2180,8 @@ const ViewDashboard = () => {
                     accessToken: powerBiAccessToken,
                     tokenType: models.TokenType.Embed,
                     settings: {
-                      panes: { filters: { expanded: false, visible: true } }
-                    }
+                      panes: { filters: { expanded: false, visible: true } },
+                    },
                   }}
                 />
               </div>
@@ -2060,20 +2200,30 @@ const ViewDashboard = () => {
 
       {/* Table Info Modal with highest z-index and tab switching */}
       {tableInfoModalOpen && (
-        <div className="relative z-[9999]" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity z-[9998]" aria-hidden="true" />
+        <div
+          className="relative z-[9999]"
+          aria-labelledby="modal-title"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity z-[9998]"
+            aria-hidden="true"
+          />
           <div className="fixed inset-0 z-[9999] w-screen overflow-y-auto">
             <div className="flex min-h-full items-center justify-center p-4 text-center sm:items-center sm:p-0">
               <div
                 className="relative transform overflow-hidden rounded-xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-4xl flex flex-col z-[9999]"
-                style={{ height: '650px' }}
+                style={{ height: "650px" }}
               >
-
                 {/* Header */}
                 <div className="bg-white border-b border-gray-200 z-[10000] sticky top-0">
                   {/* Top section with title and close button */}
                   <div className="px-6 py-4 flex items-center justify-between">
-                    <h3 className="text-lg font-semibold text-gray-900" id="modal-title">
+                    <h3
+                      className="text-lg font-semibold text-gray-900"
+                      id="modal-title"
+                    >
                       Preview
                     </h3>
                     <button
@@ -2086,18 +2236,20 @@ const ViewDashboard = () => {
 
                   {/* Tabs section - Dynamic table names with working onClick */}
                   <div className="flex overflow-x-auto overflow-y-hidden border-b border-gray-200 whitespace-nowrap dark:border-gray-700">
-                    {tableInfo && Object.keys(tableInfo).map((tableName) => (
-                      <button
-                        key={tableName}
-                        className={`inline-flex items-center h-10 px-4 -mb-px text-sm text-center ${activeTable === tableName
-                          ? 'text-blue-600 bg-transparent border-b-2 border-blue-500 dark:border-blue-400 dark:text-blue-300'
-                          : 'text-gray-700 bg-transparent border-b-2 border-transparent dark:text-white hover:border-gray-400'
+                    {tableInfo &&
+                      Object.keys(tableInfo).map((tableName) => (
+                        <button
+                          key={tableName}
+                          className={`inline-flex items-center h-10 px-4 -mb-px text-sm text-center ${
+                            activeTable === tableName
+                              ? "text-blue-600 bg-transparent border-b-2 border-blue-500 dark:border-blue-400 dark:text-blue-300"
+                              : "text-gray-700 bg-transparent border-b-2 border-transparent dark:text-white hover:border-gray-400"
                           } sm:text-base whitespace-nowrap cursor-pointer focus:outline-none transition-colors`}
-                        onClick={() => handleTabSwitch(tableName)}
-                      >
-                        {tableName}
-                      </button>
-                    ))}
+                          onClick={() => handleTabSwitch(tableName)}
+                        >
+                          {tableName}
+                        </button>
+                      ))}
                   </div>
                 </div>
 
@@ -2111,10 +2263,23 @@ const ViewDashboard = () => {
                         fill="none"
                         viewBox="0 0 24 24"
                       >
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+                        <circle
+                          className="opacity-25"
+                          cx="12"
+                          cy="12"
+                          r="10"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                        ></circle>
+                        <path
+                          className="opacity-75"
+                          fill="currentColor"
+                          d="M4 12a8 8 0 018-8v8z"
+                        ></path>
                       </svg>
-                      <p className="text-gray-500 text-center">Please wait, table content is loading...</p>
+                      <p className="text-gray-500 text-center">
+                        Please wait, table content is loading...
+                      </p>
                     </div>
                   ) : dataSample && dataSample.length > 0 ? (
                     <>
@@ -2137,10 +2302,14 @@ const ViewDashboard = () => {
                             <tr>
                               {Object.keys(dataSample[0]).map((key, index) => {
                                 // Get the matching datatype from tableInfo for the active table
-                                const colInfo = tableInfo[activeTable]?.columns?.find(
-                                  col => col.column_name === key
+                                const colInfo = tableInfo[
+                                  activeTable
+                                ]?.columns?.find(
+                                  (col) => col.column_name === key
                                 );
-                                const dataType = colInfo ? colInfo.data_type : "";
+                                const dataType = colInfo
+                                  ? colInfo.data_type
+                                  : "";
 
                                 return (
                                   <th
@@ -2163,15 +2332,23 @@ const ViewDashboard = () => {
 
                           <tbody className="bg-white divide-y divide-gray-100">
                             {dataSample.map((row, rowIndex) => (
-                              <tr key={rowIndex} className="hover:bg-blue-50 transition-colors">
+                              <tr
+                                key={rowIndex}
+                                className="hover:bg-blue-50 transition-colors"
+                              >
                                 {Object.keys(row).map((key, colIndex) => (
                                   <td
                                     key={colIndex}
-                                    className={`px-6 py-4 whitespace-nowrap text-sm ${colIndex === 0 ? 'font-medium text-gray-900' : 'text-gray-700'
-                                      }`}
+                                    className={`px-6 py-4 whitespace-nowrap text-sm ${
+                                      colIndex === 0
+                                        ? "font-medium text-gray-900"
+                                        : "text-gray-700"
+                                    }`}
                                   >
                                     {row[key] === null ? (
-                                      <span className="text-gray-400 italic">null</span>
+                                      <span className="text-gray-400 italic">
+                                        null
+                                      </span>
                                     ) : (
                                       String(row[key])
                                     )}
@@ -2188,7 +2365,9 @@ const ViewDashboard = () => {
                         <div
                           ref={hProxyRef}
                           className="overflow-x-auto"
-                          style={{ height: 14 }}          /* thin bar; tweak if you want thicker */
+                          style={{
+                            height: 14,
+                          }} /* thin bar; tweak if you want thicker */
                           aria-hidden="true"
                         >
                           <div ref={hProxyInnerRef} className="h-3" />
@@ -2207,11 +2386,20 @@ const ViewDashboard = () => {
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
-                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                        <rect
+                          x="3"
+                          y="3"
+                          width="18"
+                          height="18"
+                          rx="2"
+                          ry="2"
+                        ></rect>
                         <line x1="3" y1="9" x2="21" y2="9"></line>
                         <line x1="9" y1="21" x2="9" y2="9"></line>
                       </svg>
-                      <p className="text-gray-500 text-center">No data available in this table</p>
+                      <p className="text-gray-500 text-center">
+                        No data available in this table
+                      </p>
                     </div>
                   )}
                 </div>
@@ -2219,12 +2407,15 @@ const ViewDashboard = () => {
                 {/* Footer */}
                 <div className="bg-gray-100 px-6 py-4 border-t border-gray-200 flex items-center justify-between mt-auto sticky bottom-0 z-[9999]">
                   <p className="text-sm text-gray-600">
-                    Total number of rows showing:{' '}
-                    <span className="font-medium">{dataSample ? dataSample.length : 0}</span>
+                    Total number of rows showing:{" "}
+                    <span className="font-medium">
+                      {dataSample ? dataSample.length : 0}
+                    </span>
                   </p>
                   {activeTable && (
                     <p className="text-sm text-gray-600">
-                      Current table: <span className="font-medium">{activeTable}</span>
+                      Current table:{" "}
+                      <span className="font-medium">{activeTable}</span>
                     </p>
                   )}
                 </div>
@@ -2233,8 +2424,7 @@ const ViewDashboard = () => {
           </div>
         </div>
       )}
-
-    </div >
+    </div>
   );
 };
 
