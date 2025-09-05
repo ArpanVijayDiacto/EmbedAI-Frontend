@@ -98,7 +98,7 @@ const Configure = () => {
   const [saveLakehouseUpdate, setSaveLakehouseUpdate] = useState(false);
   const [lhAzureClientId, setLhAzureClientId] = useState("");
   const [lhAzureClientSecret, setLhAzureClientSecret] = useState("");
-  const [lhAzureTenantId, setLhAzureTenantId] = useState("");
+  // const [lhAzureTenantId, setLhAzureTenantId] = useState("");
   const [lhSqlServer, setLhSqlServer] = useState("");
   const [lhSqlDatabase, setLhSqlDatabase] = useState("");
   const [lhConfigId, setLhConfigId] = useState(null);
@@ -107,8 +107,8 @@ const Configure = () => {
     useState(false);
   const [lhAzureClientSecretVisibility, setLhAzureClientSecretVisibility] =
     useState(false);
-  const [lhAzureTenantIdVisibility, setLhAzureTenantIdVisibility] =
-    useState(false);
+  // const [lhAzureTenantIdVisibility, setLhAzureTenantIdVisibility] =
+  //   useState(false);
   const [lhSqlServerVisibility, setLhSqlServerVisibility] = useState(false);
   const [lhSqlDatabaseVisibility, setLhSqlDatabaseVisibility] = useState(false);
   /* ─── LAKEHOUSE-ONLY STATE END ────────────────────────── */
@@ -292,7 +292,7 @@ const Configure = () => {
     const { id, value } = e.target;
     if (id === "lhAzureClientId") setLhAzureClientId(value);
     else if (id === "lhAzureClientSecret") setLhAzureClientSecret(value);
-    else if (id === "lhAzureTenantId") setLhAzureTenantId(value);
+    // else if (id === "lhAzureTenantId") setLhAzureTenantId(value);
     else if (id === "lhSqlServer") setLhSqlServer(value);
     else if (id === "lhSqlDatabase") setLhSqlDatabase(value);
   };
@@ -531,7 +531,7 @@ const Configure = () => {
           const cfg = res.data.lakehouseConfig[0];
           setLhAzureClientId(cfg.azure_client_id);
           setLhAzureClientSecret(cfg.azure_client_secret);
-          setLhAzureTenantId(cfg.azure_tenant_id);
+          // setLhAzureTenantId(cfg.azure_tenant_id);
           setLhSqlServer(cfg.sql_server);
           setLhSqlDatabase(cfg.sql_database);
           setLhConfigId(cfg.id);
@@ -548,7 +548,7 @@ const Configure = () => {
     if (
       !lhAzureClientId ||
       !lhAzureClientSecret ||
-      !lhAzureTenantId ||
+      // !lhAzureTenantId ||
       !lhSqlServer ||
       !lhSqlDatabase
     ) {
@@ -557,8 +557,8 @@ const Configure = () => {
         err.lhAzureClientId = "Azure Client ID is mandatory";
       if (!lhAzureClientSecret)
         err.lhAzureClientSecret = "Azure Client Secret is mandatory";
-      if (!lhAzureTenantId)
-        err.lhAzureTenantId = "Azure Tenant ID is mandatory";
+      // if (!lhAzureTenantId)
+      //   err.lhAzureTenantId = "Azure Tenant ID is mandatory";
       if (!lhSqlServer) err.lhSqlServer = "SQL Server is mandatory";
       if (!lhSqlDatabase) err.lhSqlDatabase = "SQL Database is mandatory";
       setFormError(err);
@@ -574,7 +574,7 @@ const Configure = () => {
       },
       azure_client_id: lhAzureClientId,
       azure_client_secret: lhAzureClientSecret,
-      azure_tenant_id: lhAzureTenantId,
+      // azure_tenant_id: lhAzureTenantId,
       sql_server: lhSqlServer,
       sql_database: lhSqlDatabase,
       configId: lhConfigId, // PUT needs it
@@ -597,7 +597,7 @@ const Configure = () => {
         setSaveLakehouseUpdate(false);
         setLhAzureClientIdVisibility(false);
         setLhAzureClientSecretVisibility(false);
-        setLhAzureTenantIdVisibility(false);
+        // setLhAzureTenantIdVisibility(false);
         setLhSqlServerVisibility(false);
         setLhSqlDatabaseVisibility(false);
         getLakehouseConfig(); // refresh state
@@ -962,9 +962,9 @@ const Configure = () => {
       case "lhAzureClientSecret":
         setLhAzureClientSecretVisibility((v) => !v);
         break;
-      case "lhAzureTenantId":
-        setLhAzureTenantIdVisibility((v) => !v);
-        break;
+      // case "lhAzureTenantId":
+      //   setLhAzureTenantIdVisibility((v) => !v);
+      //   break;
       case "lhSqlServer":
         setLhSqlServerVisibility((v) => !v);
         break;
@@ -2619,7 +2619,7 @@ const Configure = () => {
                 isConfiguring ||
                 (lhAzureClientId &&
                   lhAzureClientSecret &&
-                  lhAzureTenantId &&
+                  // lhAzureTenantId &&
                   lhSqlServer &&
                   lhSqlDatabase) ? (
                   /* -------------- FORM CARD -------------- */
@@ -2722,7 +2722,7 @@ const Configure = () => {
                       </div>
 
                       {/* Azure Tenant ID */}
-                      <div className="flex items-center space-x-10">
+                      {/* <div className="flex items-center space-x-10">
                         <label
                           htmlFor="lhAzureTenantId"
                           className="w-36 text-sm font-medium text-gray-700"
@@ -2767,7 +2767,7 @@ const Configure = () => {
                         <p className="mt-1 text-sm text-red-600">
                           {formError.lhAzureTenantId}
                         </p>
-                      </div>
+                      </div> */}
 
                       {/* SQL Server */}
                       <div className="flex items-center space-x-10">
@@ -2921,7 +2921,7 @@ const Configure = () => {
                           setIsConfiguring(true);
                           setLhAzureClientId("");
                           setLhAzureClientSecret("");
-                          setLhAzureTenantId("");
+                          // setLhAzureTenantId("");
                           setLhSqlServer("");
                           setLhSqlDatabase("");
                         }}

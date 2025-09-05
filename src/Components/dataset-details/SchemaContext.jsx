@@ -21,11 +21,20 @@ function getCurrentTable(assetType, raw, activeTable) {
 
     if ((assetType || '').toLowerCase() === 'single') {
         const platform = raw.asset.platform;
+        // const section =
+        //     platform === 'Snowflake' ? raw.snowflake :
+        //         platform === 'MySQL' ? raw.mysql :
+        //             platform === 'MSSQL' ? raw.mssql :
+        //                 platform === 'Excel' ? raw.excel : null;
+
         const section =
             platform === 'Snowflake' ? raw.snowflake :
                 platform === 'MySQL' ? raw.mysql :
                     platform === 'MSSQL' ? raw.mssql :
-                        platform === 'Excel' ? raw.excel : null;
+                        platform === 'Excel' ? raw.excel :
+                            platform === 'Lakehouse' ? raw.lakehouse :
+                                null;
+
 
         const tList = section?.tables || [];
         const table = tList.find(t => t.tableName === activeTable) || tList[0] || null;
@@ -38,11 +47,20 @@ function getCurrentTable(assetType, raw, activeTable) {
         if (!item) return { platform: '', table: null, item: null };
 
         const platform = item.platform;
+        // const table =
+        //     platform === 'Snowflake' ? item.snowflake?.tables?.[0] :
+        //         platform === 'MySQL' ? item.mysql?.tables?.[0] :
+        //             platform === 'MSSQL' ? item.mssql?.tables?.[0] :
+        //                 platform === 'Excel' ? item.excel?.tables?.[0] : null;
+
         const table =
             platform === 'Snowflake' ? item.snowflake?.tables?.[0] :
                 platform === 'MySQL' ? item.mysql?.tables?.[0] :
                     platform === 'MSSQL' ? item.mssql?.tables?.[0] :
-                        platform === 'Excel' ? item.excel?.tables?.[0] : null;
+                        platform === 'Excel' ? item.excel?.tables?.[0] :
+                            platform === 'Lakehouse' ? item.lakehouse?.tables?.[0] :
+                                null;
+
 
         return { platform, table, item };
     }
@@ -78,7 +96,7 @@ export default function SchemaContext({ activeTable, assetType, data }) {
         [assetType, data, activeTable]
     );
 
-     // ADD: stable key for the currently viewed table - MOVED INSIDE COMPONENT
+    // ADD: stable key for the currently viewed table - MOVED INSIDE COMPONENT
     const tableKey = useMemo(() => {
         const isCombined = (assetType || '').toLowerCase() === 'combined';
         if (isCombined) return activeTable || '';      // child assetId

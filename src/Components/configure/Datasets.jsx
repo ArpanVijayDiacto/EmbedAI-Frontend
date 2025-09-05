@@ -119,6 +119,21 @@ const Datasets = () => {
   const [mysqlNameMap, setMysqlNameMap] = useState({});
   const [mssqlNameMap, setMssqlNameMap] = useState({});
 
+  /* ─────────────── Lakehouse connection ─────────────── */
+  const [lakehouseConfigs, setLakehouseConfigs] = useState([]);
+  const [selectedLakehouseConfig, setSelectedLakehouseConfig] = useState(null);
+  const [lakehouseSchemas, setLakehouseSchemas] = useState([]);
+  const [selectedLakehouseSchema, setSelectedLakehouseSchema] = useState(null);
+  const [lakehouseTables, setLakehouseTables] = useState([]);
+  const [selectedLakehouseTables, setSelectedLakehouseTables] = useState([]);
+  const [lakehouseNameMap, setLakehouseNameMap] = useState({});
+
+  /* Lakehouse loading flags */
+  const [isLakehouseConfigsLoading, setIsLakehouseConfigsLoading] = useState(false);
+  const [isLakehouseSchemasLoading, setIsLakehouseSchemasLoading] = useState(false);
+  const [isLakehouseTablesLoading, setIsLakehouseTablesLoading] = useState(false);
+
+
   /* ─────────────── UI controls ─────────────── */
   const [searchText, setSearchText] = useState('');
   const [debouncedSearchText] = useDebounce(searchText, 300);
@@ -192,7 +207,7 @@ const Datasets = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  
+
   const featureObject = useContext(FeatureContext)
 
   const datasetsObject = featureObject["AI Chat"]
@@ -218,12 +233,12 @@ const Datasets = () => {
       'Lakehouse': Lakehouse,
       'ALL': DatabaseIcon
     }
-    
-    const defaultValues =  Object.entries(datasetsObject).filter(([_ , value]) => value).map(([key]) => {
-      return withIcon(key , key , keyToIconMapping[key])
+
+    const defaultValues = Object.entries(datasetsObject).filter(([_, value]) => value).map(([key]) => {
+      return withIcon(key, key, keyToIconMapping[key])
     })
 
-    const returnValue = [withIcon('ALL', 'All platforms', DatabaseIcon) , ...defaultValues ] 
+    const returnValue = [withIcon('ALL', 'All platforms', DatabaseIcon), ...defaultValues]
     console.log("returnValue", returnValue)
     return returnValue
     // return [
@@ -252,15 +267,15 @@ const Datasets = () => {
     }
   };
 
- 
+
   /* ─────────────── Constants ─────────────── */
-  const tablePlatforms =  Object.entries(datasetsObject).filter(([_ , value]) => value).map(([key , value]) => {
-    return {value: key , label: key}
+  const tablePlatforms = Object.entries(datasetsObject).filter(([_, value]) => value).map(([key, value]) => {
+    return { value: key, label: key }
   })
 
 
-  
-  
+
+
   // [
   //   { value: 'Snowflake', label: 'Snowflake' },
   //   { value: 'MySQL', label: 'MySQL' },
@@ -275,6 +290,7 @@ const Datasets = () => {
       case 'MySQL': return MySQLIcon;
       case 'MSSQL': return MssqlIcon;
       case 'Excel': return ExcelIcon;
+      case 'Lakehouse': return Lakehouse;
 
       /* tolerate older values if any slipped through */
       case 'Mysql': return MySQLIcon;
@@ -354,13 +370,15 @@ const Datasets = () => {
         mysqlAssets = [],
         mssqlAssets = [],
         excelAssets = [],
+        lakehouseAssets = [],
       } = data || {};
 
       const raw = [
         ...snowflakeAssets,
         ...mysqlAssets,
-        ...mssqlAssets,  // ← MSSQL now matches filter values
+        ...mssqlAssets,
         ...excelAssets,
+        ...lakehouseAssets,
       ];
 
       let assets = [];
@@ -416,32 +434,6 @@ const Datasets = () => {
 
 
 
-
-  // function handleTablesChange(setter, opts) {
-
-  //   const list = Array.isArray(opts) ? opts : opts ? [opts] : [];
-
-  //   /* NEW: limit to 3 when uploadMode === 'combine' */
-  //   if (uploadMode === 'combine' && list.length > 3) {
-  //     enqueueSnackbar('Only 3 tables are allowed to combine', { variant: 'warning' });
-  //     return;                 // do NOT update state
-  //   }
-
-  //   setter(list);
-
-  //   /* sync description map */
-  //   const next = { ...tableDescriptions };
-  //   list.forEach(o => { if (!(o.value in next)) next[o.value] = ''; });
-  //   Object.keys(next).forEach(k => {               // prune removed tables
-  //     if (!list.some(o => o.value === k)) delete next[k];
-  //   });
-  //   setTableDescriptions(next);
-
-  //   /* reset active badge if it vanished */
-  //   if (!list.some(o => o.value === selectedTableForDescription?.value)) {
-  //     setSelectedTableForDescription(null);
-  //   }
-  // }
 
   const handleDescChange = (e) => {
     if (!selectedTableForDescription) return;
@@ -786,6 +778,58 @@ const Datasets = () => {
   };
 
 
+  /* ──────────────────────────────  LAKEHOUSE CHAIN  ───────────────────────── */
+  const fetchLakehouseConfigs = async () => {
+    setIsLakehouseConfigsLoading(true);
+    try {
+      const { data } = await axios.get(`${baseURL}/api/lakehouse/configs`);
+      const opts = (data.configs || []).map(c => ({
+        label: `${c.sql_server} • ${c.sql_database} (org ${c.org_id})`,
+        value: { id: c.id, orgId: c.org_id, sqlDatabase: c.sql_database, server: c.sql_server }
+      }));
+      setLakehouseConfigs(opts);
+    } catch (err) {
+      console.error('Error fetching Lakehouse configs', err);
+      setLakehouseConfigs([]);
+    } finally {
+      setIsLakehouseConfigsLoading(false);
+    }
+  };
+
+  const fetchLakehouseSchemas = async (orgId) => {
+    if (!orgId) return;
+    setIsLakehouseSchemasLoading(true);
+    try {
+      const { data } = await axios.get(`${baseURL}/api/lakehouse/schemas`, { params: { orgId } });
+      setLakehouseSchemas((data.schemas || []).map(s => ({
+        label: s.schema_name || s.SCHEMA_NAME || s.name,
+        value: s.schema_name || s.SCHEMA_NAME || s.name,
+      })));
+    } catch (err) {
+      console.error('Error fetching Lakehouse schemas', err);
+      setLakehouseSchemas([]);
+    } finally {
+      setIsLakehouseSchemasLoading(false);
+    }
+  };
+
+  const fetchLakehouseTables = async (orgId, schema) => {
+    if (!orgId || !schema) return;
+    setIsLakehouseTablesLoading(true);
+    try {
+      const { data } = await axios.get(`${baseURL}/api/lakehouse/tables`, { params: { orgId, schema } });
+      setLakehouseTables((data.tables || []).map(t => ({
+        label: t.table_name || t.TABLE_NAME || t.name,
+        value: t.table_name || t.TABLE_NAME || t.name,
+      })));
+    } catch (err) {
+      console.error('Error fetching Lakehouse tables', err);
+      setLakehouseTables([]);
+    } finally {
+      setIsLakehouseTablesLoading(false);
+    }
+  };
+
 
 
 
@@ -894,20 +938,19 @@ const Datasets = () => {
         assetNames,
       };
     }
+    if (selectedDbPlatform === 'Lakehouse') {
+      const { tableNames, assetNames } = namesWithDisplay(selectedLakehouseTables, lakehouseNameMap);
+      return {
+        platform: 'Lakehouse',
+        lakehouseConfigId: selectedLakehouseConfig?.value?.id, // optional; backend will 409 if ambiguous
+        schemaName: selectedLakehouseSchema?.value,
+        tableNames,
+        assetNames,
+      };
+    }
     return {};
   }
 
-
-  // const handleEdit = (asset) => {
-  //   if (asset.platform === 'Snowflake') {
-  //     updateSnowflakeCredentials(asset);   // pre-populate & open modal
-  //   } else if (asset.platform === 'MySQL') {
-  //     updateMysqlCredentials(asset);
-  //   }
-  //   else if (asset.platform === 'MSSQL') {
-  //     updateMssqlCredentials(asset);
-  //   }
-  // };
 
   /* ──────────────────────────────  Snowflake Save / Update / Delete ────────────────────────────── */
 
@@ -952,102 +995,6 @@ const Datasets = () => {
 
 
 
-  // const updateSnowflakeCredentials = async (dashboard = null) => {
-  //   /* ---------- 1. EDIT MODE (pre-populate) ---------- */
-  //   if (dashboard) {
-  //     const { data } = await axios.get(
-  //       `${baseURL}/getUserDatasetInfoById/${dashboard.dbId}?platform=Snowflake`
-  //     );
-  //     const datasets = data.dataset || [];
-  //     const firstDs = datasets[0] || {};
-
-  //     setIsDatasetEdit(true);
-  //     setDatasetEditId(dashboard.dbId);
-
-  //     /* Pre-fill selectors from first dataset */
-  //     setSelectedAccount(
-  //       firstDs.accountId
-  //         ? { label: firstDs.accountId, value: { accountId: firstDs.accountId, username: firstDs.sf_username } }
-  //         : null
-  //     );
-  //     setSelectedWarehouse(
-  //       firstDs.warehouse_name ? { label: firstDs.warehouse_name, value: firstDs.warehouse_name } : null
-  //     );
-  //     setSelectedDatabase(
-  //       firstDs.database_name ? { label: firstDs.database_name, value: firstDs.database_name } : null
-  //     );
-  //     setSelectedSchema(
-  //       firstDs.schema_name ? { label: firstDs.schema_name, value: firstDs.schema_name } : null
-  //     );
-
-  //     /* ⬇ Handle ALL tables from all datasets */
-  //     const allTables = datasets
-  //       .filter(ds => ds.table_name)
-  //       .map(ds => ({ label: ds.table_name, value: ds.table_name }));
-
-  //     setSelectedTables(allTables);
-
-  //     /* Set upload mode based on number of datasets and combined_asset_id */
-  //     const uploadMode = datasets.length > 1 || firstDs.combined_asset_id ? 'combine' : 'single';
-  //     setUploadMode(uploadMode);
-  //     setDatasetName(firstDs.dataset_name || '');
-
-  //     /* ➊ Handle ALL table descriptions */
-  //     const descriptions = {};
-  //     datasets.forEach(ds => {
-  //       if (ds.table_name) {
-  //         descriptions[ds.table_name] = ds.table_description || '';
-  //       }
-  //     });
-  //     setTableDescriptions(descriptions);
-
-  //     // Set the first table as selected for description editing
-  //     if (allTables.length > 0) {
-  //       setSelectedTableForDescription(allTables[0]);
-  //     } else {
-  //       setSelectedTableForDescription(null);
-  //     }
-
-  //     setSelectedDbPlatform('Snowflake');
-  //     setIsDbPlatformLocked(true);
-  //     handleShow();
-  //     return;
-  //   }
-
-  //   /* ---------- 2. SAVE UPDATE ---------- */
-
-  //   // Prepare data based on upload mode
-  //   const updateData = {
-  //     id: datasetEditId,
-  //     platform: 'Snowflake',
-  //     warehouseName: selectedWarehouse?.value,
-  //     databaseName: selectedDatabase?.value,
-  //     schemaName: selectedSchema?.value,
-  //     uploadMode: uploadMode,
-  //     datasetName: datasetName
-  //   };
-
-  //   if (uploadMode === 'single') {
-  //     // Single asset update
-  //     updateData.tableName = selectedTables[0]?.value;
-  //     updateData.tableDescription = tableDescription;
-  //   } else if (uploadMode === 'combine') {
-  //     // Multiple assets update
-  //     updateData.tableNames = selectedTables.map(table => table.value);
-  //     updateData.tableDescriptions = tableDescriptions;
-  //   }
-
-  //   axios
-  //     .put(`${baseURL}/updateSnowflakeTableAssetCredentials`, updateData)
-  //     .then(() => {
-  //       handleCloseModal();
-  //       enqueueSnackbar('Configuration Updated Successfully', { variant: 'success' });
-  //       handleDashboardModalClose();
-  //       fetchUserAssets();
-  //     })
-  //     .catch(console.error);
-  // };
-
 
 
   const saveMysqlCredentials = () => {
@@ -1091,95 +1038,7 @@ const Datasets = () => {
   };
 
 
-  // const updateMysqlCredentials = async (dashboard = null) => {
-  //   /* ---------- 1. EDIT MODE (pre-populate) ---------- */
-  //   if (dashboard) {
-  //     const { data } = await axios.get(
-  //       `${baseURL}/getUserDatasetInfoById/${dashboard.dbId}?platform=MySQL`
-  //     );
-  //     const ds = data.dataset[0] || {};
 
-  //     setIsDatasetEdit(true);
-  //     setDatasetEditId(dashboard.dbId);
-
-  //     /* make sure host list exists */
-  //     let hosts = mysqlHosts;
-  //     if (!hosts.length) hosts = await fetchMysqlHosts();
-
-  //     const hostOpt = hosts.find(h => h.value.id === ds.mysql_config_id) || null;
-  //     setSelectedMysqlHost(hostOpt);
-
-  //     if (hostOpt) {
-  //       await fetchMysqlDatabases(hostOpt.value);
-  //       if (ds.mysql_database) {
-  //         const dbOpt = { label: ds.mysql_database, value: ds.mysql_database };
-  //         setSelectedMysqlDatabase(dbOpt);
-  //         await fetchMysqlTables(hostOpt.value, ds.mysql_database);
-  //       }
-  //       /* MULTI-SELECT array */
-  //       setSelectedMysqlTables(
-  //         ds.mysql_table ? [{ label: ds.mysql_table, value: ds.mysql_table }] : []
-  //       );
-  //       // setTableDescription(ds.table_description || '');
-  //       /* ➋ feed the table-description system */
-  //       if (ds.mysql_table) {
-  //         setTableDescriptions({ [ds.mysql_table]: ds.table_description || '' });
-  //         setSelectedTableForDescription({ label: ds.mysql_table, value: ds.mysql_table });
-  //       } else {
-  //         setTableDescriptions({});
-  //         setSelectedTableForDescription(null);
-  //       }
-
-  //       setUploadMode(ds.upload_mode || 'single');
-  //       setDatasetName(ds.dataset_name || '');
-  //     }
-
-  //     /* clear Snowflake UI */
-  //     setSelectedAccount(null);
-  //     setSelectedWarehouse(null);
-  //     setSelectedDatabase(null);
-  //     setSelectedSchema(null);
-  //     setSelectedTables([]);
-  //     setSnowflakeWarehouses([]);
-  //     setSnowflakeDatabases([]);
-  //     setSnowflakeSchemas([]);
-  //     setSnowflakeTables([]);
-
-  //     setSelectedDbPlatform('MySQL');
-  //     setIsDbPlatformLocked(true);
-  //     handleShow();
-  //     return;
-  //   }
-
-  //   /* ---------- 2. SAVE UPDATE ---------- */
-  //   // Prepare the tableDescriptions as an object with table names as keys
-  //   const tableDescriptions = selectedMysqlTables.reduce((acc, table) => {
-  //     acc[table.value] = tableDescription || '';  // Add the table description
-  //     return acc;
-  //   }, {});
-
-  //   axios
-  //     .put(`${baseURL}/updateMysqlTableAsset`, {
-  //       id: datasetEditId,
-  //       platform: 'MySQL',
-  //       mysqlDatabaseName: selectedMysqlDatabase?.value,
-  //       mysqlTableName: selectedMysqlTables[0]?.value,   // first (only) table
-  //       tableDescriptions,  // Send all table descriptions
-  //       uploadMode: 'combine',  // If updating multiple tables
-  //       datasetName: datasetName || ''
-  //     })
-  //     .then(() => {
-  //       handleCloseModal();
-  //       enqueueSnackbar('MySQL Configuration Updated Successfully', { variant: 'success' });
-  //       handleDashboardModalClose();
-  //       fetchUserAssets();
-  //     })
-  //     .catch(console.error);
-  // };
-
-
-  // const deleteSnowflakeAsset = (id) => {
-  //   axios.post(`${baseURL}/deleteSnowflakeTableAssetCredentials`, { id })
   const deleteSnowflakeAsset = (assetId) => {
     axios.post(`${baseURL}/deleteSnowflakeTableAssetCredentials`, { assetId })
       .then(() => {
@@ -1231,92 +1090,7 @@ const Datasets = () => {
   }
 
 
-  // const updateMssqlCredentials = async (dashboard = null) => {
-  //   /* ---------- EDIT MODE ---------- */
-  //   if (dashboard) {
-  //     const { data } = await axios.get(
-  //       `${baseURL}/getUserDatasetInfoById/${dashboard.dbId}?platform=MSSQL`
-  //     );
-  //     const datasets = data.dataset || [];
-  //     const first = datasets[0] || {};
 
-  //     setIsDatasetEdit(true);
-  //     setDatasetEditId(dashboard.dbId);
-
-  //     /* 1. ensure the server option exists locally */
-  //     const srvOpt = {
-  //       label: `${first.host} (${first.username})`,
-  //       value: first.host,           // serverName
-  //       id: first.mssql_config_id,
-  //       username: first.username
-  //     };
-  //     if (!mssqlServers.some(s => s.id === srvOpt.id)) {
-  //       setMssqlServers(prev => [srvOpt, ...prev]);
-  //     }
-  //     setSelectedMssqlServer(srvOpt);
-
-  //     /* 2. prime DB / schema / tables without hitting network */
-  //     const dbOpt = { label: first.database_name, value: first.database_name };
-  //     const scOpt = { label: first.schema_name, value: first.schema_name };
-
-  //     setMssqlDatabases([dbOpt]);
-  //     setSelectedMssqlDatabase(dbOpt);
-
-  //     setMssqlSchemas([scOpt]);
-  //     setSelectedMssqlSchema(scOpt);
-
-  //     const tblOpts = datasets.map(ds => ({ label: ds.table_name, value: ds.table_name }));
-  //     setMssqlTables(tblOpts);
-  //     setSelectedMssqlTables(tblOpts);
-
-  //     /* 3. descriptions & UI misc */
-  //     const descs = {};
-  //     datasets.forEach(ds => { descs[ds.table_name] = ds.table_description || ''; });
-  //     setTableDescriptions(descs);
-  //     setSelectedTableForDescription(tblOpts[0] || null);
-
-  //     setUploadMode(datasets.length > 1 || first.combined_asset_id ? 'combine' : 'single');
-  //     setDatasetName(first.dataset_name || '');
-
-  //     setSelectedDbPlatform('MSSQL');
-  //     setIsDbPlatformLocked(true);
-  //     handleShow();               // open modal immediately (no awaits)
-  //     return;
-  //   }
-
-
-  //   /* ---------- UPDATE ---------- */
-  //   const updateData = {
-  //     id: datasetEditId,
-  //     platform: 'MSSQL',
-  //     databaseName: selectedMssqlDatabase?.value,
-  //     schemaName: selectedMssqlSchema?.value,
-  //     uploadMode,
-  //     datasetName
-  //   };
-
-  //   if (uploadMode === 'single') {
-  //     updateData.tableNames = [selectedMssqlTables[0]?.value];
-  //     updateData.tableDescriptions = tableDescriptions;
-  //   } else {
-  //     updateData.tableNames = selectedMssqlTables.map(t => t.value);
-  //     updateData.tableDescriptions = tableDescriptions;
-  //   }
-
-  //   axios
-  //     .put(`${baseURL}/updateMssqlTableAssetCredentials`, updateData)
-  //     .then(() => {
-  //       handleCloseModal();
-  //       enqueueSnackbar('MSSQL Configuration Updated Successfully', { variant: 'success' });
-  //       handleDashboardModalClose();
-  //       fetchUserAssets();
-  //     })
-  //     .catch(console.error);
-  // };
-
-  // const deleteMssqlAsset = (id) => {
-  //   axios
-  //     .post(`${baseURL}/deleteMssqlTableAssetCredentials`, { id })
   const deleteMssqlAsset = (assetId) => {
     axios
       .post(`${baseURL}/deleteMssqlTableAssetCredentials`, { assetId })
@@ -1325,21 +1099,52 @@ const Datasets = () => {
   };
 
 
-  // const handleDelete = (asset) => {
-  //   if (!window.confirm('Delete this dataset?')) return;
-  //   // asset.platform === 'Snowflake'
-  //   //   ? deleteSnowflakeAsset(asset.dbId)
-  //   //   : deleteMysqlAsset(asset.dbId);
-  //   if (asset.platform === 'Snowflake') {
-  //     deleteSnowflakeAsset(asset.dbId);
-  //   } else if (asset.platform === 'MySQL') {
-  //     deleteMysqlAsset(asset.dbId);
-  //   } else if (asset.platform === 'MSSQL') {     // ← new branch
-  //     deleteMssqlAsset(asset.dbId);
-  //   } else if (asset.platform === 'Excel') {
-  //     deleteExcelAsset(asset.dbId);
-  //   }
-  // };
+  function saveLakehouseCredentials() {
+    const singleSelection =
+      Array.isArray(selectedLakehouseTables) && selectedLakehouseTables.length === 1;
+
+    axios.post(`${baseURL}/saveLakehouseTableAssetCredentials`, buildDbPayload())
+      .then(({ data }) => {
+        handleCloseModal();
+        handleDashboardModalClose();
+        fetchUserAssets();
+
+        const { insertedCount = 0, skippedCount = 0 } = data || {};
+        if (insertedCount && skippedCount) {
+          enqueueSnackbar(`Saved ${insertedCount} tables; ${skippedCount} already existed.`, { variant: 'info' });
+        } else if (insertedCount) {
+          enqueueSnackbar(`Saved ${insertedCount} table(s) successfully.`, { variant: 'success' });
+        } else {
+          enqueueSnackbar(`All selected tables already exist.`, { variant: 'warning' });
+        }
+
+        if (singleSelection) {
+          const newId = getCreatedAssetId(data);
+          if (newId) navigate(`view/${newId}`);
+        }
+      })
+      .catch((error) => {
+        if (error.response?.status === 409) {
+          const candidates = error.response?.data?.candidateConfigIds;
+          if (Array.isArray(candidates) && candidates.length) {
+            enqueueSnackbar('Multiple Lakehouse configs. Please choose one.', { variant: 'warning' });
+          } else {
+            enqueueSnackbar('Dataset already exists.', { variant: 'warning' });
+          }
+        } else {
+          console.error('Error saving Lakehouse credentials:', error);
+          enqueueSnackbar('Failed to save credentials. Please try again.', { variant: 'error' });
+        }
+      });
+  }
+
+  const deleteLakehouseAsset = (assetId) => {
+    axios.post(`${baseURL}/deleteLakehouseTableAssetCredentials`, { assetId })
+      .then(() => { enqueueSnackbar('Dataset deleted', { variant: 'success' }); fetchUserAssets(); })
+      .catch(() => enqueueSnackbar('Failed to delete', { variant: 'error' }));
+  };
+
+
 
   const handleDelete = (asset) => {
     setDeleteTarget(asset);
@@ -1363,6 +1168,9 @@ const Datasets = () => {
           break;
         case 'Excel':
           await deleteExcelAsset(assetId);
+          break;
+        case 'Lakehouse':
+          await deleteLakehouseAsset(assetId);
           break;
         default:
           enqueueSnackbar('Unknown platform', { variant: 'error' });
@@ -1444,6 +1252,14 @@ const Datasets = () => {
     setTableDescriptions({});
     setSelectedTableForDescription(null);
 
+    setSelectedLakehouseConfig(null);
+    setSelectedLakehouseSchema(null);
+    setSelectedLakehouseTables([]);
+    setLakehouseConfigs([]);
+    setLakehouseSchemas([]);
+    setLakehouseTables([]);
+    setLakehouseNameMap({});
+
     setUploadMode('single');
     setDatasetName('');
 
@@ -1459,14 +1275,6 @@ const Datasets = () => {
     setShowModal(false);     // legacy / other modals
   };
 
-  // const closeCombineModal = () => {
-  //   setShowCombineModal(false);
-  //   setCombineSourceAsset(null);
-  //   setCombineCandidates([]);
-  //   setCombineSearch('');
-  //   setCombineDatasetName('');
-  //   setSelectedCombineIds(new Set());
-  // };
 
   const closeCombineModal = () => {
     setShowCombineModal(false);
@@ -1492,8 +1300,15 @@ const Datasets = () => {
       if (!isSingleAsset(a)) return false;
       if (a.id === asset.id) return false;
       if (a.platform !== asset.platform) return false;
+      // if (asset.platform === 'MSSQL') {
+      //   return a.database === asset.database && a.schema === asset.schema;
+      // }
       if (asset.platform === 'MSSQL') {
         return a.database === asset.database && a.schema === asset.schema;
+      } else if (asset.platform === 'Lakehouse') {
+        // No database column; constrain by schema to stay consistent
+        return a.schema === asset.schema;
+
       }
       return a.database === asset.database;
     });
@@ -1505,45 +1320,40 @@ const Datasets = () => {
     setShowCombineModal(true);
   };
 
-  // Options for the single "Select database / schema" dropdown in combine modal
-  // const combineDbOptions = useMemo(() => {
-  //   const map = new Map();
-  //   (databaseAssets || []).forEach(a => {
-  //     if (a.platform === 'Excel') return;       // Excel not supported
-  //     if (!isSingleAsset(a)) return;            // only single assets can be combined
-  //     const key = a.platform === 'MSSQL'
-  //       ? `${a.platform}|${a.database}|${a.schema}`
-  //       : `${a.platform}|${a.database}`;
-  //     if (!map.has(key)) {
-  //       const label = a.platform === 'MSSQL'
-  //         ? `${a.platform}: ${a.database}.${a.schema}`
-  //         : `${a.platform}: ${a.database}`;
-  //       map.set(key, {
-  //         label,
-  //         value: { platform: a.platform, database: a.database, schema: a.platform === 'MSSQL' ? a.schema : null }
-  //       });
-  //     }
-  //   });
-  //   return Array.from(map.values()).sort((x, y) => x.label.localeCompare(y.label));
-  // }, [databaseAssets]);
-
 
   const combineDbOptions = useMemo(() => {
     const map = new Map();
     (databaseAssets || []).forEach(a => {
       if (a.platform === 'Excel') return;       // Excel not supported
       if (!isSingleAsset(a)) return;            // only single assets can be combined
-      const key = a.platform === 'MSSQL'
-        ? `${a.platform}|${a.database}|${a.schema}`
-        : `${a.platform}|${a.database}`;
+      // const key = a.platform === 'MSSQL'
+      //   ? `${a.platform}|${a.database}|${a.schema}`
+      //   : `${a.platform}|${a.database}`;
+      const key =
+        a.platform === 'MSSQL'
+          ? `${a.platform}|${a.database}|${a.schema}`
+          : a.platform === 'Lakehouse'
+            ? `${a.platform}|(no-db)|${a.schema || ''}`
+            : `${a.platform}|${a.database}`;
       if (!map.has(key)) {
-        const text = a.platform === 'MSSQL'
-          ? `${a.platform}: ${a.database}.${a.schema}`
-          : `${a.platform}: ${a.database}`;
+        // const text = a.platform === 'MSSQL'
+        //   ? `${a.platform}: ${a.database}.${a.schema}`
+        //   : `${a.platform}: ${a.database}`;
+        const text =
+          a.platform === 'MSSQL'
+            ? `${a.platform}: ${a.database}.${a.schema}`
+            : a.platform === 'Lakehouse'
+              ? `${a.platform}: schema ${a.schema || '(unknown)'}`
+              : `${a.platform}: ${a.database}`;
         const iconSrc = platformIcon(a.platform);
         map.set(key, {
           text, // keep plain text for sorting/search if needed
-          value: { platform: a.platform, database: a.database, schema: a.platform === 'MSSQL' ? a.schema : null },
+          // value: { platform: a.platform, database: a.database, schema: a.platform === 'MSSQL' ? a.schema : null },
+          value: {
+            platform: a.platform,
+            database: a.platform === 'Lakehouse' ? null : a.database,
+            schema: a.platform === 'MSSQL' || a.platform === 'Lakehouse' ? a.schema : null
+          },
           label: (
             <span className="inline-flex items-center gap-2">
               <img src={iconSrc} alt={a.platform} className="w-4 h-4 object-contain" />
@@ -1581,9 +1391,16 @@ const Datasets = () => {
     const cands = (databaseAssets || []).filter(a => {
       if (!isSingleAsset(a)) return false;
       if (a.platform !== platform) return false;
-      if ((a.database || '') !== (database || '')) return false;
-      if (platform === 'MSSQL') return (a.schema || '') === (schema || '');
-      return true;
+      // if ((a.database || '') !== (database || '')) return false;
+      // if (platform === 'MSSQL') return (a.schema || '') === (schema || '');
+      // return true;
+      if (platform === 'MSSQL') {
+        return (a.database || '') === (database || '') && (a.schema || '') === (schema || '');
+      }
+      if (platform === 'Lakehouse') {
+        return (a.schema || '') === (schema || '');
+      }
+      return (a.database || '') === (database || '');
     });
     setCombineCandidates(cands);
     setSelectedCombineIds(new Set());
@@ -1606,13 +1423,7 @@ const Datasets = () => {
     setSelectedCombineIds(prev => {
       const next = new Set(prev);
       if (shouldSelect) {
-        // if (next.size >= MAX_COMBINE) {
-        // allow only (MAX_COMBINE - 1) candidates because source is always included
-        // if (next.size >= (MAX_COMBINE - 1)) {
-        //   enqueueSnackbar(`Only ${MAX_COMBINE} tables can be combined.`, { variant: 'warning' });
-        //   return next; // block the 4th
-        // }
-        // next.add(rowId);
+
         if (next.size >= MAX_COMBINE) {
           enqueueSnackbar(`Only ${MAX_COMBINE} tables can be combined.`, { variant: 'warning' });
           return next;
@@ -1627,49 +1438,6 @@ const Datasets = () => {
   };
 
 
-
-  // const handleCreateCombined = async () => {
-  //   if (!combineSourceAsset) return;
-
-  //   const ids = [combineSourceAsset.id, ...Array.from(selectedCombineIds)];
-
-  //   if (ids.length < 2) {
-  //     enqueueSnackbar('Select at least one more table to combine.', { variant: 'warning' });
-  //     return;
-  //   }
-
-  //   const trimmedName = combineDatasetName.trim();
-  //   if (!trimmedName) {
-  //     enqueueSnackbar('Please enter a Dataset Name.', { variant: 'warning' });
-  //     return;
-  //   }
-
-  //   if (ids.length > MAX_COMBINE) {
-  //     enqueueSnackbar(`Only ${MAX_COMBINE} tables can be combined.`, { variant: 'warning' });
-  //     return;
-  //   }
-
-  //   const payload = {
-  //     platform: combineSourceAsset.platform,
-  //     assetIds: ids,
-  //     name: trimmedName,                  // ← REQUIRED name sent to backend
-  //     userDetails: getUserDetails(),
-  //   };
-
-  //   try {
-  //     setIsCombining(true);
-  //     await axios.post(`${baseURL}/createCombinedAsset`, payload);
-  //     enqueueSnackbar('Combined asset created.', { variant: 'success' });
-  //     closeCombineModal();
-  //     fetchUserAssets();
-  //   } catch (err) {
-  //     const status = err.response?.status;
-  //     const msg = err.response?.data?.message || 'Failed to create combined asset';
-  //     enqueueSnackbar(msg, { variant: status === 400 ? 'warning' : 'error' });
-  //   } finally {
-  //     setIsCombining(false);
-  //   }
-  // };
 
   const handleCreateCombined = async () => {
     if (!selectedCombineGroup) {
@@ -1770,8 +1538,6 @@ const Datasets = () => {
       })
       .then(() => {
 
-        //   fetchUserAssets();
-        //   handleShareAssetClick(asset);
 
         /* optimistic UI flip so the group moves instantly */
         setGroupDetails(prev =>
@@ -2029,33 +1795,8 @@ const Datasets = () => {
                       </div>
                     </div>
 
-                    {/* Right side content - either combine button or combined badge */}
-                    {/* {asset.isCombined ? (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold
-       bg-amber-100 text-amber-700 border border-amber-200"
-                        title="This dataset is a combined asset"
-                      >
-                        Combined • {asset.memberAssetIds?.length ?? 0} Tables
-                      </span>
-                    ) : (
-                     
-                      (asset.assetType === 'single') && asset.platform !== 'Excel' && (
-                        <Tooltip
-                          title="Combine with other assets"
-                          placement="top"
-                          arrow
-                        >
-                          <button
-                            type="button"
-                            onClick={() => openCombineModal(asset)}
-                            className="p-1.5 rounded-md border border-gray-200 text-gray-600 hover:text-gray-800 hover:bg-white transition"
-                          >
-                            <IconBlendMode size={16} />
-                          </button>
-                        </Tooltip>
-                      )
-                    )} */}
+
+
                     {/* Right side: show combined badge only */}
                     {asset.isCombined && (
                       <span
@@ -2090,7 +1831,8 @@ const Datasets = () => {
                             </span>
                           </p>
                         )}
-                        {asset.platform === 'Snowflake' && asset.schema && (
+                        {/* {asset.platform === 'Snowflake' && asset.schema && ( */}
+                        {(asset.platform === 'Snowflake' || asset.platform === 'Lakehouse') && asset.schema && (
                           <span className="text-sm font-semibold text-gray-700 mb-1">
                             Schema:{' '}
                             <span className="text-gray-500 font-normal">
@@ -2469,58 +2211,7 @@ const Datasets = () => {
 
 
 
-                                {/* <div className="mb-2">
-                                  <label htmlFor="snowflakeTable" className="text-gray-700 font-medium block mb-2">
-                                    Table <span className="text-red-500">*</span>
-                                  </label>
-                                  <div className="flex items-center">
-                                    <div className="flex-1">
-                                      <Select
-                                        id="snowflakeTable"
-                                        options={snowflakeTables}
-                                        value={selectedTables}
-                                        onChange={opts => handleTablesChange(setSelectedTables, opts)}
-                                        isMulti
-                                        closeMenuOnSelect={false}
-                                        placeholder={selectedSchema ? "Select a table…" : "First select a schema"}
-                                        className="snowflake-select w-full"
-                                        isDisabled={!selectedSchema}
-                                        isClearable
-                                        isSearchable
-                                        onMenuOpen={() =>
-                                          selectedSchema &&
-                                          fetchTables(selectedWarehouse.value, selectedDatabase.value, selectedSchema.value)
-                                        }
-                                        isLoading={isTablesLoading}
-                                        loadingMessage={() => "Loading tables…"}
-                                        noOptionsMessage={() => "No tables available"}
-                                      />
-                                    </div>
-                                    <div className="flex items-center ml-4">
-                                      <input
-                                        type="checkbox"
-                                        id="selectAllTables"
-                                        checked={
-                                          Array.isArray(selectedTables) &&
-                                          Array.isArray(snowflakeTables) &&
-                                          selectedTables.length === snowflakeTables.length &&
-                                          snowflakeTables.length > 0
-                                        }
-                                        onChange={e => {
-                                          if (e.target.checked) {
-                                            handleTablesChange(setSelectedTables, snowflakeTables || []);
-                                          } else {
-                                            handleTablesChange(setSelectedTables, []);
-                                          }
-                                        }}
-                                        disabled={!selectedSchema || !(snowflakeTables && snowflakeTables.length > 0)}
-                                        className="accent-indigo-600 cursor-pointer"
-                                      />
 
-                                      <label htmlFor="selectAllTables" className="ml-1 text-sm text-gray-700">Select All</label>
-                                    </div>
-                                  </div>
-                                </div> */}
 
                                 {/* Table */}
                                 <div className="mb-2">
@@ -2926,6 +2617,7 @@ const Datasets = () => {
                           )}
 
 
+
                           {selectedDbPlatform === 'Excel' && (
                             <div className="mt-6">
                               <label className="text-sm font-bold text-gray-700 tracking-wide mb-2 block">
@@ -2972,6 +2664,166 @@ const Datasets = () => {
                               )}
                             </div>
                           )}
+
+                          {selectedDbPlatform === "Lakehouse" && (
+                            <div className="space-y-4 mt-6">
+                              {/* Config */}
+                              <div>
+                                <label className="text-gray-700 font-medium block mb-2">
+                                  Lakehouse Config <span className="text-red-500">*</span>
+                                </label>
+                                <Select
+                                  id="lakehouseConfig"
+                                  options={lakehouseConfigs}
+                                  value={selectedLakehouseConfig}
+                                  onChange={(opt) => {
+                                    setSelectedLakehouseConfig(opt || null);
+                                    setSelectedLakehouseSchema(null);
+                                    setSelectedLakehouseTables([]);
+                                    setLakehouseSchemas([]);
+                                    setLakehouseTables([]);
+                                    if (opt?.value?.orgId) fetchLakehouseSchemas(opt.value.orgId);
+                                  }}
+                                  onMenuOpen={fetchLakehouseConfigs}
+                                  isLoading={isLakehouseConfigsLoading}
+                                  isClearable
+                                  isSearchable
+                                  placeholder="Select a Lakehouse connection…"
+                                  noOptionsMessage={() => "No Lakehouse configs"}
+                                  className="w-full"
+                                />
+                              </div>
+
+                              {/* Schema */}
+                              <div>
+                                <label className="text-gray-700 font-medium block mb-2">
+                                  Schema <span className="text-red-500">*</span>
+                                </label>
+                                <Select
+                                  id="lakehouseSchema"
+                                  options={lakehouseSchemas}
+                                  value={selectedLakehouseSchema}
+                                  onChange={(opt) => {
+                                    setSelectedLakehouseSchema(opt || null);
+                                    setSelectedLakehouseTables([]);
+                                    setLakehouseTables([]);
+                                    if (opt && selectedLakehouseConfig?.value?.orgId) {
+                                      fetchLakehouseTables(selectedLakehouseConfig.value.orgId, opt.value);
+                                    }
+                                  }}
+                                  isDisabled={!selectedLakehouseConfig}
+                                  isLoading={isLakehouseSchemasLoading}
+                                  isClearable
+                                  isSearchable
+                                  placeholder={selectedLakehouseConfig ? "Select a schema…" : "First select a config"}
+                                  noOptionsMessage={() => "No schemas available"}
+                                  className="w-full"
+                                />
+                              </div>
+
+                              {/* Tables */}
+                              <div className="mb-2">
+                                <label className="text-gray-700 font-medium block mb-2">
+                                  Table <span className="text-red-500">*</span>
+                                </label>
+
+                                <div className="flex items-center">
+                                  <div className="flex-1">
+                                    <Select
+                                      id="lakehouseTables"
+                                      options={lakehouseTables}
+                                      value={selectedLakehouseTables}
+                                      onChange={(opts) =>
+                                        handleTablesChange(
+                                          setSelectedLakehouseTables,
+                                          opts,
+                                          lakehouseNameMap,
+                                          setLakehouseNameMap
+                                        )
+                                      }
+                                      isMulti
+                                      closeMenuOnSelect={false}
+                                      isDisabled={!selectedLakehouseSchema}
+                                      isLoading={isLakehouseTablesLoading}
+                                      isClearable
+                                      isSearchable
+                                      placeholder={
+                                        selectedLakehouseSchema ? "Select table(s)…" : "First select a schema"
+                                      }
+                                      noOptionsMessage={() => "No tables"}
+                                      className="w-full"
+                                    />
+                                  </div>
+
+                                  {/* Select All */}
+                                  <div className="flex items-center ml-4">
+                                    <input
+                                      type="checkbox"
+                                      id="selectAllLakehouseTables"
+                                      className="accent-indigo-600 cursor-pointer"
+                                      disabled={
+                                        !selectedLakehouseSchema ||
+                                        !(lakehouseTables && lakehouseTables.length > 0)
+                                      }
+                                      checked={
+                                        Array.isArray(selectedLakehouseTables) &&
+                                        Array.isArray(lakehouseTables) &&
+                                        selectedLakehouseTables.length === lakehouseTables.length &&
+                                        lakehouseTables.length > 0
+                                      }
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          handleTablesChange(
+                                            setSelectedLakehouseTables,
+                                            lakehouseTables || [],
+                                            lakehouseNameMap,
+                                            setLakehouseNameMap
+                                          );
+                                        } else {
+                                          handleTablesChange(
+                                            setSelectedLakehouseTables,
+                                            [],
+                                            lakehouseNameMap,
+                                            setLakehouseNameMap
+                                          );
+                                        }
+                                      }}
+                                    />
+                                    <label htmlFor="selectAllLakehouseTables" className="ml-1 text-sm text-gray-700">
+                                      Select All
+                                    </label>
+                                  </div>
+                                </div>
+
+                                {/* Inline naming for each selected table */}
+                                {Array.isArray(selectedLakehouseTables) && selectedLakehouseTables.length > 0 && (
+                                  <div className="mt-4">
+                                    <label className="text-gray-700 font-medium block mb-2">Name table(s)</label>
+                                    <div className="space-y-2">
+                                      {pickTableNames(selectedLakehouseTables).map((tn) => (
+                                        <div key={tn} className="flex items-center gap-3">
+                                          <span className="text-xs px-2 py-2 bg-gray-100 rounded border border-gray-200 leading-normal">
+                                            {tn}
+                                          </span>
+                                          <input
+                                            type="text"
+                                            className="flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs leading-normal"
+                                            placeholder={`Name for ${tn}`}
+                                            value={lakehouseNameMap[tn] ?? tn}
+                                            onChange={(e) => setLakehouseNameMap((prev) => ({
+                                              ...prev,
+                                              [tn]: e.target.value
+                                            }))}
+                                          />
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
                         </>
                       </div>
                     </div>
@@ -2993,18 +2845,7 @@ const Datasets = () => {
                 <button
                   className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
 
-                  // onClick={() => {
-                  //   if (selectedDbPlatform === 'Snowflake') {
-                  //     isDatasetEdit ? updateSnowflakeCredentials()
-                  //       : saveSnowflakeCredentials();
-                  //   } else if (selectedDbPlatform === 'MySQL') {
-                  //     isDatasetEdit ? updateMysqlCredentials()
-                  //       : saveMysqlCredentials();
-                  //   } else if (selectedDbPlatform === 'MSSQL') {        // ← NEW branch
-                  //     isDatasetEdit ? updateMssqlCredentials()
-                  //       : saveMssqlCredentials();
-                  //   }
-                  // }}
+
                   onClick={() => {
                     if (selectedDbPlatform === 'Snowflake') {
                       saveSnowflakeCredentials();
@@ -3015,6 +2856,10 @@ const Datasets = () => {
                     } else if (selectedDbPlatform === 'Excel') {
                       saveExcelDataset();
                     }
+                    else if (selectedDbPlatform === 'Lakehouse') {
+                      saveLakehouseCredentials();
+                    }
+
                   }}
                   disabled={selectedDbPlatform === 'Excel' ? isUploading : false}
                 >
@@ -3193,7 +3038,12 @@ const Datasets = () => {
                               </td>
                               <td className="px-4 py-2 text-sm text-gray-800">{row.name || row.tableName || '-'}</td>
                               <td className="px-4 py-2 text-sm text-gray-700">
-                                {row.platform === 'MSSQL' ? `${row.database}.${row.schema}` : (row.database || '-')}
+                                {/* {row.platform === 'MSSQL' ? `${row.database}.${row.schema}` : (row.database || '-')} */}
+                                {row.platform === 'MSSQL'
+                                  ? `${row.database}.${row.schema}`
+                                  : row.platform === 'Lakehouse'
+                                    ? (row.schema || '-')
+                                    : (row.database || '-')}
                               </td>
                             </tr>
                           );
