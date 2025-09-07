@@ -909,14 +909,9 @@ const ViewDashboard = () => {
 
       /* Route to correct /ask endpoint */
       let endpoint;
-      if (platform === "Snowflake")
-        endpoint = `v1/ai/api/ask-question/${assetId}`;
-      else if (platform === "MySQL")
-        endpoint = `v1/ai/api/ask-question/${assetId}`;
-      else if (platform === "MSSQL")
-        endpoint = `v1/ai/api/ask-question/${assetId}`;
-      else if (platform === "Excel")
-        endpoint = `v1/ai/api/ask-question-excel/${assetId}`;
+       if (platform === "Excel")
+        endpoint = `v1/ai/api/ask-question-for-excel/${assetId}`;
+      else endpoint = `v1/ai/api/ask-question/${assetId}`;
 
       /* Build payload so only one field is sent */
       const payload = {
@@ -1214,14 +1209,10 @@ const ViewDashboard = () => {
       }
 
       let endpoint;
-      if (platform === "Snowflake")
-        endpoint = `v1/ai/api/ask-question/${assetId}`;
-      else if (platform === "MySQL")
-        endpoint = `v1/ai/api/ask-question/${assetId}`;
-      else if (platform === "MSSQL")
-        endpoint = `v1/ai/api/ask-question/${assetId}`;
-      else if (platform === "Excel")
-        endpoint = `v1/ai/api/ask-question-excel/${assetId}`;
+
+      if (platform === "Excel")
+        endpoint = `v1/ai/api/ask-question-for-excel/${assetId}`;
+      else endpoint = `v1/ai/api/ask-question/${assetId}`;
 
       // run with SQL (no new user bubble)
       const payload = {
