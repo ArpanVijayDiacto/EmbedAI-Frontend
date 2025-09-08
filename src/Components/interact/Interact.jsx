@@ -481,6 +481,7 @@ const Interact = () => {
     --------------------------------------------------------------- */
 
   const sendMessage = async (e, queryInput = false, title = "") => {
+    console.log("send message called ")
     if (e?.preventDefault) e.preventDefault();
 
     if (!selectedPlatform || !selectedAsset) {
@@ -521,11 +522,13 @@ const Interact = () => {
 
     // --- choose endpoint & payload (keep your existing switch) ---
     let endpoint = "";
-
-    if (selectedPlatform.value === "Excel")
-      endpoint = `${baseURL}/v1/ai/api/ask-question/${selectedAsset.value}`;
-    else
+    
+    if (selectedPlatform.value === "Excel"){
       endpoint = `${baseURL}/v1/ai/api/ask-question-for-excel/${selectedAsset.value}`;
+    }
+    else{
+      endpoint = `${baseURL}/v1/ai/api/ask-question/${selectedAsset.value}`;
+    }
 
     const payload = {
       assetId: selectedAsset.value,
@@ -712,10 +715,12 @@ const Interact = () => {
 
     // endpoint
     let endpoint = "";
-    if (selectedPlatform.value === "Excel")
-      endpoint = `${baseURL}/v1/ai/api/ask-question/${selectedAsset.value}`;
-    else
+    if (selectedPlatform.value === "Excel"){
       endpoint = `${baseURL}/v1/ai/api/ask-question-for-excel/${selectedAsset.value}`;
+    }
+    else{
+      endpoint = `${baseURL}/v1/ai/api/ask-question/${selectedAsset.value}`;
+    }
 
     const payload = {
       assetId: selectedAsset.value,
