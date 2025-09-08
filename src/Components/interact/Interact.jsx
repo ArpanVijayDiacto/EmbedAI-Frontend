@@ -378,18 +378,20 @@ const Interact = () => {
 
       (async () => {
         const tables = await fetchTableAssets(asset.platform);
-        const matchingTable = tables.find((t) => t.asset_id === asset.dbId);
+        const matchingTable = tables.find((t) => {
+          return  t.asset_id === asset.dbId
+        });
         if (matchingTable) {
           setSelectedAsset({
             value: matchingTable.asset_id,
-            label: asset.name,
+            label: matchingTable.asset_name,
             s3_key: asset.s3_key ?? "",
           });
         } else {
           console.log("no match found, setting asset directly");
           setSelectedAsset({
             value: asset.dbId,
-            label: asset.name,
+            label: asset.asset_name,
             s3_key: asset.s3_key,
           });
         }
@@ -1065,6 +1067,7 @@ const Interact = () => {
               />
             </div>
             <div className="w-64 cursor-pointer">
+            {console.log("selectedAsset" , selectedAsset)}
               <Select
                 options={tableAssets.map((asset) => ({
                   value: asset.asset_id,
@@ -1072,6 +1075,7 @@ const Interact = () => {
                   s3_key: asset.s3_key,
                 }))}
                 placeholder="Table"
+                
                 value={selectedAsset}
                 onChange={handleTableChange}
                 styles={{
