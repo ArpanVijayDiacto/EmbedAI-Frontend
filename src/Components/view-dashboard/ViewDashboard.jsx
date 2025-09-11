@@ -1455,10 +1455,22 @@ const ViewDashboard = () => {
 
     setSavingByMessage((prev) => ({ ...prev, [messageId]: true }));
 
+    let assetId;
+      try {
+        const { data } = await axios.get(
+          `${baseURL}/dashboard-asset-info/${id}`
+        );
+        platform = data.assetPlatform;
+        assetId = data.assetId;
+      } catch (err) {
+        console.warn("Asset-info lookup failed, defaulting to Snowflake");
+      }
+
+
     try {
       await axios.post(`${baseURL}/saveQuery`, {
         userDetails: { adminId: decoded?.adminId },
-        dashboardId: id,
+        assetId : assetId,
         question: title,
         query: sql,
       });
