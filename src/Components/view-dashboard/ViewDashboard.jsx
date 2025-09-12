@@ -64,6 +64,9 @@ const ViewDashboard = () => {
   const [cookies] = useCookies(["auth"]);
   const token = localStorage.getItem("auth");
   const decoded = token ? jwt_decode(token) : null;
+
+    const role = decoded?.role;
+
   const { id, dashboardPlatform } = useParams();
   const [assetId, setAssetId] = useState("");
   const [platform, setPlatform] = useState("");
@@ -689,27 +692,7 @@ const ViewDashboard = () => {
 
   /* --------------- chat helpers --------------- */
   // ---- AI result guards ----
-  const isEmptyResult = (domoResult) => {
-    if (!domoResult) return true;
-    const { columns, rows } = domoResult;
-    return (
-      !Array.isArray(columns) ||
-      !Array.isArray(rows) ||
-      columns.length === 0 ||
-      rows.length === 0
-    );
-  };
 
-  const isSingleCell = (domoResult) => {
-    if (!domoResult) return false;
-    const { columns, rows } = domoResult;
-    return (
-      Array.isArray(columns) &&
-      Array.isArray(rows) &&
-      columns.length === 1 &&
-      rows.length <= 1
-    );
-  };
 
   const handleSuggestedClick = (q) => {
     // Directly call sendMessage with the question text
@@ -759,21 +742,7 @@ const ViewDashboard = () => {
     setIsLoadingPrompts(true);
 
     try {
-      /* ❶  Find out which data-platform backs this dashboard */
-      // let platform; // safe default
-      // let assetId;
-      // try {
-      //   console.log("Dashboard ID being sent:", id);
-      //   const { data } = await axios.get(
-      //     `${baseURL}/dashboard-asset-info/${id}`
-      //   );
-
-      //   platform = data.assetPlatform;
-      //   assetId = data.assetId;
-      //   console.log("Asset platform:", platform);
-      // } catch (err) {
-      //   console.warn("Could not fetch asset info");
-      // }
+     
 
       /* ❃  Call it */
       const { data } = await axios.get(
@@ -908,18 +877,7 @@ const ViewDashboard = () => {
     setAiIsThinking(true);
 
     try {
-      /* Detect platform (stateless lookup) */
-      // let platform;
-      // let assetId;
-      // try {
-      //   const { data } = await axios.get(
-      //     `${baseURL}/dashboard-asset-info/${id}`
-      //   );
-      //   platform = data.assetPlatform;
-      //   assetId = data.assetId;
-      // } catch (err) {
-      //   console.warn("Asset-info lookup failed, defaulting to Snowflake");
-      // }
+  
 
       /* Route to correct /ask endpoint */
       let endpoint;
@@ -1547,6 +1505,18 @@ const ViewDashboard = () => {
   const historyFull = showHistory && !panel.isMaximized && isWide; // case 1
   const historySide = showHistory && panel.isMaximized && isWide; // case 2
 
+   // Role-based navigation for your UI button
+  const handleRoleNavigate = () => {
+    if (role === 1) {
+      navigate('/dashboard/settings/add-assets');
+    } else if (role === 2) {
+      navigate('/dashboard/user-assets');
+    } else {
+      // fallback to original route if role is missing/unknown
+      navigate('/dashboard/settings/add-assets');
+    }
+  };
+
   return (
     <div className="flex flex-col h-full relative ">
       {/* Fixed Top Navigation Bar */}
@@ -1557,7 +1527,7 @@ const ViewDashboard = () => {
           <div className="flex items-center space-x-4">
             <button
               className="flex items-center text-gray-600 hover:text-gray-800"
-              onClick={() => navigate("/dashboard/settings/add-assets")}
+              onClick={handleRoleNavigate}
               aria-label="Go back"
             >
               <IconArrowLeft size={20} className="mr-1" />

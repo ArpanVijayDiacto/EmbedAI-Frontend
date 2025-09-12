@@ -1107,10 +1107,10 @@ const Interact = () => {
                             className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-white bg-gradient-app btn-with-hover-effect shadow-sm"
                         >
                             <MdOutlineHistory className="w-5 h-5" />
-                            <span>{showHistory ? "Hide Saved Queries" : "Show Saved Queries"}</span>
+                            <span>{showHistory ? "Saved Queries" : "Saved Queries"}</span>
                         </button>
                     </div>
-                </div>
+                </div> 
 
                 {/* Chat / Recommended Prompts */}
                 <div className="flex-1 overflow-y-auto bg-white my-4 flex flex-col">
@@ -1687,7 +1687,7 @@ const Interact = () => {
                                 <FiChevronLeft className="w-5 h-5 text-gray-600" />
                             </button>
                             <h3 className="flex-1 text-center text-sm font-semibold">
-                                Chat history
+                                Saved Queries
                             </h3>
                             <div className="w-6" /> {/* spacer */}
                         </div>
