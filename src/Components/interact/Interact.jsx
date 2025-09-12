@@ -574,7 +574,7 @@ const Interact = () => {
                 const promises = [];
 
                 if (featureObject["AI Flow"]["Insights"]) {
-                    const insightsP = axios.post(`${baseURL}/getInsights`, {
+                    const insightsP = axios.post(`${baseURL}/v1/ai/api/getInsights`, {
                         question: questionContent,
                         responseData: tableData,
                         assetId: selectedAsset.value,
@@ -1107,7 +1107,7 @@ const Interact = () => {
                             className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-white bg-gradient-app btn-with-hover-effect shadow-sm"
                         >
                             <MdOutlineHistory className="w-5 h-5" />
-                            <span>{showHistory ? "Hide History" : "History"}</span>
+                            <span>{showHistory ? "Hide Saved Queries" : "Show Saved Queries"}</span>
                         </button>
                     </div>
                 </div>

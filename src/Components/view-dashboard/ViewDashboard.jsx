@@ -65,6 +65,8 @@ const ViewDashboard = () => {
   const token = localStorage.getItem("auth");
   const decoded = token ? jwt_decode(token) : null;
   const { id, dashboardPlatform } = useParams();
+  const [assetId, setAssetId] = useState("");
+  const [platform, setPlatform] = useState("");
 
   const navigate = useNavigate();
 
@@ -96,6 +98,7 @@ const ViewDashboard = () => {
   // Add a new state to track if a question has been asked
   const [hasAskedQuestion, setHasAskedQuestion] = useState(false);
   const [message, setMessage] = useState("");
+  const [dashboardName, setDashboardName] = useState("");
 
   /* refs */
   const aiWrapperRef = useRef(null);
@@ -167,7 +170,7 @@ const ViewDashboard = () => {
     askControllersRef.current.forEach((c) => {
       try {
         c.abort();
-      } catch {}
+      } catch { }
     });
     askControllersRef.current = [];
   };
@@ -184,49 +187,60 @@ const ViewDashboard = () => {
   const [historySearch, setHistorySearch] = useState("");
 
   /* ── helper to fetch chat history ── */
-  // const getChatHistory = async () => {
-  //   try {
-  //     const { data } = await axios.get(`${baseURL}/getChatHistory`, {
-  //       params: { userId: decoded?.adminId }
-  //     });
-  //     setChatHistory(data.history || []);
-  //   } catch (err) {
-  //     console.error("Error fetching chat history:", err);
-  //   }
-  // };
-
-  /* ── helper to fetch chat history ── */
-  const getChatHistory = async ({ assetId, dashboardId } = {}) => {
+  const getChatHistory = async (assetId) => {
     // don’t call the backend without a filter (it would 400)
-    if (assetId == null && dashboardId == null) return;
+    if (assetId == null) return;
 
     try {
       const params = { userId: decoded?.adminId };
-
-      // assetId can be an array, a primitive, or an { value } object
-      if (Array.isArray(assetId)) {
-        params.assetId = assetId.join(","); // [50,51,52] -> "50,51,52"
-      } else if (assetId !== undefined && assetId !== null && assetId !== "") {
-        params.assetId = assetId?.value ?? assetId; // {value:50} or 50 -> 50
-      }
-
-      // dashboardId can be a primitive or { value }
-      if (
-        dashboardId !== undefined &&
-        dashboardId !== null &&
-        dashboardId !== ""
-      ) {
-        params.dashboardId = dashboardId?.value ?? dashboardId; // {value:7} or 7 -> 7
-      }
+      if (assetId != null && assetId !== "") params.assetId = assetId;
 
       const { data } = await axios.get(`${baseURL}/getChatHistory`, { params });
-      setChatHistory(data.history || []);
+      setChatHistory(data.rows || []);
     } catch (err) {
       console.error("Error fetching chat history:", err);
     }
   };
 
   const featureObject = useContext(FeatureContext);
+
+  useEffect(() => {
+    if (!id) return; // safety
+
+    const fetchDashboardName = async () => {
+      try {
+        const { data } = await axios.get(`${baseURL}/getDashboardName`, {
+          params: { dashboardId: id },
+        });
+        setDashboardName(data[0].dashboardName || "");
+        console.log("Fetched dashboard name:", data);
+      } catch (err) {
+        console.error("Error fetching dashboard name:", err);
+      }
+    };
+    fetchDashboardName();
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) return; // safety
+
+    const fetchAssetId = async () => {
+      try {
+      const { data } = await axios.get(
+        `${baseURL}/dashboard-asset-info/${id}`
+      );
+      setAssetId(data.assetId);
+      setPlatform(data.assetPlatform);
+    } catch (err) {
+      console.warn("Asset-info lookup failed, defaulting to Snowflake");
+    }
+    };
+
+    fetchAssetId();
+  }, [id]);
+
+
+
 
   useEffect(() => {
     if (!id) return; // safety
@@ -257,7 +271,7 @@ const ViewDashboard = () => {
     if (!id) return;
     if (showHistory) {
       // fetch for this dashboard when drawer opens
-      getChatHistory({ dashboardId: id });
+      getChatHistory(assetId);
     }
   }, [showHistory, id]);
 
@@ -700,7 +714,7 @@ const ViewDashboard = () => {
   const handleSuggestedClick = (q) => {
     // Directly call sendMessage with the question text
     // Pass a fake event or a dummy event with preventDefault since sendMessage expects event as first param
-    sendMessage({ preventDefault: () => {} }, q);
+    sendMessage({ preventDefault: () => { } }, q);
   };
 
   const handleCopyQuestion = (e, q) => {
@@ -746,20 +760,20 @@ const ViewDashboard = () => {
 
     try {
       /* ❶  Find out which data-platform backs this dashboard */
-      let platform; // safe default
-      let assetId;
-      try {
-        console.log("Dashboard ID being sent:", id);
-        const { data } = await axios.get(
-          `${baseURL}/dashboard-asset-info/${id}`
-        );
+      // let platform; // safe default
+      // let assetId;
+      // try {
+      //   console.log("Dashboard ID being sent:", id);
+      //   const { data } = await axios.get(
+      //     `${baseURL}/dashboard-asset-info/${id}`
+      //   );
 
-        platform = data.assetPlatform;
-        assetId = data.assetId;
-        console.log("Asset platform:", platform);
-      } catch (err) {
-        console.warn("Could not fetch asset info");
-      }
+      //   platform = data.assetPlatform;
+      //   assetId = data.assetId;
+      //   console.log("Asset platform:", platform);
+      // } catch (err) {
+      //   console.warn("Could not fetch asset info");
+      // }
 
       /* ❃  Call it */
       const { data } = await axios.get(
@@ -895,21 +909,21 @@ const ViewDashboard = () => {
 
     try {
       /* Detect platform (stateless lookup) */
-      let platform;
-      let assetId;
-      try {
-        const { data } = await axios.get(
-          `${baseURL}/dashboard-asset-info/${id}`
-        );
-        platform = data.assetPlatform;
-        assetId = data.assetId;
-      } catch (err) {
-        console.warn("Asset-info lookup failed, defaulting to Snowflake");
-      }
+      // let platform;
+      // let assetId;
+      // try {
+      //   const { data } = await axios.get(
+      //     `${baseURL}/dashboard-asset-info/${id}`
+      //   );
+      //   platform = data.assetPlatform;
+      //   assetId = data.assetId;
+      // } catch (err) {
+      //   console.warn("Asset-info lookup failed, defaulting to Snowflake");
+      // }
 
       /* Route to correct /ask endpoint */
       let endpoint;
-       if (platform === "Excel")
+      if (platform === "Excel")
         endpoint = `v1/ai/api/ask-question-for-excel/${assetId}`;
       else endpoint = `v1/ai/api/ask-question/${assetId}`;
 
@@ -943,18 +957,18 @@ const ViewDashboard = () => {
         prev.map((msg) =>
           msg.id === thinkingMsgId
             ? {
-                role: "ai",
-                id: thinkingMsgId,
-                content: "",
-                data: {
-                  domoResult: domoRes.result,
-                  query: domoRes.query,
-                  question: questionContent,
-                  // ★ NEW: always overwrite empty-state flags
-                  noData: Boolean(domoRes.noData),
-                  backendReason: domoRes.messageKey || null,
-                },
-              }
+              role: "ai",
+              id: thinkingMsgId,
+              content: "",
+              data: {
+                domoResult: domoRes.result,
+                query: domoRes.query,
+                question: questionContent,
+                // ★ NEW: always overwrite empty-state flags
+                noData: Boolean(domoRes.noData),
+                backendReason: domoRes.messageKey || null,
+              },
+            }
             : msg
         )
       );
@@ -969,16 +983,16 @@ const ViewDashboard = () => {
           prev.map((msg) =>
             msg.id === thinkingMsgId
               ? {
-                  ...msg,
-                  content:
-                    "No data available. Try a different question or adjust filters.",
-                  data: {
-                    ...msg.data,
-                    insights: [],
-                    chart_types: [],
-                    chart_type_mappings: [],
-                  },
-                }
+                ...msg,
+                content:
+                  "No data available. Try a different question or adjust filters.",
+                data: {
+                  ...msg.data,
+                  insights: [],
+                  chart_types: [],
+                  chart_type_mappings: [],
+                },
+              }
               : msg
           )
         );
@@ -1023,12 +1037,12 @@ const ViewDashboard = () => {
                 prev.map((msg) =>
                   msg.id === thinkingMsgId
                     ? {
-                        ...msg,
-                        data: {
-                          ...msg.data,
-                          insights: data.insights || [],
-                        },
-                      }
+                      ...msg,
+                      data: {
+                        ...msg.data,
+                        insights: data.insights || [],
+                      },
+                    }
                     : msg
                 )
               );
@@ -1044,31 +1058,31 @@ const ViewDashboard = () => {
         if (featureObject["AI Flow"]["Charts"]) {
           const chartsPromise = singleCell
             ? Promise.resolve({
-                data: {
-                  chart_types: [],
-                  chart_type_mappings: [],
-                  noVisual: true,
-                  reason: "single_cell",
-                },
-              })
+              data: {
+                chart_types: [],
+                chart_type_mappings: [],
+                noVisual: true,
+                reason: "single_cell",
+              },
+            })
             : (() => {
-                const chartsCtrl = new AbortController();
-                registerController(chartsCtrl);
+              const chartsCtrl = new AbortController();
+              registerController(chartsCtrl);
 
-                return axios.post(
-                  `${baseURL}/getCharts`,
-                  {
-                    userDetails: { adminId: decoded?.adminId },
-                    question: questionContent,
-                    assetIdArray: domoRes.assetIds || [],
-                    platform: domoRes.platform,
-                    responseData: domoRes.result,
-                    prompt_tokens: domoRes.prompt_tokens || 0,
-                    completion_tokens: domoRes.completion_tokens || 0,
-                  },
-                  { signal: chartsCtrl.signal }
-                );
-              })();
+              return axios.post(
+                `${baseURL}/getCharts`,
+                {
+                  userDetails: { adminId: decoded?.adminId },
+                  question: questionContent,
+                  assetIdArray: domoRes.assetIds || [],
+                  platform: domoRes.platform,
+                  responseData: domoRes.result,
+                  prompt_tokens: domoRes.prompt_tokens || 0,
+                  completion_tokens: domoRes.completion_tokens || 0,
+                },
+                { signal: chartsCtrl.signal }
+              );
+            })();
 
           chartsPromise
             .then(({ data }) => {
@@ -1076,17 +1090,17 @@ const ViewDashboard = () => {
                 prev.map((msg) =>
                   msg.id === thinkingMsgId
                     ? {
-                        ...msg,
-                        data: {
-                          ...msg.data,
-                          chart_types: data.noVisual
-                            ? []
-                            : data.chart_types || [],
-                          chart_type_mappings: data.noVisual
-                            ? []
-                            : data.chart_type_mappings || [],
-                        },
-                      }
+                      ...msg,
+                      data: {
+                        ...msg.data,
+                        chart_types: data.noVisual
+                          ? []
+                          : data.chart_types || [],
+                        chart_type_mappings: data.noVisual
+                          ? []
+                          : data.chart_type_mappings || [],
+                      },
+                    }
                     : msg
                 )
               );
@@ -1115,12 +1129,12 @@ const ViewDashboard = () => {
         prev.map((msg) =>
           msg.id === thinkingMsgId
             ? {
-                role: "error",
-                id: thinkingMsgId,
-                content:
-                  err?.response?.data?.message || "Something went wrong.",
-                question: questionContent,
-              }
+              role: "error",
+              id: thinkingMsgId,
+              content:
+                err?.response?.data?.message || "Something went wrong.",
+              question: questionContent,
+            }
             : msg
         )
       );
@@ -1175,38 +1189,38 @@ const ViewDashboard = () => {
       prev.map((m) =>
         m.id === messageId
           ? {
-              ...m,
-              content: "", // keep it an AI card
-              data: {
-                ...m.data,
-                domoResult: null,
-                insights: [],
-                chart_types: [],
-                chart_type_mappings: [],
-                question: questionContent,
-                // ★ reset empty-state flags so bubble doesn't stay stuck
-                noData: false,
-                backendReason: null,
-                noVisual: false,
-              },
-            }
+            ...m,
+            content: "", // keep it an AI card
+            data: {
+              ...m.data,
+              domoResult: null,
+              insights: [],
+              chart_types: [],
+              chart_type_mappings: [],
+              question: questionContent,
+              // ★ reset empty-state flags so bubble doesn't stay stuck
+              noData: false,
+              backendReason: null,
+              noVisual: false,
+            },
+          }
           : m
       )
     );
 
     try {
       // Detect platform (same as in sendMessage)
-      let platform;
-      let assetId;
-      try {
-        const { data } = await axios.get(
-          `${baseURL}/dashboard-asset-info/${id}`
-        );
-        platform = data.assetPlatform;
-        assetId = data.assetId;
-      } catch {
-        console.warn("Asset-info lookup failed, defaulting to Snowflake");
-      }
+      // let platform;
+      // let assetId;
+      // try {
+      //   const { data } = await axios.get(
+      //     `${baseURL}/dashboard-asset-info/${id}`
+      //   );
+      //   platform = data.assetPlatform;
+      //   assetId = data.assetId;
+      // } catch {
+      //   console.warn("Asset-info lookup failed, defaulting to Snowflake");
+      // }
 
       let endpoint;
 
@@ -1231,18 +1245,18 @@ const ViewDashboard = () => {
         prev.map((m) =>
           m.id === messageId
             ? {
-                ...m,
-                content: "",
-                data: {
-                  ...m.data,
-                  domoResult: domoRes.result,
-                  query: domoRes.query,
-                  question: questionContent,
-                  noData: Boolean(domoRes.noData),
-                  backendReason: domoRes.messageKey || domoRes.reason || null,
-                  noVisual: Boolean(domoRes.noVisual),
-                },
-              }
+              ...m,
+              content: "",
+              data: {
+                ...m.data,
+                domoResult: domoRes.result,
+                query: domoRes.query,
+                question: questionContent,
+                noData: Boolean(domoRes.noData),
+                backendReason: domoRes.messageKey || domoRes.reason || null,
+                noVisual: Boolean(domoRes.noVisual),
+              },
+            }
             : m
         )
       );
@@ -1256,14 +1270,14 @@ const ViewDashboard = () => {
           prev.map((m) =>
             m.id === messageId
               ? {
-                  ...m,
-                  data: {
-                    ...m.data,
-                    insights: [],
-                    chart_types: [],
-                    chart_type_mappings: [],
-                  },
-                }
+                ...m,
+                data: {
+                  ...m.data,
+                  insights: [],
+                  chart_types: [],
+                  chart_type_mappings: [],
+                },
+              }
               : m
           )
         );
@@ -1297,12 +1311,12 @@ const ViewDashboard = () => {
                 prev.map((msg) =>
                   msg.id === thinkingMsgId
                     ? {
-                        ...msg,
-                        data: {
-                          ...msg.data,
-                          insights: data.insights || [],
-                        },
-                      }
+                      ...msg,
+                      data: {
+                        ...msg.data,
+                        insights: data.insights || [],
+                      },
+                    }
                     : msg
                 )
               );
@@ -1318,30 +1332,30 @@ const ViewDashboard = () => {
         if (featureObject["AI Flow"]["Charts"]) {
           const chartsPromise = singleCell
             ? Promise.resolve({
-                data: {
-                  chart_types: [],
-                  chart_type_mappings: [],
-                  noVisual: true,
-                  reason: "single_cell",
-                },
-              })
+              data: {
+                chart_types: [],
+                chart_type_mappings: [],
+                noVisual: true,
+                reason: "single_cell",
+              },
+            })
             : (() => {
-                const chartsCtrl = new AbortController();
-                registerController(chartsCtrl);
+              const chartsCtrl = new AbortController();
+              registerController(chartsCtrl);
 
-                return axios.post(
-                  `${baseURL}/getCharts`,
-                  {
-                    userDetails: { adminId: decoded?.adminId },
-                    dashboardId: id,
-                    question: questionContent,
-                    responseData: domoRes.result,
-                    prompt_tokens: domoRes.prompt_tokens || 0,
-                    completion_tokens: domoRes.completion_tokens || 0,
-                  },
-                  { signal: chartsCtrl.signal }
-                );
-              })();
+              return axios.post(
+                `${baseURL}/getCharts`,
+                {
+                  userDetails: { adminId: decoded?.adminId },
+                  dashboardId: id,
+                  question: questionContent,
+                  responseData: domoRes.result,
+                  prompt_tokens: domoRes.prompt_tokens || 0,
+                  completion_tokens: domoRes.completion_tokens || 0,
+                },
+                { signal: chartsCtrl.signal }
+              );
+            })();
 
           chartsPromise
             .then(({ data }) => {
@@ -1349,17 +1363,17 @@ const ViewDashboard = () => {
                 prev.map((msg) =>
                   msg.id === thinkingMsgId
                     ? {
-                        ...msg,
-                        data: {
-                          ...msg.data,
-                          chart_types: data.noVisual
-                            ? []
-                            : data.chart_types || [],
-                          chart_type_mappings: data.noVisual
-                            ? []
-                            : data.chart_type_mappings || [],
-                        },
-                      }
+                      ...msg,
+                      data: {
+                        ...msg.data,
+                        chart_types: data.noVisual
+                          ? []
+                          : data.chart_types || [],
+                        chart_type_mappings: data.noVisual
+                          ? []
+                          : data.chart_type_mappings || [],
+                      },
+                    }
                     : msg
                 )
               );
@@ -1383,12 +1397,12 @@ const ViewDashboard = () => {
         prev.map((m) =>
           m.id === messageId
             ? {
-                role: "error",
-                id: messageId,
-                content:
-                  err?.response?.data?.message || "Something went wrong.",
-                question: target.data?.question || "",
-              }
+              role: "error",
+              id: messageId,
+              content:
+                err?.response?.data?.message || "Something went wrong.",
+              question: target.data?.question || "",
+            }
             : m
         )
       );
@@ -1398,47 +1412,7 @@ const ViewDashboard = () => {
     }
   };
 
-  // const handleSaveQuery = async (messageId, dataForCard) => {
-  //   const sql = dataForCard?.query?.trim();
-  //   const title = dataForCard?.question?.trim();
-
-  //   if (!sql) return;                                 // nothing to save
-  //   if (savingByMessage[messageId]) return;           // already saving
-  //   if (savedByMessage[messageId]) return;            // already saved locally
-  //   if (savedQueriesSet.has(sql)) {                   // already saved on server
-  //     setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
-  //     return;
-  //   }
-
-  //   setSavingByMessage(prev => ({ ...prev, [messageId]: true }));
-
-  //   try {
-  //     const { data } = await axios.post(`${baseURL}/saveQuery`, {
-  //       userDetails: { adminId: decoded?.adminId },
-  //       dashboardId: id,
-  //       question: title,
-  //       query: sql,
-  //     });
-
-  //     setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
-
-  //     // keep the history drawer in sync (exactly like before)
-  //     if (data?.historyItem) {
-  //       addHistoryItem(data.historyItem);
-  //     } else {
-  //       addHistoryItem({
-  //         id: Date.now(),
-  //         title,
-  //         query: sql,
-  //         timestamp: Date.now(),
-  //       });
-  //     }
-  //   } catch (err) {
-  //     console.error("Error saving query:", err);
-  //   } finally {
-  //     setSavingByMessage(prev => ({ ...prev, [messageId]: false }));
-  //   }
-  // };
+  
 
   const handleSaveQuery = async (messageId, dataForCard) => {
     const sql = dataForCard?.query?.trim();
@@ -1455,22 +1429,20 @@ const ViewDashboard = () => {
 
     setSavingByMessage((prev) => ({ ...prev, [messageId]: true }));
 
-    let assetId;
-      try {
-        const { data } = await axios.get(
-          `${baseURL}/dashboard-asset-info/${id}`
-        );
-        platform = data.assetPlatform;
-        assetId = data.assetId;
-      } catch (err) {
-        console.warn("Asset-info lookup failed, defaulting to Snowflake");
-      }
-
+    // let assetId = null;
+    // try {
+    //   const { data } = await axios.get(
+    //     `${baseURL}/dashboard-asset-info/${id}`
+    //   );
+    //   assetId = data.assetId;
+    // } catch (err) {
+    //   console.warn("Asset-info lookup failed, defaulting to Snowflake");
+    // }
 
     try {
       await axios.post(`${baseURL}/saveQuery`, {
         userDetails: { adminId: decoded?.adminId },
-        assetId : assetId,
+        assetId: assetId,
         question: title,
         query: sql,
       });
@@ -1478,7 +1450,7 @@ const ViewDashboard = () => {
       setSavedByMessage((prev) => ({ ...prev, [messageId]: true }));
 
       // refresh the authoritative, filtered history from the server
-      await getChatHistory({ dashboardId: id });
+      await getChatHistory(assetId);
     } catch (err) {
       console.error("Error saving query:", err);
     } finally {
@@ -1492,12 +1464,12 @@ const ViewDashboard = () => {
     const [draft, setDraft] = React.useState(msg.question);
 
     /* --- helpers --- */
-    const retry = () => sendMessage({ preventDefault() {} }, msg.question); // silent “fake” event
+    const retry = () => sendMessage({ preventDefault() { } }, msg.question); // silent “fake” event
 
     const runEdited = () => {
       if (draft.trim()) {
         setIsEditing(false);
-        sendMessage({ preventDefault() {} }, draft);
+        sendMessage({ preventDefault() { } }, draft);
       }
     };
 
@@ -1592,7 +1564,7 @@ const ViewDashboard = () => {
             </button>
             <div className="h-7 w-px bg-gray-300"></div>
             <div className="flex items-center space-x-2 text-gray-600 text-sm">
-              <span>Dashboard name</span>
+              <span>{dashboardName || <span className="italic text-gray-400">Untitled Dashboard</span>}</span>
             </div>
           </div>
 
@@ -1673,8 +1645,8 @@ const ViewDashboard = () => {
                     panel.isMaximized
                       ? { width: "100%", height: "100%" }
                       : panel.isMinimized
-                      ? { width: panel.last.width, height: HEADER_HEIGHT }
-                      : { width: panel.last.width, height: panel.last.height }
+                        ? { width: panel.last.width, height: HEADER_HEIGHT }
+                        : { width: panel.last.width, height: panel.last.height }
                   }
                   /* when minimised allow tiny height */
                   minWidth={panel.isMinimized ? 120 : 300}
@@ -1710,11 +1682,10 @@ const ViewDashboard = () => {
                       <div className="flex items-center space-x-1 border-r border-white/20 pr-3">
                         <button
                           type="button"
-                          className={`py-1.5 px-3 rounded-md text-xs font-medium border border-white/30 outline-none bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-all duration-200 ${
-                            !hasAskedQuestion
+                          className={`py-1.5 px-3 rounded-md text-xs font-medium border border-white/30 outline-none bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-all duration-200 ${!hasAskedQuestion
                               ? "opacity-50 cursor-not-allowed"
                               : "cursor-pointer"
-                          }`}
+                            }`}
                           onClick={resetChat}
                           disabled={!hasAskedQuestion}
                         >
@@ -1729,7 +1700,7 @@ const ViewDashboard = () => {
                           </button>
                         </Tooltip>
                         <Tooltip
-                          title={showHistory ? "Hide history" : "History"}
+                          title={showHistory ? "Hide Saved Queries" : "Show Saved Queries"}
                         >
                           <button
                             className="p-2 text-white rounded-md hover:bg-white/20 transition-all duration-200"
@@ -1785,15 +1756,14 @@ const ViewDashboard = () => {
                         {/* ------------ main chat ------------ */}
                         <div
                           className={`p-4 overflow-y-auto transition-all duration-300
-                              ${
-                                historyFull
-                                  ? "hidden w-0"
-                                  : showHistory
-                                  ? panel.isMaximized
-                                    ? "w-3/4"
-                                    : "w-1/2"
-                                  : "w-full"
-                              }`}
+                              ${historyFull
+                              ? "hidden w-0"
+                              : showHistory
+                                ? panel.isMaximized
+                                  ? "w-3/4"
+                                  : "w-1/2"
+                                : "w-full"
+                            }`}
                         >
                           {messages.map((msg, i) => {
                             const isUser = msg.role === "user";
@@ -1827,9 +1797,8 @@ const ViewDashboard = () => {
                             return (
                               <div
                                 key={i}
-                                className={`mb-4 flex ${
-                                  isUser ? "justify-end" : "justify-start"
-                                }`}
+                                className={`mb-4 flex ${isUser ? "justify-end" : "justify-start"
+                                  }`}
                               >
                                 {/* AI avatar */}
                                 {!isUser && (
@@ -1846,13 +1815,12 @@ const ViewDashboard = () => {
                                 <div
                                   className={`
                               p-3 rounded-lg text-sm
-                              ${
-                                isUser
-                                  ? "bg-blue-500 text-white"
-                                  : isError
-                                  ? "bg-red-100 text-red-800"
-                                  : "bg-gray-100 text-gray-800"
-                              }
+                              ${isUser
+                                      ? "bg-blue-500 text-white"
+                                      : isError
+                                        ? "bg-red-100 text-red-800"
+                                        : "bg-gray-100 text-gray-800"
+                                    }
                               ${widthClasses}
                             `}
                                 >
@@ -1921,13 +1889,12 @@ const ViewDashboard = () => {
                         {showHistory && (
                           <div
                             className={`bg-gray-50 h-full flex flex-col z-10 transition-all
-                        ${
-                          historyFull
-                            ? "w-full"
-                            : historySide
-                            ? "w-1/4 border-l"
-                            : "w-full border-l"
-                        }`}
+                        ${historyFull
+                                ? "w-full"
+                                : historySide
+                                  ? "w-1/4 border-l"
+                                  : "w-full border-l"
+                              }`}
                           >
                             {/* ── fixed header ── */}
                             <div className="sticky top-0 bg-gray-100 border-b flex items-center px-3 py-2">
@@ -2071,11 +2038,10 @@ const ViewDashboard = () => {
                                       <div
                                         key={idx}
                                         onClick={() => handleSuggestedClick(q)}
-                                        className={`mt-2 flex  items-center justify-between bg-white/80 hover:bg-white backdrop-blur-sm rounded-lg px-3.5 py-2.5 cursor-pointer transition-all duration-200 group border border-indigo-100 hover:border-indigo-200 hover:shadow-md inset-0 bg-gradient-to-r from-blue-50 to-purple-50 opacity-90 ${
-                                          panel.isMaximized
+                                        className={`mt-2 flex  items-center justify-between bg-white/80 hover:bg-white backdrop-blur-sm rounded-lg px-3.5 py-2.5 cursor-pointer transition-all duration-200 group border border-indigo-100 hover:border-indigo-200 hover:shadow-md inset-0 bg-gradient-to-r from-blue-50 to-purple-50 opacity-90 ${panel.isMaximized
                                             ? "min-w-max max-w-[90%] flex-shrink-0"
                                             : "w-full"
-                                        }`}
+                                          }`}
                                       >
                                         <span className="text-xs text-gray-700 break-normal mr-3 line-clamp-2 ">
                                           {q}
@@ -2243,11 +2209,10 @@ const ViewDashboard = () => {
                       Object.keys(tableInfo).map((tableName) => (
                         <button
                           key={tableName}
-                          className={`inline-flex items-center h-10 px-4 -mb-px text-sm text-center ${
-                            activeTable === tableName
+                          className={`inline-flex items-center h-10 px-4 -mb-px text-sm text-center ${activeTable === tableName
                               ? "text-blue-600 bg-transparent border-b-2 border-blue-500 dark:border-blue-400 dark:text-blue-300"
                               : "text-gray-700 bg-transparent border-b-2 border-transparent dark:text-white hover:border-gray-400"
-                          } sm:text-base whitespace-nowrap cursor-pointer focus:outline-none transition-colors`}
+                            } sm:text-base whitespace-nowrap cursor-pointer focus:outline-none transition-colors`}
                           onClick={() => handleTabSwitch(tableName)}
                         >
                           {tableName}
@@ -2342,11 +2307,10 @@ const ViewDashboard = () => {
                                 {Object.keys(row).map((key, colIndex) => (
                                   <td
                                     key={colIndex}
-                                    className={`px-6 py-4 whitespace-nowrap text-sm ${
-                                      colIndex === 0
+                                    className={`px-6 py-4 whitespace-nowrap text-sm ${colIndex === 0
                                         ? "font-medium text-gray-900"
                                         : "text-gray-700"
-                                    }`}
+                                      }`}
                                   >
                                     {row[key] === null ? (
                                       <span className="text-gray-400 italic">

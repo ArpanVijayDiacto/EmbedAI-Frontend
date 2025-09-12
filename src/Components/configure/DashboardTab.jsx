@@ -7,24 +7,34 @@ import Dashboards from './Dashboards';
 import Datasets from './Datasets';
 import Documents from './Documents';
 import { FeatureContext } from '../../context/FeatureContext';
+import { useLocation } from "react-router-dom";
+import { useEffect } from 'react';
 
 
 export default function DashboardTab() {
   const { selectedColor } = useTheme();
 
   const featureObject = useContext(FeatureContext)
-  
+  const location = useLocation();
+
   const tabs = []
-  if(featureObject["Embed"]){
+  if (featureObject["Embed"]) {
     tabs.push('Dashboards')
   }
 
-  if(featureObject["AI Chat"]){
+  if (featureObject["AI Chat"]) {
     tabs.push('Datasets')
   }
 
+  useEffect(() => {
+    if (location.state?.primaryTab) {
+      setPrimaryActiveTab(location.state.primaryTab);
+    }
+    console.log("Location state:", location.state);
+  }, [location.state]);
+
   const [primaryActiveTab, setPrimaryActiveTab] = useState(tabs[0]);
-  
+
   return (
     <div className="py-8 px-10">
       {/* ---- GLOBAL HEADER ---- */}
