@@ -39,66 +39,63 @@ const OrgEdit = () => {
   const [orgInfo, setOrgInfo] = useState([]);
   const [orgIcon, setOrgIcon] = useState(ClientLogo);
   const [orgName, setOrgName] = useState("");
+  const [domain, setDomain] = useState("");
   const [iconFile, setIconFile] = useState(null);
   const [isIconUpdated, setIsIconUpdated] = useState(false);
   const [fetchedIcon, setFetchedIcon] = useState(null);
-  const [selectedTools, setSelectedTools] = useState([]);
   const [formError, setFormError] = useState({});
-  const [platformFlag, setPlatformFlag] = useState([]);
 
   const handleChangeOrgName = (event) => {
     setOrgName(event.target.value);
-  };
-  const handleToolSelect = (event) => {
-    const selectedTool = event.target.value;
-    if (selectedTools.includes(selectedTool)) {
-      setSelectedTools(selectedTools.filter((tool) => tool !== selectedTool));
-    } else {
-      setSelectedTools([...selectedTools, selectedTool]);
-    }
   };
 
   const handleEditOrg = (orgObject) => {
     setOrgName(orgObject.company_name);
   };
 
-  // const editOrgName = () => {
-  //     // console.log("selected tools", selectedTools);
-  //     if (orgName && selectedTools.length > 0) {
-  //         setFormError({});
-  //         axios
-  //             .put(`${baseURL}/organizationEdit`, {
-  //                 companyName: orgName,
-  //                 orgId: orgId,
-  //                 selectedTools: selectedTools
-  //             })
-  //             .then((res) => {
-  //                 if (isIconUpdated) {
-  //                     uploadIcon();
-  //                 }
-  //                 getOrgInfo();
-  //                 handleClose();
-  //             });
-  //     } else {
-  //         const err = {};
-  //         if (!orgName) {
-  //             err.orgName = "Org Name is mandatory";
-  //         }
-  //         if (!selectedTools.length > 0) {
-  //             err.tool = "Atleast one tool selection is mandatory"
-  //         }
-  //         setFormError(err);
-  //     }
-  // };
+  const editLogo = () => {
+    if (isIconUpdated) {
+      uploadIcon();
+    }
+  };
 
+  const editDomainName = () => {
+    if (domain) {
+      setFormError({});
+      axios
+        .put(`${baseURL}/updateOrgDomain/${orgId}`, {
+          domain: domain,
+        })
+        .then((res) => {
+          toast.success("Organization information updated successfully!");
+          getOrgInfo();
+          handleClose();
+        })
+        .catch((error) => {
+          toast.error(
+            "Failed to update organization information. Please try again."
+          );
+          // console.log(error);
+        });
+    } else {
+      const err = {};
+      if (!orgName) {
+        err.orgName = "Org Name is mandatory";
+      }
+      if (!domain) {
+        err.domain = "Domain is mandatory";
+      }
+      setFormError(err);
+      toast.error("Please fill out all required fields.");
+    }
+  };
   const editOrgName = () => {
-    if (orgName && selectedTools.length > 0) {
+    if (orgName) {
       setFormError({});
       axios
         .put(`${baseURL}/organizationEdit`, {
           companyName: orgName,
           orgId: orgId,
-          selectedTools: selectedTools,
         })
         .then((res) => {
           toast.success("Organization information updated successfully!");
@@ -119,39 +116,10 @@ const OrgEdit = () => {
       if (!orgName) {
         err.orgName = "Org Name is mandatory";
       }
-      if (!selectedTools.length > 0) {
-        err.tool = "At least one tool selection is mandatory";
-      }
       setFormError(err);
       toast.error("Please fill out all required fields.");
     }
   };
-
-  function setPlatform(platformFlag) {
-    if (platformFlag === 1) {
-      setSelectedTools([]);
-      setSelectedTools(["DOMO"]);
-    } else if (platformFlag === 2) {
-      setSelectedTools([]);
-      setSelectedTools(["PowerBI"]);
-    } else if (platformFlag === 3) {
-      setSelectedTools([]);
-      setSelectedTools(["Tableau"]);
-    } else if (platformFlag === 4) {
-      setSelectedTools([]);
-      setSelectedTools(["DOMO", "PowerBI"]);
-    } else if (platformFlag === 5) {
-      setSelectedTools([]);
-      setSelectedTools(["DOMO", "Tableau"]);
-    } else if (platformFlag === 6) {
-      setSelectedTools([]);
-      setSelectedTools(["PowerBI", "Tableau"]);
-    } else if (platformFlag === 7) {
-      setSelectedTools([]);
-      setSelectedTools(["DOMO", "PowerBI", "Tableau"]);
-    }
-  }
-
   function getOrgInfo() {
     // console.log("in getOrgInfo function");
     axios
@@ -159,10 +127,7 @@ const OrgEdit = () => {
       .then(function (response) {
         setAdminInfo(response.data.adminInfo);
         setOrgInfo(response.data.orgInfo);
-        // setPlatformFlag(response.data.orgInfo[0].platform_flag);
-        setPlatformFlag(response.data.orgInfo[0].platform_flag);
-        const flag = response.data.orgInfo[0].platform_flag;
-        setPlatform(flag);
+        setDomain(response.data.orgInfo[0].domain);
       })
       .catch(function (error) {
         // console.log(error);
@@ -226,7 +191,6 @@ const OrgEdit = () => {
         // console.log("Image does not exist");
         setOrgIcon(ClientLogo);
       });
-    setPlatform(platformFlag);
     setFormError({});
   };
 
@@ -389,7 +353,22 @@ const OrgEdit = () => {
       </div>
 
       {show && (
-       <FeaturesModal handleClose= {handleClose} handleModalClose={handleModalClose} handleChangeOrgName={handleChangeOrgName}  orgId={orgId} orgName={orgName} formError={formError} orgIcon={orgIcon} handleOrgIconChange={handleOrgIconChange}/>
+        <FeaturesModal
+          handleClose={handleClose}
+          handleModalClose={handleModalClose}
+          handleChangeOrgName={handleChangeOrgName}
+          orgId={orgId}
+          orgName={orgName}
+          formError={formError}
+          orgIcon={orgIcon}
+          handleOrgIconChange={handleOrgIconChange}
+          domain={domain}
+          setDomain={setDomain}
+          setFormError={setFormError}
+          editOrgName={editOrgName}
+          editLogo={editLogo}
+          editDomainName={editDomainName}
+        />
       )}
 
       <div className="my-4 relative">

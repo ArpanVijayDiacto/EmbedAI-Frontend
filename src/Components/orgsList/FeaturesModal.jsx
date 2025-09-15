@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { baseURL } from "../../constants";
 import { FiEdit } from "react-icons/fi";
-
+import { IconDeviceFloppy, IconProgressCheck } from "@tabler/icons-react";
+import DomainInput from "../domainInput/DomainInput";
 const FeaturesModal = ({
   handleClose,
   handleModalClose,
@@ -12,7 +13,12 @@ const FeaturesModal = ({
   formError,
   orgIcon,
   handleOrgIconChange,
-  handleSave,
+  domain,
+  setDomain,
+  setFormError,
+  editOrgName,
+  editLogo,
+  editDomainName
 }) => {
   const [activeTab, setActiveTab] = useState("orgTab");
   const [features, setFeatures] = useState(null);
@@ -85,9 +91,12 @@ const FeaturesModal = ({
               <form className="flex flex-col items-start">
                 {/* Company Name */}
                 <div className="mt-4 w-full">
-                  <label htmlFor="companyName" className="text-gray-700">
-                    Company Name <span className="text-red-500">*</span>
-                  </label>
+                  <div className="flex gap-2">
+                    <label htmlFor="companyName" className="text-gray-700">
+                      Company Name <span className="text-red-500">*</span>
+                    </label>
+                    <IconProgressCheck style={{ cursor: "pointer" }} onClick={editOrgName}/>
+                  </div>
                   <input
                     type="text"
                     name="companyName"
@@ -101,12 +110,24 @@ const FeaturesModal = ({
                     {formError.orgName}
                   </p>
                 </div>
+                <div className="mt-4 w-full">
+                  <div className="flex gap-2">
+                    <label htmlFor="companyName" className="text-gray-700">
+                      Domain<span className="text-red-500">*</span>
+                    </label>
+                    <IconProgressCheck style={{ cursor: "pointer" }} onClick={editDomainName} />
+                  </div>
+                  <DomainInput domain={domain} setDomain={setDomain} formError={formError} setFormError={setFormError} hideLabel={true}/>
+                </div>
 
                 {/* Company Logo */}
                 <div className="mt-4 w-full">
-                  <label htmlFor="companyLogo" className="text-gray-700">
+                  <div className="flex gap-2">
+<label htmlFor="companyLogo" className="text-gray-700">
                     Company Logo
                   </label>
+                  <IconProgressCheck style={{ cursor: "pointer" }} onClick={editLogo}/>
+                  </div>
                   <div className="mt-2 relative w-40 h-40 border border-gray-300 rounded-md">
                     <img
                       src={orgIcon}
@@ -130,7 +151,7 @@ const FeaturesModal = ({
                 </div>
               </form>
               <div className="flex justify-end border-t border-gray-200 sticky bottom-0 bg-white z-10 gap-4 pt-4 mt-4">
-                <button
+                {/* <button
                   className="inline-flex justify-center items-center px-8 py-2 mb-1 leading-5 text-sm transition duration-300 bg-white hover:bg-gray-100 text-gray-800 font-semibold border border-gray-400 rounded shadow"
                   onClick={() => {
                     handleModalClose();
@@ -144,7 +165,7 @@ const FeaturesModal = ({
                   onClick={handleSave}
                 >
                   Save
-                </button>
+                </button> */}
               </div>
             </>
           )}
@@ -185,11 +206,18 @@ const FeaturesModal = ({
                             );
 
                             if (toggleFeatureResponse.status === 200) {
-                                console.log("toggleFeatureResponse.data.enabled" , toggleFeatureResponse.data.enabled)
+                              console.log(
+                                "toggleFeatureResponse.data.enabled",
+                                toggleFeatureResponse.data.enabled
+                              );
                               setFeatures((prev) =>
                                 prev.map((f) =>
                                   f.orgFeatureId === feature.orgFeatureId
-                                    ? { ...f, enabled: toggleFeatureResponse.data.enabled }
+                                    ? {
+                                        ...f,
+                                        enabled:
+                                          toggleFeatureResponse.data.enabled,
+                                      }
                                     : f
                                 )
                               );
