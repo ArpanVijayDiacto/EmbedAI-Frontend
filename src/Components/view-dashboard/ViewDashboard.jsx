@@ -47,7 +47,6 @@ import { Tooltip } from "@mui/material";
 import {
   IconInfoCircle,
   IconX,
-  IconPlayerPause,
   IconPlayerStop,
   IconArrowLeft,
 } from "@tabler/icons-react";
@@ -65,7 +64,7 @@ const ViewDashboard = () => {
   const token = localStorage.getItem("auth");
   const decoded = token ? jwt_decode(token) : null;
 
-    const role = decoded?.role;
+  const role = decoded?.role;
 
   const { id, dashboardPlatform } = useParams();
   const [assetId, setAssetId] = useState("");
@@ -160,14 +159,21 @@ const ViewDashboard = () => {
   // the current "AI is thinking..." message id so we can mutate it on pause
   const currentThinkingIdRef = useRef(null);
 
-  // optional: if you want to show "Command terminated" vs "Paused"
-  const [wasTerminated, setWasTerminated] = useState(false);
+  // // optional: if you want to show "Command terminated" vs "Paused"
+  // const [wasTerminated, setWasTerminated] = useState(false);
+
+  // track if user pressed Stop (ref to avoid stale closures)
+  const wasTerminatedRef = useRef(false);
 
   const [savingByMessage, setSavingByMessage] = useState({});
   const [savedByMessage, setSavedByMessage] = useState({});
 
   const registerController = (ctrl) => {
     askControllersRef.current.push(ctrl);
+  };
+
+  const deregisterController = (ctrl) => {
+    askControllersRef.current = askControllersRef.current.filter((c) => c !== ctrl);
   };
   const clearControllers = () => {
     askControllersRef.current.forEach((c) => {
@@ -229,14 +235,14 @@ const ViewDashboard = () => {
 
     const fetchAssetId = async () => {
       try {
-      const { data } = await axios.get(
-        `${baseURL}/dashboard-asset-info/${id}`
-      );
-      setAssetId(data.assetId);
-      setPlatform(data.assetPlatform);
-    } catch (err) {
-      console.warn("Asset-info lookup failed, defaulting to Snowflake");
-    }
+        const { data } = await axios.get(
+          `${baseURL}/dashboard-asset-info/${id}`
+        );
+        setAssetId(data.assetId);
+        setPlatform(data.assetPlatform);
+      } catch (err) {
+        console.warn("Asset-info lookup failed, defaulting to Snowflake");
+      }
     };
 
     fetchAssetId();
@@ -376,22 +382,22 @@ const ViewDashboard = () => {
     };
   };
 
-  const handlePauseThinking = () => {
-    // abort all in-flight pieces (ask + insights + charts)
+  const handleStopThinking = () => {
+    wasTerminatedRef.current = true;
     clearControllers();
     setAiIsThinking(false);
+    setChartLoadingId(null);
 
-    // swap "AI is thinking..." to "Paused" (or "Command terminated")
     const thinkingId = currentThinkingIdRef.current;
     if (!thinkingId) return;
-
     setMessages((prev) =>
       prev.map((m) =>
         m.id === thinkingId
-          ? { ...m, content: wasTerminated ? "Command terminated" : "⏸ Paused" }
+          ? { ...m, content: "⏹ Stopped" }
           : m
       )
     );
+    currentThinkingIdRef.current = null;
   };
 
   // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -483,6 +489,9 @@ const ViewDashboard = () => {
       /* panel is shut → skip */
       if (!panel.isOpen) return;
 
+      /* ✅ Modal open → don't auto-close the panel */
+      if (tableInfoModalOpen) return;
+
       /* click landed inside panel wrapper → ignore */
       if (aiWrapperRef.current?.contains(e.target)) return;
 
@@ -508,7 +517,7 @@ const ViewDashboard = () => {
 
     document.addEventListener("mousedown", handleOutside);
     return () => document.removeEventListener("mousedown", handleOutside);
-  }, [panel.isOpen]);
+  }, [panel.isOpen, tableInfoModalOpen]);
 
   /* zoom transforms */
   useEffect(() => {
@@ -742,7 +751,7 @@ const ViewDashboard = () => {
     setIsLoadingPrompts(true);
 
     try {
-     
+
 
       /* ❃  Call it */
       const { data } = await axios.get(
@@ -866,8 +875,11 @@ const ViewDashboard = () => {
     // const thinkingMsgId = `ai-${Date.now()}`;
     const userMsgId = `user-${Date.now()}`;
     const thinkingMsgId = `ai-${Date.now()}`;
+    // currentThinkingIdRef.current = thinkingMsgId;
+    // setWasTerminated(false);
+
     currentThinkingIdRef.current = thinkingMsgId;
-    setWasTerminated(false);
+    wasTerminatedRef.current = false;
     setMessages((prev) => [
       ...prev,
       { role: "user", id: userMsgId, content: questionContent },
@@ -877,7 +889,7 @@ const ViewDashboard = () => {
     setAiIsThinking(true);
 
     try {
-  
+
 
       /* Route to correct /ask endpoint */
       let endpoint;
@@ -1076,9 +1088,8 @@ const ViewDashboard = () => {
         }
       }
     } catch (err) {
-      // axios uses CanceledError for AbortController
-      if (err?.name === "CanceledError" || err?.message === "canceled") {
-        // already handled by handlePauseThinking()
+      // If user hit Stop, or interceptor mutated the cancel error, just exit.
+      if (wasTerminatedRef.current || err?.name === "AbortError" || err?.code === "ERR_CANCELED" || err?.name === "CanceledError") {
         return;
       }
       console.error(err);
@@ -1097,12 +1108,12 @@ const ViewDashboard = () => {
         )
       );
     } finally {
+      deregisterController(askCtrl);
       // clear any leftover controllers and the “thinking” pointer
       askControllersRef.current = [];
       currentThinkingIdRef.current = null;
       setAiIsThinking(false);
       setChartLoadingId(null);
-      // fetchSuggestedQuestions();
     }
   };
 
@@ -1253,12 +1264,13 @@ const ViewDashboard = () => {
 
           const insightsPromise = axios
             .post(
-              `${baseURL}/getInsights`,
+              `${baseURL}/v1/ai/api/getInsights`,
               {
                 userDetails: { adminId: decoded?.adminId },
                 assetIdArray: domoRes.assetIds || [],
                 question: questionContent,
                 responseData: domoRes.result,
+                platform: domoRes.platform,
                 prompt_tokens: domoRes.prompt_tokens || 0,
                 completion_tokens: domoRes.completion_tokens || 0,
               },
@@ -1267,7 +1279,7 @@ const ViewDashboard = () => {
             .then(({ data }) => {
               setMessages((prev) =>
                 prev.map((msg) =>
-                  msg.id === thinkingMsgId
+                  msg.id === messageId
                     ? {
                       ...msg,
                       data: {
@@ -1319,7 +1331,7 @@ const ViewDashboard = () => {
             .then(({ data }) => {
               setMessages((prev) =>
                 prev.map((msg) =>
-                  msg.id === thinkingMsgId
+                  msg.id === messageId
                     ? {
                       ...msg,
                       data: {
@@ -1370,7 +1382,7 @@ const ViewDashboard = () => {
     }
   };
 
-  
+
 
   const handleSaveQuery = async (messageId, dataForCard) => {
     const sql = dataForCard?.query?.trim();
@@ -1505,7 +1517,7 @@ const ViewDashboard = () => {
   const historyFull = showHistory && !panel.isMaximized && isWide; // case 1
   const historySide = showHistory && panel.isMaximized && isWide; // case 2
 
-   // Role-based navigation for your UI button
+  // Role-based navigation for your UI button
   const handleRoleNavigate = () => {
     if (role === 1) {
       navigate('/dashboard/settings/add-assets');
@@ -1534,7 +1546,7 @@ const ViewDashboard = () => {
             </button>
             <div className="h-7 w-px bg-gray-300"></div>
             <div className="flex items-center space-x-2 text-gray-600 text-sm">
-              <span>{dashboardName || <span className="italic text-gray-400">Untitled Dashboard</span>}</span>
+              <span>{dashboardName || <span className="italic text-gray-400">Loading Dashboard Name</span>}</span>
             </div>
           </div>
 
@@ -1653,8 +1665,8 @@ const ViewDashboard = () => {
                         <button
                           type="button"
                           className={`py-1.5 px-3 rounded-md text-xs font-medium border border-white/30 outline-none bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-all duration-200 ${!hasAskedQuestion
-                              ? "opacity-50 cursor-not-allowed"
-                              : "cursor-pointer"
+                            ? "opacity-50 cursor-not-allowed"
+                            : "cursor-pointer"
                             }`}
                           onClick={resetChat}
                           disabled={!hasAskedQuestion}
@@ -1746,16 +1758,17 @@ const ViewDashboard = () => {
                               (i === 0 || msg.content === "AI is thinking...");
 
                             let widthClasses;
-                            const isPaused =
-                              msg.content === "⏸ Paused" ||
-                              msg.content === "Command terminated";
+                            const isStopped =
+                              msg.content === "⏹ Stopped" ||
+                              msg.content === "Command stopped";
 
                             if (isUser) {
                               widthClasses = "max-w-[80%]";
                             } else if (isSpecialAI) {
                               widthClasses = "max-w-[80%]";
-                            } else if (isPaused) {
-                              widthClasses = "w-auto max-w-max";
+                            } else if (isStopped) {
+                              // readable, but not as wide as viz
+                              widthClasses = "max-w-[70%]";
                             } else if (panel.isMaximized) {
                               widthClasses = "w-[85%]";
                             } else if (isViz) {
@@ -1832,11 +1845,12 @@ const ViewDashboard = () => {
                                 {msg.content === "AI is thinking..." && (
                                   <button
                                     type="button"
-                                    onClick={handlePauseThinking}
+                                    // onClick={handlePauseThinking}
+                                    onClick={handleStopThinking}
                                     className="self-center p-1.5 rounded-full hover:bg-gray-200 text-gray-700 ml-4"
-                                    title="Pause"
+                                    title="Stop"
                                   >
-                                    <IconPlayerPause size={18} />
+                                    <IconPlayerStop size={18} />
                                   </button>
                                 )}
 
@@ -2009,8 +2023,8 @@ const ViewDashboard = () => {
                                         key={idx}
                                         onClick={() => handleSuggestedClick(q)}
                                         className={`mt-2 flex  items-center justify-between bg-white/80 hover:bg-white backdrop-blur-sm rounded-lg px-3.5 py-2.5 cursor-pointer transition-all duration-200 group border border-indigo-100 hover:border-indigo-200 hover:shadow-md inset-0 bg-gradient-to-r from-blue-50 to-purple-50 opacity-90 ${panel.isMaximized
-                                            ? "min-w-max max-w-[90%] flex-shrink-0"
-                                            : "w-full"
+                                          ? "min-w-max max-w-[90%] flex-shrink-0"
+                                          : "w-full"
                                           }`}
                                       >
                                         <span className="text-xs text-gray-700 break-normal mr-3 line-clamp-2 ">
@@ -2148,6 +2162,7 @@ const ViewDashboard = () => {
           <div
             className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity z-[9998]"
             aria-hidden="true"
+            onClick={(e) => { e.stopPropagation(); setTableInfoModalOpen(false); }} // close modal only
           />
           <div className="fixed inset-0 z-[9999] w-screen overflow-y-auto">
             <div className="flex min-h-full items-center justify-center p-4 text-center sm:items-center sm:p-0">
@@ -2174,14 +2189,14 @@ const ViewDashboard = () => {
                   </div>
 
                   {/* Tabs section - Dynamic table names with working onClick */}
-                  <div className="flex overflow-x-auto overflow-y-hidden border-b border-gray-200 whitespace-nowrap dark:border-gray-700">
+                  <div className="flex overflow-x-auto overflow-y-hidden border-b border-gray-200 whitespace-nowrap ">
                     {tableInfo &&
                       Object.keys(tableInfo).map((tableName) => (
                         <button
                           key={tableName}
                           className={`inline-flex items-center h-10 px-4 -mb-px text-sm text-center ${activeTable === tableName
-                              ? "text-blue-600 bg-transparent border-b-2 border-blue-500 dark:border-blue-400 dark:text-blue-300"
-                              : "text-gray-700 bg-transparent border-b-2 border-transparent dark:text-white hover:border-gray-400"
+                            ? "text-blue-600 bg-transparent border-b-2 border-blue-500 "
+                            : "text-gray-700 bg-transparent border-b-2 border-transparent hover:border-gray-400"
                             } sm:text-base whitespace-nowrap cursor-pointer focus:outline-none transition-colors`}
                           onClick={() => handleTabSwitch(tableName)}
                         >
@@ -2278,8 +2293,8 @@ const ViewDashboard = () => {
                                   <td
                                     key={colIndex}
                                     className={`px-6 py-4 whitespace-nowrap text-sm ${colIndex === 0
-                                        ? "font-medium text-gray-900"
-                                        : "text-gray-700"
+                                      ? "font-medium text-gray-900"
+                                      : "text-gray-700"
                                       }`}
                                   >
                                     {row[key] === null ? (

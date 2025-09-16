@@ -335,6 +335,14 @@ export default function VisualizationComponent({
         return () => document.removeEventListener("mousedown", handler);
     }, []);
 
+
+    // keep isFullScreen in sync even when user hits ESC
+    useEffect(() => {
+        const onFs = () => setIsFullScreen(Boolean(document.fullscreenElement));
+        document.addEventListener('fullscreenchange', onFs);
+        return () => document.removeEventListener('fullscreenchange', onFs);
+    }, []);
+
     /* 4. DataGrid memo ---------------------------------------------------- */
 
 
@@ -403,7 +411,7 @@ export default function VisualizationComponent({
 
                         // Handle percentage values (with % format)
                         if (columnFormat === "%") {
-                            return `${(numValue).toFixed(2)}%`; // Ensuring correct percentage format with two decimals
+                            return formatValue(numValue, "%", /*abbrev*/ false);
                         }
 
                         // Regular number formatting: Apply standard formatting
@@ -824,7 +832,9 @@ export default function VisualizationComponent({
                 const echartsSeries = legendCats.map((lg, idx) => ({
                     name: lg,
                     type: 'bar',
-                    yAxisIndex: mixedScales && idx > 0 ? 1 : 0,
+                    // yAxisIndex: mixedScales && idx > 0 ? 1 : 0,
+                    // until multi-axis is implemented for grouped bars, pin to 0
+                    yAxisIndex: 0,
                     format: raw[0].format,
                     data: axisCats.map(cat =>
                         variant === 'A'
@@ -913,7 +923,8 @@ export default function VisualizationComponent({
                 const echartsSeries = legendCats.map((lg, idx) => ({
                     name: lg,
                     type: 'bar',
-                    xAxisIndex: mixedScales && idx > 0 ? 1 : 0,
+                    // xAxisIndex: mixedScales && idx > 0 ? 1 : 0,
+                    xAxisIndex: 0,
                     format: raw[0].format,
                     data: axisCats.map(cat =>
                         variant === 'A'
@@ -1852,7 +1863,8 @@ export default function VisualizationComponent({
         <div
             ref={fullScreenRef}
             key={uniqueKey}
-            className="bg-gray-50 rounded-lg p-3 shadow-sm w-full relative"
+            className={`bg-gray-50 rounded-lg p-3 shadow-sm w-full relative ${isFullScreen ? "overflow-auto" : ""}`}
+            style={isFullScreen ? { maxHeight: '100vh' } : undefined}
         >
             {/* ---- header controls ---- */}
             <div className="flex justify-between items-center mb-3">
@@ -1860,7 +1872,7 @@ export default function VisualizationComponent({
                 <div className="flex items-center space-x-2">
                     {/* export */}
                     {/* <Tooltip title={isSavedQuery ? "Saved" : "Save Query"}> */}
-                    <Tooltip title={isSaved  ? "Saved" : "Save Query"}>
+                    <Tooltip title={isSaved ? "Saved" : "Save Query"}>
                         <button
                             // onClick={saveQuery} // Trigger the saveQuery function on click
                             // // className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
@@ -1880,7 +1892,7 @@ export default function VisualizationComponent({
                                 <div className="flex items-center">
                                     <span>Saving...</span>
                                 </div>
-                            // ) : isSavedQuery ? (
+                                // ) : isSavedQuery ? (
                             ) : isSaved ? (
                                 <div className="flex items-center gap-1">
                                     <IconCheck size={16} />
@@ -1950,25 +1962,7 @@ export default function VisualizationComponent({
             </div>
 
             {/* ---- Table ---- */}
-            {/* <div className="bg-white border shadow-sm rounded mb-6">
-        <StripedDataGrid
-            rows={rowsDG}
-            columns={columnsDG}
-            initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
-            pageSizeOptions={[5, 10, 25, 50]}
-            autoHeight
-            disableSelectionOnClick
-            disableRowSelectionOnClick
-            rowHeight={40}
-            columnHeaderHeight={48}
-            components={{ Toolbar: GridToolbar }}
-            componentsProps={{
-                toolbar: { showQuickFilter: true, quickFilterProps: { debounceMs: 500 } },
-            }}
-            getRowClassName={(p) => (p.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd")}
-            sx={{ "& .MuiDataGrid-cell:focus": { outline: "none" } }}
-        />
-    </div> */}
+
 
             {/* ---- Table / Empty State ---- */}
             {isEmptyAsk ? (
@@ -1985,21 +1979,28 @@ export default function VisualizationComponent({
                     <StripedDataGrid
                         rows={rowsDG}
                         columns={columnsDG}
-                        initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
-                        pageSizeOptions={[5, 10, 25, 50]}
-                        autoHeight
+
+                        pagination
+                        pageSizeOptions={[25, 50, 100]}
+                        initialState={{ pagination: { paginationModel: { page: 0, pageSize: 25 } } }}
                         disableSelectionOnClick
                         disableRowSelectionOnClick
                         rowHeight={40}
                         columnHeaderHeight={48}
-                        components={{ Toolbar: GridToolbar }}
-                        componentsProps={{
-                            toolbar: { showQuickFilter: true, quickFilterProps: { debounceMs: 500 } },
+                        autoHeight
+                        sx={{
+                            border: 'none',
+                            '& .MuiDataGrid-main': { minHeight: 0 },
+                            '& .MuiDataGrid-virtualScroller': { overflowY: 'auto', overflowX: 'auto' },
+                            '& .MuiDataGrid-columnHeaders': { backgroundColor: '#e5e7eb', borderBottom: '1px solid #d1d5db' },
+                            '& .MuiDataGrid-columnHeaderTitle': { fontWeight: 700, color: '#111827' },
+                            '& .MuiDataGrid-cell': { borderBottom: '1px solid #f1f5f9', fontSize: '0.775rem' },
+                            '& .MuiDataGrid-row:hover': { backgroundColor: '#f8fafc' },
+                            '& .MuiDataGrid-columnSeparator': { display: 'none' },
+                            '& .MuiDataGrid-footerContainer': { borderTop: '1px solid #e5e7eb', backgroundColor: '#fafafa' },
                         }}
-                        getRowClassName={(p) =>
-                            p.indexRelativeToCurrentPage % 2 === 0 ? "even" : "odd"
-                        }
-                        sx={{ "& .MuiDataGrid-cell:focus": { outline: "none" } }}
+
+
                     />
                 </div>
             )}

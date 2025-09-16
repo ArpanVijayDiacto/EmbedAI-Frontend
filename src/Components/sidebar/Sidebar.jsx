@@ -224,31 +224,7 @@
     }, []);
 
 
-    //───────────────────── Fetch dashboards (sidebar) ───────────
-    // const loadDashboards = () => {
-    //   axios
-    //     .get(`${baseURL}/getDashboardsById`)
-    //     .then((res) => {
-    //       const opts = res.data.dashboards.map((d) => ({
-    //         label: d.dashboard_name,
-    //         icon:
-    //           d.dashboard_platform_flag === 1
-    //             ? powerbiLogo
-    //             : d.dashboard_platform_flag === 0
-    //               ? domoLogo
-    //               : d.dashboard_platform_flag === 2
-    //                 ? tableauLogo
-    //                 : LuLayoutDashboard,
-    //         dashboardOwner: `${d.first_name} ${d.last_name}`,
-    //         value: d.id ?? d.dashboard_id,
-    //         key: d.dashboard_platform_flag,
-    //       }));
-    //       setSecondarySidebarContent((prev) => ({ ...prev, dashboard: opts }));
-    //     })
-    //     .catch(() => {
-    //       /* ignore */
-    //     });
-    // };
+
 
     const loadDashboards = () => {
   axios
@@ -407,51 +383,102 @@
       getUserImage();
     }, []);
 
-    useEffect(() => {
-      const path = locationName.pathname.toLowerCase();
-      if (path.startsWith("/dashboard/settings")) {
-        setActiveTab("settings");
-        const map = {
-          "/dashboard/settings/branding": "Branding",
-          "/dashboard/settings/configure": "Configure",
-          "/dashboard/settings/manage-users": "Manage Users",
-          "/dashboard/settings/manage-groups": "Manage Groups",
-          "/dashboard/settings/add-assets": "Add Assets",
-          "/dashboard/settings/smtp-setup": "SMTP Setup",
-        };
-        const match = Object.entries(map).find(([route]) =>
-          path.startsWith(route)
-        );
-        setActiveSubTab(match ? match[1] : "");
-      }
-      // else if (path.startsWith("/dashboard/view-dashboard")) {
-      else if (path === "/dashboard/user-assets") {
-        // Users landing page: show 'Assets' as the selected secondary item
-        setActiveTab("dashboard");
-        setActiveSubTab("Assets");
-      } else if (path.startsWith("/dashboard/view-dashboard")) {
-        setActiveTab("dashboard");
-        setActiveSubTab(path.split("/").slice(2, 5).join("/"));
-      } else if (path === "/dashboard/about") {
-        setActiveTab("about");
-        setActiveSubTab("About");
-      } else if (path === "/dashboard/orgs") {
-        setActiveTab("manage");
-        setActiveSubTab("Manage Organisations");
-      } else if (path === "/dashboard/view-analytics-dashboard") {
-        setActiveTab("analytics");
-        setActiveSubTab("Analytics Dashboard");
-      } else if (path.startsWith("/dashboard/interact")) {
-        setActiveTab("settings");
-        setActiveSubTab("");
-        setIsSecondarySidebarOpen(false);
-      } else {
-        setActiveTab("dashboard");
-        setActiveSubTab("");
-      }
-    }, [locationName.pathname, userId, groupId, id, dashboardPlatform]);
+    // useEffect(() => {
+    //   const path = locationName.pathname.toLowerCase();
+    //   if (path.startsWith("/dashboard/settings")) {
+    //     setActiveTab("settings");
+    //     const map = {
+    //       "/dashboard/settings/branding": "Branding",
+    //       "/dashboard/settings/configure": "Configure",
+    //       "/dashboard/settings/manage-users": "Manage Users",
+    //       "/dashboard/settings/manage-groups": "Manage Groups",
+    //       "/dashboard/settings/add-assets": "Add Assets",
+    //       "/dashboard/settings/smtp-setup": "SMTP Setup",
+    //     };
+    //     const match = Object.entries(map).find(([route]) =>
+    //       path.startsWith(route)
+    //     );
+    //     setActiveSubTab(match ? match[1] : "");
+    //   }
+    //   // else if (path.startsWith("/dashboard/view-dashboard")) {
+    //   else if (path === "/dashboard/user-assets") {
+    //     // Users landing page: show 'Assets' as the selected secondary item
+    //     setActiveTab("dashboard");
+    //     setActiveSubTab("Assets");
+    //   } else if (path.startsWith("/dashboard/view-dashboard")) {
+    //     setActiveTab("dashboard");
+    //     setActiveSubTab(path.split("/").slice(2, 5).join("/"));
+    //   } else if (path === "/dashboard/about") {
+    //     setActiveTab("about");
+    //     setActiveSubTab("About");
+    //   } else if (path === "/dashboard/orgs") {
+    //     setActiveTab("manage");
+    //     setActiveSubTab("Manage Organisations");
+    //   } else if (path === "/dashboard/view-analytics-dashboard") {
+    //     setActiveTab("analytics");
+    //     setActiveSubTab("Analytics Dashboard");
+    //   } else if (path.startsWith("/dashboard/interact")) {
+    //     setActiveTab("settings");
+    //     setActiveSubTab("");
+    //     setIsSecondarySidebarOpen(false);
+    //   } else {
+    //     setActiveTab("dashboard");
+    //     setActiveSubTab("");
+    //   }
+    // }, [locationName.pathname, userId, groupId, id, dashboardPlatform]);
 
     //───────────────────── Logout helpers ───────────────────────
+
+  useEffect(() => {
+  const path = locationName.pathname.toLowerCase();
+  if (path.startsWith("/dashboard/settings")) {
+    setActiveTab("settings");
+    const map = {
+      "/dashboard/settings/branding": "Branding",
+      "/dashboard/settings/configure": "Configure",
+      "/dashboard/settings/manage-users": "Manage Users",
+      "/dashboard/settings/manage-groups": "Manage Groups",
+      "/dashboard/settings/add-assets": "Add Assets",
+      "/dashboard/settings/smtp-setup": "SMTP Setup",
+    };
+    const match = Object.entries(map).find(([route]) =>
+      path.startsWith(route)
+    );
+    setActiveSubTab(match ? match[1] : "");
+  } else if (path === "/dashboard/user-assets") {
+    // Users landing page: show 'Assets' as the selected secondary item
+    setActiveTab("dashboard");
+    setActiveSubTab("Assets");
+  } else if (path.startsWith("/dashboard/view-dashboard")) {
+    setActiveTab("dashboard");
+    setActiveSubTab(path.split("/").slice(2, 5).join("/"));
+  } else if (path === "/dashboard/about") {
+    setActiveTab("about");
+    setActiveSubTab("About");
+  } else if (path === "/dashboard/orgs") {
+    setActiveTab("manage");
+    setActiveSubTab("Manage Organisations");
+  } else if (path === "/dashboard/view-analytics-dashboard") {
+    setActiveTab("analytics");
+    setActiveSubTab("Analytics Dashboard");
+  } else if (path.startsWith("/dashboard/interact")) {
+    // For users on interact route, show dashboard tab with Assets active
+    if (currentRole === ROLES.USER) {
+      setActiveTab("dashboard");
+      setActiveSubTab("Assets");
+      setIsSecondarySidebarOpen(true); // Keep sidebar open instead of closing it
+    } else {
+      // For non-users, keep the original behavior
+      setActiveTab("settings");
+      setActiveSubTab("");
+      setIsSecondarySidebarOpen(false);
+    }
+  } else {
+    setActiveTab("dashboard");
+    setActiveSubTab("");
+  }
+}, [locationName.pathname, userId, groupId, id, dashboardPlatform, currentRole]); // Added currentRole to dependencies
+
     const signOut = () => {
       axios
         .post(`${baseURL}/logEvent`, {
@@ -599,7 +626,7 @@
 
               {/* <nav className="mt-5 -mx-3 space-y-3">
                 {secondarySidebarContent[activeTab] */}
-              <nav className="mt-5 -mx-3 space-y-3">
+              {/* <nav className="mt-5 -mx-3 space-y-3">
                 {(
                   // For users on /dashboard/user-assets, show a single 'Assets' item
                   activeTab === "dashboard" &&
@@ -626,7 +653,37 @@
                       selectedColor={selectedColor}
                     />
                   ))}
-              </nav>
+              </nav> */}
+
+              <nav className="mt-5 -mx-3 space-y-3">
+  {(
+    // For users on /dashboard/user-assets OR /dashboard/interact, show a single 'Assets' item
+    activeTab === "dashboard" &&
+      currentRole === ROLES.USER &&
+      (locationName.pathname.toLowerCase() === "/dashboard/user-assets" ||
+       locationName.pathname.toLowerCase().startsWith("/dashboard/interact"))
+      ? [{ label: "Assets", icon: MdOutlineDashboardCustomize, description: "Your assigned assets." }]
+      : secondarySidebarContent[activeTab]
+  )
+    .filter(
+      (item) =>
+        item.label
+          ?.toLowerCase()
+          .includes(debouncedSearchText.toLowerCase()) ||
+        item.description
+          ?.toLowerCase()
+          .includes(debouncedSearchText.toLowerCase())
+    )
+    .map((item, idx) => (
+      <SidebarItem
+        key={idx}
+        activeTab={activeTab}
+        activeSubTab={activeSubTab}
+        item={item}
+        selectedColor={selectedColor}
+      />
+    ))}
+</nav>
             </>
           )}
         </div>
