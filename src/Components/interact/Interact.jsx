@@ -7,7 +7,7 @@ import {
     IconMicrophone,
     IconMicrophoneOff,
     IconX,
-    IconPlayerPause,
+    IconPlayerStop,
 } from "@tabler/icons-react";
 
 import { FiRefreshCw, FiEdit2, FiCheck, FiX } from "react-icons/fi";
@@ -201,6 +201,11 @@ const Interact = () => {
     const registerController = (ctrl) => {
         askControllersRef.current.push(ctrl);
     };
+
+    const deregisterController = (ctrl) => {
+        askControllersRef.current = askControllersRef.current.filter((c) => c !== ctrl);
+    };
+
     const clearControllers = () => {
         askControllersRef.current.forEach((c) => {
             try {
@@ -210,9 +215,12 @@ const Interact = () => {
         askControllersRef.current = [];
     };
 
-    const handlePauseThinking = () => {
+    const handleStopThinking = () => {
+        // mark as user-terminated and abort all inflight controllers
+        wasTerminatedRef.current = true;
         clearControllers();
         setIsLoadingResponse(false);
+        setChartLoadingId(null);
 
         const thinkingId = currentThinkingIdRef.current;
         if (!thinkingId) return;
@@ -223,9 +231,7 @@ const Interact = () => {
                     ? {
                         ...m,
                         thinking: false,
-                        text: wasTerminatedRef.current
-                            ? "Command terminated"
-                            : "⏸ Paused",
+                        text: "⏹ Stopped",
                     }
                     : m
             )
@@ -275,6 +281,7 @@ const Interact = () => {
         setChatMessages([]);
         setRecommendedQuestions([]);
         setShowRecommendedQuestions(true);
+        setChatHistory([]); // clear stale saved queries immediately
 
         if (type === "platform") {
             setSelectedPlatform(option);
@@ -360,7 +367,7 @@ const Interact = () => {
             setSwitchModal({ type: "table", option });
         }
 
-        getChatHistory({ assetId: assetIdParam });
+        getChatHistory({ assetId: assetIdParam }); // now works (signature normalized)
     };
 
     /* mount */
@@ -515,6 +522,10 @@ const Interact = () => {
             },
         ]);
 
+        // track which bubble is cancellable right now
+        currentThinkingIdRef.current = thinkingId;
+        wasTerminatedRef.current = false;
+
         setMessage("");
         setShowRecommendedQuestions(false);
         setIsLoadingResponse(true);
@@ -543,8 +554,11 @@ const Interact = () => {
             payload.question = questionContent; // NL question
         }
 
+
+        const askCtrl = new AbortController();
+        registerController(askCtrl);
         try {
-            const { data: ask } = await axios.post(endpoint, payload);
+            const { data: ask } = await axios.post(endpoint, payload, { signal: askCtrl.signal });
 
             const tableData = ask.result?.columns
                 ? ask.result
@@ -638,7 +652,14 @@ const Interact = () => {
                 setChartLoadingId(null);
             }
             // fetchRecommendedQuestions();
+            // } catch (err) {
         } catch (err) {
+            // If user hit Stop, axios will throw a cancel error; do not turn it into an error bubble.
+            // If user hit Stop, short-circuit no matter what interceptors did to the error
+            if (askCtrl.signal.aborted || wasTerminatedRef.current) return;
+            // (fallback: also ignore standard axios cancel signatures)
+            if (err?.code === "ERR_CANCELED" || err?.name === "CanceledError" || err?.name === "AbortError") return;
+
             console.error(err);
             setChatMessages((prev) =>
                 prev.map((m) =>
@@ -653,8 +674,13 @@ const Interact = () => {
                         : m
                 )
             );
+            // } finally {
+            //     setIsLoadingResponse(false);
+            // }
         } finally {
+            deregisterController(askCtrl);
             setIsLoadingResponse(false);
+            currentThinkingIdRef.current = null;
         }
     };
 
@@ -922,7 +948,10 @@ const Interact = () => {
     // };
 
     // keeps your existing call style; now can accept assetId or dashboardId
-    const getChatHistory = async (assetId) => {
+    const getChatHistory = async (arg) => {
+        // allow both: getChatHistory('123')  or  getChatHistory({ assetId: '123', dashboardId: '...' })
+        const assetId =
+            typeof arg === "object" && arg !== null ? arg.assetId : arg;
         try {
             const params = { userId: decoded?.adminId };
             if (assetId != null && assetId !== "") params.assetId = assetId;
@@ -930,11 +959,25 @@ const Interact = () => {
             //     params.dashboardId = dashboardId;
 
             const { data } = await axios.get(`${baseURL}/getChatHistory`, { params });
-            setChatHistory(data.rows || []);
+            // be tolerant to either shape from BE
+            setChatHistory(data.rows || data.history || []);
         } catch (err) {
             console.error("Error fetching chat history:", err);
         }
     };
+    // const getChatHistory = async (assetId) => {
+    //     try {
+    //         const params = { userId: decoded?.adminId };
+    //         if (assetId != null && assetId !== "") params.assetId = assetId;
+    //         // if (dashboardId != null && dashboardId !== "")
+    //         //     params.dashboardId = dashboardId;
+
+    //         const { data } = await axios.get(`${baseURL}/getChatHistory`, { params });
+    //         setChatHistory(data.rows || []);
+    //     } catch (err) {
+    //         console.error("Error fetching chat history:", err);
+    //     }
+    // };
 
     // ⬇️ Delete a single saved query
     const deleteChat = async (historyId) => {
@@ -957,10 +1000,10 @@ const Interact = () => {
 
     // ⬇️ When the drawer first opens, load once
     useEffect(() => {
-        if (showHistory && chatHistory.length === 0) {
-            getChatHistory(selectedAsset.value); // pass current assetId
+        if (showHistory && selectedAsset?.value) {
+            getChatHistory({ assetId: selectedAsset.value });
         }
-    }, [showHistory]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [showHistory, selectedAsset?.value]);
 
     /* Speech-to-Text (unchanged, slight tidy) */
     const handleVoiceInput = () => {
@@ -1039,7 +1082,15 @@ const Interact = () => {
     }, [tableInfo]); // eslint-disable-line
 
     const handleSubmit = (e) => sendMessage(e);
-    const handleRecommendedQuestionClick = (q) => sendMessage({}, false, q);
+    // const handleRecommendedQuestionClick = (q) => sendMessage({}, false, q);
+
+    const handleRecommendedQuestionClick = (q) => {
+        // Close the suggestions panel when a suggestion is executed
+        setSuggestionsCollapsed(true);
+        // (optional) also hide the hero suggestions section immediately
+        setShowRecommendedQuestions(false);
+        sendMessage({}, false, q);
+    };
 
     /* ─────────────────────────── Render ─────────────────────────── */
     return (
@@ -1110,7 +1161,7 @@ const Interact = () => {
                             <span>{showHistory ? "Saved Queries" : "Saved Queries"}</span>
                         </button>
                     </div>
-                </div> 
+                </div>
 
                 {/* Chat / Recommended Prompts */}
                 <div className="flex-1 overflow-y-auto bg-white my-4 flex flex-col">
@@ -1158,16 +1209,19 @@ const Interact = () => {
                                 const isUser = msg.type === "user";
                                 const isViz = !!msg.data;
                                 const isThinking = msg.thinking;
-                                const isPaused =
-                                    msg.text === "⏸ Paused" || msg.text === "Command terminated";
+                                const isStopped =
+                                    msg.text === "⏹ Stopped" || msg.text === "Command stopped";
 
                                 // width classes — preserve your original vibe; special-case paused text
                                 let widthClasses;
                                 if (isUser) {
                                     widthClasses = "max-w-[80%]";
-                                } else if (isPaused) {
-                                    widthClasses = "w-auto max-w-max";
-                                } else if (isViz) {
+                                }
+                                else if (isStopped) {
+                                    // keep it readable and not full viz width
+                                    widthClasses = "max-w-[70%]";
+                                }
+                                else if (isViz) {
                                     widthClasses = "min-w-[85%] max-w-[95%]";
                                 } else {
                                     widthClasses = "max-w-[95%]";
@@ -1229,7 +1283,7 @@ const Interact = () => {
                                                     AI is thinking...
                                                 </div>
                                             ) : (
-                                                <p>{msg.text}</p>
+                                                <p className="whitespace-pre-wrap break-words">{msg.text}</p>
                                             )}
                                         </div>
 
@@ -1237,11 +1291,11 @@ const Interact = () => {
                                         {isThinking && (
                                             <button
                                                 type="button"
-                                                onClick={handlePauseThinking}
+                                                onClick={handleStopThinking}
                                                 className="self-center p-1.5 rounded-full hover:bg-gray-200 text-gray-700 ml-4"
-                                                title="Pause"
+                                                title="Stop"
                                             >
-                                                <IconPlayerPause size={18} />
+                                                <IconPlayerStop size={18} />
                                             </button>
                                         )}
 
@@ -1425,14 +1479,14 @@ const Interact = () => {
                                     </div>
 
                                     {/* Tabs */}
-                                    <div className="flex overflow-x-auto overflow-y-hidden border-b border-gray-200 whitespace-nowrap dark:border-gray-700">
+                                    <div className="flex overflow-x-auto overflow-y-hidden border-b border-gray-200 whitespace-nowrap">
                                         {tableInfo &&
                                             Object.keys(tableInfo).map((tableName) => (
                                                 <button
                                                     key={tableName}
                                                     className={`inline-flex items-center h-10 px-4 -mb-px text-sm text-center ${activeTable === tableName
-                                                        ? "text-blue-600 bg-transparent border-b-2 border-blue-500 dark:border-blue-400 dark:text-blue-300"
-                                                        : "text-gray-700 bg-transparent border-b-2 border-transparent dark:text-white hover:border-gray-400"
+                                                        ? "text-blue-600 bg-transparent border-b-2 border-blue-500 "
+                                                        : "text-gray-700 bg-transparent border-b-2 border-transparent  hover:border-gray-400"
                                                         } sm:text-base whitespace-nowrap cursor-pointer focus:outline-none transition-colors`}
                                                     onClick={() => handleTabClick(tableName)}
                                                 >
