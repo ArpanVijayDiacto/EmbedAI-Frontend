@@ -173,13 +173,15 @@ const ViewDashboard = () => {
   };
 
   const deregisterController = (ctrl) => {
-    askControllersRef.current = askControllersRef.current.filter((c) => c !== ctrl);
+    askControllersRef.current = askControllersRef.current.filter(
+      (c) => c !== ctrl
+    );
   };
   const clearControllers = () => {
     askControllersRef.current.forEach((c) => {
       try {
         c.abort();
-      } catch { }
+      } catch {}
     });
     askControllersRef.current = [];
   };
@@ -247,9 +249,6 @@ const ViewDashboard = () => {
 
     fetchAssetId();
   }, [id]);
-
-
-
 
   useEffect(() => {
     if (!id) return; // safety
@@ -392,9 +391,7 @@ const ViewDashboard = () => {
     if (!thinkingId) return;
     setMessages((prev) =>
       prev.map((m) =>
-        m.id === thinkingId
-          ? { ...m, content: "⏹ Stopped" }
-          : m
+        m.id === thinkingId ? { ...m, content: "⏹ Stopped" } : m
       )
     );
     currentThinkingIdRef.current = null;
@@ -702,11 +699,10 @@ const ViewDashboard = () => {
   /* --------------- chat helpers --------------- */
   // ---- AI result guards ----
 
-
   const handleSuggestedClick = (q) => {
     // Directly call sendMessage with the question text
     // Pass a fake event or a dummy event with preventDefault since sendMessage expects event as first param
-    sendMessage({ preventDefault: () => { } }, q);
+    sendMessage({ preventDefault: () => {} }, q);
   };
 
   const handleCopyQuestion = (e, q) => {
@@ -751,8 +747,6 @@ const ViewDashboard = () => {
     setIsLoadingPrompts(true);
 
     try {
-
-
       /* ❃  Call it */
       const { data } = await axios.get(
         `${baseURL}/v1/ai/api/recommended-questions/${assetId}`,
@@ -889,8 +883,6 @@ const ViewDashboard = () => {
     setAiIsThinking(true);
 
     try {
-
-
       /* Route to correct /ask endpoint */
       let endpoint;
       if (platform === "Excel")
@@ -927,18 +919,18 @@ const ViewDashboard = () => {
         prev.map((msg) =>
           msg.id === thinkingMsgId
             ? {
-              role: "ai",
-              id: thinkingMsgId,
-              content: "",
-              data: {
-                domoResult: domoRes.result,
-                query: domoRes.query,
-                question: questionContent,
-                // ★ NEW: always overwrite empty-state flags
-                noData: Boolean(domoRes.noData),
-                backendReason: domoRes.messageKey || null,
-              },
-            }
+                role: "ai",
+                id: thinkingMsgId,
+                content: "",
+                data: {
+                  domoResult: domoRes.result,
+                  query: domoRes.query,
+                  question: questionContent,
+                  // ★ NEW: always overwrite empty-state flags
+                  noData: Boolean(domoRes.noData),
+                  backendReason: domoRes.messageKey || null,
+                },
+              }
             : msg
         )
       );
@@ -953,16 +945,16 @@ const ViewDashboard = () => {
           prev.map((msg) =>
             msg.id === thinkingMsgId
               ? {
-                ...msg,
-                content:
-                  "No data available. Try a different question or adjust filters.",
-                data: {
-                  ...msg.data,
-                  insights: [],
-                  chart_types: [],
-                  chart_type_mappings: [],
-                },
-              }
+                  ...msg,
+                  content:
+                    "No data available. Try a different question or adjust filters.",
+                  data: {
+                    ...msg.data,
+                    insights: [],
+                    chart_types: [],
+                    chart_type_mappings: [],
+                  },
+                }
               : msg
           )
         );
@@ -1007,12 +999,12 @@ const ViewDashboard = () => {
                 prev.map((msg) =>
                   msg.id === thinkingMsgId
                     ? {
-                      ...msg,
-                      data: {
-                        ...msg.data,
-                        insights: data.insights || [],
-                      },
-                    }
+                        ...msg,
+                        data: {
+                          ...msg.data,
+                          insights: data.insights || [],
+                        },
+                      }
                     : msg
                 )
               );
@@ -1028,31 +1020,31 @@ const ViewDashboard = () => {
         if (featureObject["AI Flow"]["Charts"]) {
           const chartsPromise = singleCell
             ? Promise.resolve({
-              data: {
-                chart_types: [],
-                chart_type_mappings: [],
-                noVisual: true,
-                reason: "single_cell",
-              },
-            })
-            : (() => {
-              const chartsCtrl = new AbortController();
-              registerController(chartsCtrl);
-
-              return axios.post(
-                `${baseURL}/getCharts`,
-                {
-                  userDetails: { adminId: decoded?.adminId },
-                  question: questionContent,
-                  assetIdArray: domoRes.assetIds || [],
-                  platform: domoRes.platform,
-                  responseData: domoRes.result,
-                  prompt_tokens: domoRes.prompt_tokens || 0,
-                  completion_tokens: domoRes.completion_tokens || 0,
+                data: {
+                  chart_types: [],
+                  chart_type_mappings: [],
+                  noVisual: true,
+                  reason: "single_cell",
                 },
-                { signal: chartsCtrl.signal }
-              );
-            })();
+              })
+            : (() => {
+                const chartsCtrl = new AbortController();
+                registerController(chartsCtrl);
+
+                return axios.post(
+                  `${baseURL}/getCharts`,
+                  {
+                    userDetails: { adminId: decoded?.adminId },
+                    question: questionContent,
+                    assetIdArray: domoRes.assetIds || [],
+                    platform: domoRes.platform,
+                    responseData: domoRes.result,
+                    prompt_tokens: domoRes.prompt_tokens || 0,
+                    completion_tokens: domoRes.completion_tokens || 0,
+                  },
+                  { signal: chartsCtrl.signal }
+                );
+              })();
 
           chartsPromise
             .then(({ data }) => {
@@ -1060,17 +1052,17 @@ const ViewDashboard = () => {
                 prev.map((msg) =>
                   msg.id === thinkingMsgId
                     ? {
-                      ...msg,
-                      data: {
-                        ...msg.data,
-                        chart_types: data.noVisual
-                          ? []
-                          : data.chart_types || [],
-                        chart_type_mappings: data.noVisual
-                          ? []
-                          : data.chart_type_mappings || [],
-                      },
-                    }
+                        ...msg,
+                        data: {
+                          ...msg.data,
+                          chart_types: data.noVisual
+                            ? []
+                            : data.chart_types || [],
+                          chart_type_mappings: data.noVisual
+                            ? []
+                            : data.chart_type_mappings || [],
+                        },
+                      }
                     : msg
                 )
               );
@@ -1089,7 +1081,12 @@ const ViewDashboard = () => {
       }
     } catch (err) {
       // If user hit Stop, or interceptor mutated the cancel error, just exit.
-      if (wasTerminatedRef.current || err?.name === "AbortError" || err?.code === "ERR_CANCELED" || err?.name === "CanceledError") {
+      if (
+        wasTerminatedRef.current ||
+        err?.name === "AbortError" ||
+        err?.code === "ERR_CANCELED" ||
+        err?.name === "CanceledError"
+      ) {
         return;
       }
       console.error(err);
@@ -1098,12 +1095,12 @@ const ViewDashboard = () => {
         prev.map((msg) =>
           msg.id === thinkingMsgId
             ? {
-              role: "error",
-              id: thinkingMsgId,
-              content:
-                err?.response?.data?.message || "Something went wrong.",
-              question: questionContent,
-            }
+                role: "error",
+                id: thinkingMsgId,
+                content:
+                  err?.response?.data?.message || "Something went wrong.",
+                question: questionContent,
+              }
             : msg
         )
       );
@@ -1158,21 +1155,21 @@ const ViewDashboard = () => {
       prev.map((m) =>
         m.id === messageId
           ? {
-            ...m,
-            content: "", // keep it an AI card
-            data: {
-              ...m.data,
-              domoResult: null,
-              insights: [],
-              chart_types: [],
-              chart_type_mappings: [],
-              question: questionContent,
-              // ★ reset empty-state flags so bubble doesn't stay stuck
-              noData: false,
-              backendReason: null,
-              noVisual: false,
-            },
-          }
+              ...m,
+              content: "", // keep it an AI card
+              data: {
+                ...m.data,
+                domoResult: null,
+                insights: [],
+                chart_types: [],
+                chart_type_mappings: [],
+                question: questionContent,
+                // ★ reset empty-state flags so bubble doesn't stay stuck
+                noData: false,
+                backendReason: null,
+                noVisual: false,
+              },
+            }
           : m
       )
     );
@@ -1214,18 +1211,18 @@ const ViewDashboard = () => {
         prev.map((m) =>
           m.id === messageId
             ? {
-              ...m,
-              content: "",
-              data: {
-                ...m.data,
-                domoResult: domoRes.result,
-                query: domoRes.query,
-                question: questionContent,
-                noData: Boolean(domoRes.noData),
-                backendReason: domoRes.messageKey || domoRes.reason || null,
-                noVisual: Boolean(domoRes.noVisual),
-              },
-            }
+                ...m,
+                content: "",
+                data: {
+                  ...m.data,
+                  domoResult: domoRes.result,
+                  query: domoRes.query,
+                  question: questionContent,
+                  noData: Boolean(domoRes.noData),
+                  backendReason: domoRes.messageKey || domoRes.reason || null,
+                  noVisual: Boolean(domoRes.noVisual),
+                },
+              }
             : m
         )
       );
@@ -1239,14 +1236,14 @@ const ViewDashboard = () => {
           prev.map((m) =>
             m.id === messageId
               ? {
-                ...m,
-                data: {
-                  ...m.data,
-                  insights: [],
-                  chart_types: [],
-                  chart_type_mappings: [],
-                },
-              }
+                  ...m,
+                  data: {
+                    ...m.data,
+                    insights: [],
+                    chart_types: [],
+                    chart_type_mappings: [],
+                  },
+                }
               : m
           )
         );
@@ -1281,12 +1278,12 @@ const ViewDashboard = () => {
                 prev.map((msg) =>
                   msg.id === messageId
                     ? {
-                      ...msg,
-                      data: {
-                        ...msg.data,
-                        insights: data.insights || [],
-                      },
-                    }
+                        ...msg,
+                        data: {
+                          ...msg.data,
+                          insights: data.insights || [],
+                        },
+                      }
                     : msg
                 )
               );
@@ -1302,30 +1299,30 @@ const ViewDashboard = () => {
         if (featureObject["AI Flow"]["Charts"]) {
           const chartsPromise = singleCell
             ? Promise.resolve({
-              data: {
-                chart_types: [],
-                chart_type_mappings: [],
-                noVisual: true,
-                reason: "single_cell",
-              },
-            })
-            : (() => {
-              const chartsCtrl = new AbortController();
-              registerController(chartsCtrl);
-
-              return axios.post(
-                `${baseURL}/getCharts`,
-                {
-                  userDetails: { adminId: decoded?.adminId },
-                  dashboardId: id,
-                  question: questionContent,
-                  responseData: domoRes.result,
-                  prompt_tokens: domoRes.prompt_tokens || 0,
-                  completion_tokens: domoRes.completion_tokens || 0,
+                data: {
+                  chart_types: [],
+                  chart_type_mappings: [],
+                  noVisual: true,
+                  reason: "single_cell",
                 },
-                { signal: chartsCtrl.signal }
-              );
-            })();
+              })
+            : (() => {
+                const chartsCtrl = new AbortController();
+                registerController(chartsCtrl);
+
+                return axios.post(
+                  `${baseURL}/getCharts`,
+                  {
+                    userDetails: { adminId: decoded?.adminId },
+                    dashboardId: id,
+                    question: questionContent,
+                    responseData: domoRes.result,
+                    prompt_tokens: domoRes.prompt_tokens || 0,
+                    completion_tokens: domoRes.completion_tokens || 0,
+                  },
+                  { signal: chartsCtrl.signal }
+                );
+              })();
 
           chartsPromise
             .then(({ data }) => {
@@ -1333,17 +1330,17 @@ const ViewDashboard = () => {
                 prev.map((msg) =>
                   msg.id === messageId
                     ? {
-                      ...msg,
-                      data: {
-                        ...msg.data,
-                        chart_types: data.noVisual
-                          ? []
-                          : data.chart_types || [],
-                        chart_type_mappings: data.noVisual
-                          ? []
-                          : data.chart_type_mappings || [],
-                      },
-                    }
+                        ...msg,
+                        data: {
+                          ...msg.data,
+                          chart_types: data.noVisual
+                            ? []
+                            : data.chart_types || [],
+                          chart_type_mappings: data.noVisual
+                            ? []
+                            : data.chart_type_mappings || [],
+                        },
+                      }
                     : msg
                 )
               );
@@ -1367,12 +1364,12 @@ const ViewDashboard = () => {
         prev.map((m) =>
           m.id === messageId
             ? {
-              role: "error",
-              id: messageId,
-              content:
-                err?.response?.data?.message || "Something went wrong.",
-              question: target.data?.question || "",
-            }
+                role: "error",
+                id: messageId,
+                content:
+                  err?.response?.data?.message || "Something went wrong.",
+                question: target.data?.question || "",
+              }
             : m
         )
       );
@@ -1381,8 +1378,6 @@ const ViewDashboard = () => {
       fetchSuggestedQuestions();
     }
   };
-
-
 
   const handleSaveQuery = async (messageId, dataForCard) => {
     const sql = dataForCard?.query?.trim();
@@ -1434,12 +1429,12 @@ const ViewDashboard = () => {
     const [draft, setDraft] = React.useState(msg.question);
 
     /* --- helpers --- */
-    const retry = () => sendMessage({ preventDefault() { } }, msg.question); // silent “fake” event
+    const retry = () => sendMessage({ preventDefault() {} }, msg.question); // silent “fake” event
 
     const runEdited = () => {
       if (draft.trim()) {
         setIsEditing(false);
-        sendMessage({ preventDefault() { } }, draft);
+        sendMessage({ preventDefault() {} }, draft);
       }
     };
 
@@ -1520,12 +1515,12 @@ const ViewDashboard = () => {
   // Role-based navigation for your UI button
   const handleRoleNavigate = () => {
     if (role === 1) {
-      navigate('/dashboard/settings/add-assets');
+      navigate("/dashboard/settings/add-assets");
     } else if (role === 2) {
-      navigate('/dashboard/user-assets');
+      navigate("/dashboard/user-assets");
     } else {
       // fallback to original route if role is missing/unknown
-      navigate('/dashboard/settings/add-assets');
+      navigate("/dashboard/settings/add-assets");
     }
   };
 
@@ -1546,7 +1541,13 @@ const ViewDashboard = () => {
             </button>
             <div className="h-7 w-px bg-gray-300"></div>
             <div className="flex items-center space-x-2 text-gray-600 text-sm">
-              <span>{dashboardName || <span className="italic text-gray-400">Loading Dashboard Name</span>}</span>
+              <span>
+                {dashboardName || (
+                  <span className="italic text-gray-400">
+                    Loading Dashboard Name
+                  </span>
+                )}
+              </span>
             </div>
           </div>
 
@@ -1627,8 +1628,8 @@ const ViewDashboard = () => {
                     panel.isMaximized
                       ? { width: "100%", height: "100%" }
                       : panel.isMinimized
-                        ? { width: panel.last.width, height: HEADER_HEIGHT }
-                        : { width: panel.last.width, height: panel.last.height }
+                      ? { width: panel.last.width, height: HEADER_HEIGHT }
+                      : { width: panel.last.width, height: panel.last.height }
                   }
                   /* when minimised allow tiny height */
                   minWidth={panel.isMinimized ? 120 : 300}
@@ -1664,10 +1665,11 @@ const ViewDashboard = () => {
                       <div className="flex items-center space-x-1 border-r border-white/20 pr-3">
                         <button
                           type="button"
-                          className={`py-1.5 px-3 rounded-md text-xs font-medium border border-white/30 outline-none bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-all duration-200 ${!hasAskedQuestion
-                            ? "opacity-50 cursor-not-allowed"
-                            : "cursor-pointer"
-                            }`}
+                          className={`py-1.5 px-3 rounded-md text-xs font-medium border border-white/30 outline-none bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-all duration-200 ${
+                            !hasAskedQuestion
+                              ? "opacity-50 cursor-not-allowed"
+                              : "cursor-pointer"
+                          }`}
                           onClick={resetChat}
                           disabled={!hasAskedQuestion}
                         >
@@ -1682,7 +1684,11 @@ const ViewDashboard = () => {
                           </button>
                         </Tooltip>
                         <Tooltip
-                          title={showHistory ? "Hide Saved Queries" : "Show Saved Queries"}
+                          title={
+                            showHistory
+                              ? "Hide Saved Queries"
+                              : "Show Saved Queries"
+                          }
                         >
                           <button
                             className="p-2 text-white rounded-md hover:bg-white/20 transition-all duration-200"
@@ -1709,7 +1715,7 @@ const ViewDashboard = () => {
                         </button>
                       </Tooltip>
 
-                      <Tooltip
+                      {/* <Tooltip
                         title={panel.isMinimized ? "Restore" : "Minimize"}
                       >
                         <button
@@ -1717,6 +1723,20 @@ const ViewDashboard = () => {
                           className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200"
                         >
                           <FiMinus className="text-white w-5 h-5" />
+                        </button>
+                      </Tooltip> */}
+                      <Tooltip
+                        title={panel.isMinimized ? "Restore" : "Minimize"}
+                      >
+                        <button
+                          onClick={toggleMinimize}
+                          className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200"
+                        >
+                          {panel.isMinimized ? (
+                            <FiChevronUp className="text-white w-5 h-5" /> // restore
+                          ) : (
+                            <FiMinus className="text-white w-5 h-5" /> // minimize
+                          )}
                         </button>
                       </Tooltip>
 
@@ -1738,14 +1758,15 @@ const ViewDashboard = () => {
                         {/* ------------ main chat ------------ */}
                         <div
                           className={`p-4 overflow-y-auto transition-all duration-300
-                              ${historyFull
-                              ? "hidden w-0"
-                              : showHistory
-                                ? panel.isMaximized
-                                  ? "w-3/4"
-                                  : "w-1/2"
-                                : "w-full"
-                            }`}
+                              ${
+                                historyFull
+                                  ? "hidden w-0"
+                                  : showHistory
+                                  ? panel.isMaximized
+                                    ? "w-3/4"
+                                    : "w-1/2"
+                                  : "w-full"
+                              }`}
                         >
                           {messages.map((msg, i) => {
                             const isUser = msg.role === "user";
@@ -1780,8 +1801,9 @@ const ViewDashboard = () => {
                             return (
                               <div
                                 key={i}
-                                className={`mb-4 flex ${isUser ? "justify-end" : "justify-start"
-                                  }`}
+                                className={`mb-4 flex ${
+                                  isUser ? "justify-end" : "justify-start"
+                                }`}
                               >
                                 {/* AI avatar */}
                                 {!isUser && (
@@ -1798,12 +1820,13 @@ const ViewDashboard = () => {
                                 <div
                                   className={`
                               p-3 rounded-lg text-sm
-                              ${isUser
-                                      ? "bg-blue-500 text-white"
-                                      : isError
-                                        ? "bg-red-100 text-red-800"
-                                        : "bg-gray-100 text-gray-800"
-                                    }
+                              ${
+                                isUser
+                                  ? "bg-blue-500 text-white"
+                                  : isError
+                                  ? "bg-red-100 text-red-800"
+                                  : "bg-gray-100 text-gray-800"
+                              }
                               ${widthClasses}
                             `}
                                 >
@@ -1873,12 +1896,13 @@ const ViewDashboard = () => {
                         {showHistory && (
                           <div
                             className={`bg-gray-50 h-full flex flex-col z-10 transition-all
-                        ${historyFull
-                                ? "w-full"
-                                : historySide
-                                  ? "w-1/4 border-l"
-                                  : "w-full border-l"
-                              }`}
+                        ${
+                          historyFull
+                            ? "w-full"
+                            : historySide
+                            ? "w-1/4 border-l"
+                            : "w-full border-l"
+                        }`}
                           >
                             {/* ── fixed header ── */}
                             <div className="sticky top-0 bg-gray-100 border-b flex items-center px-3 py-2">
@@ -2022,10 +2046,11 @@ const ViewDashboard = () => {
                                       <div
                                         key={idx}
                                         onClick={() => handleSuggestedClick(q)}
-                                        className={`mt-2 flex  items-center justify-between bg-white/80 hover:bg-white backdrop-blur-sm rounded-lg px-3.5 py-2.5 cursor-pointer transition-all duration-200 group border border-indigo-100 hover:border-indigo-200 hover:shadow-md inset-0 bg-gradient-to-r from-blue-50 to-purple-50 opacity-90 ${panel.isMaximized
-                                          ? "min-w-max max-w-[90%] flex-shrink-0"
-                                          : "w-full"
-                                          }`}
+                                        className={`mt-2 flex  items-center justify-between bg-white/80 hover:bg-white backdrop-blur-sm rounded-lg px-3.5 py-2.5 cursor-pointer transition-all duration-200 group border border-indigo-100 hover:border-indigo-200 hover:shadow-md inset-0 bg-gradient-to-r from-blue-50 to-purple-50 opacity-90 ${
+                                          panel.isMaximized
+                                            ? "min-w-max max-w-[90%] flex-shrink-0"
+                                            : "w-full"
+                                        }`}
                                       >
                                         <span className="text-xs text-gray-700 break-normal mr-3 line-clamp-2 ">
                                           {q}
@@ -2162,7 +2187,10 @@ const ViewDashboard = () => {
           <div
             className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity z-[9998]"
             aria-hidden="true"
-            onClick={(e) => { e.stopPropagation(); setTableInfoModalOpen(false); }} // close modal only
+            onClick={(e) => {
+              e.stopPropagation();
+              setTableInfoModalOpen(false);
+            }} // close modal only
           />
           <div className="fixed inset-0 z-[9999] w-screen overflow-y-auto">
             <div className="flex min-h-full items-center justify-center p-4 text-center sm:items-center sm:p-0">
@@ -2194,10 +2222,11 @@ const ViewDashboard = () => {
                       Object.keys(tableInfo).map((tableName) => (
                         <button
                           key={tableName}
-                          className={`inline-flex items-center h-10 px-4 -mb-px text-sm text-center ${activeTable === tableName
-                            ? "text-blue-600 bg-transparent border-b-2 border-blue-500 "
-                            : "text-gray-700 bg-transparent border-b-2 border-transparent hover:border-gray-400"
-                            } sm:text-base whitespace-nowrap cursor-pointer focus:outline-none transition-colors`}
+                          className={`inline-flex items-center h-10 px-4 -mb-px text-sm text-center ${
+                            activeTable === tableName
+                              ? "text-blue-600 bg-transparent border-b-2 border-blue-500 "
+                              : "text-gray-700 bg-transparent border-b-2 border-transparent hover:border-gray-400"
+                          } sm:text-base whitespace-nowrap cursor-pointer focus:outline-none transition-colors`}
                           onClick={() => handleTabSwitch(tableName)}
                         >
                           {tableName}
@@ -2292,10 +2321,11 @@ const ViewDashboard = () => {
                                 {Object.keys(row).map((key, colIndex) => (
                                   <td
                                     key={colIndex}
-                                    className={`px-6 py-4 whitespace-nowrap text-sm ${colIndex === 0
-                                      ? "font-medium text-gray-900"
-                                      : "text-gray-700"
-                                      }`}
+                                    className={`px-6 py-4 whitespace-nowrap text-sm ${
+                                      colIndex === 0
+                                        ? "font-medium text-gray-900"
+                                        : "text-gray-700"
+                                    }`}
                                   >
                                     {row[key] === null ? (
                                       <span className="text-gray-400 italic">
