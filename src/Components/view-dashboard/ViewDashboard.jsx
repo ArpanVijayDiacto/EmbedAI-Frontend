@@ -47,7 +47,6 @@ import { Tooltip } from "@mui/material";
 import {
   IconInfoCircle,
   IconX,
-  IconPlayerPause,
   IconPlayerStop,
   IconArrowLeft,
 } from "@tabler/icons-react";
@@ -64,7 +63,12 @@ const ViewDashboard = () => {
   const [cookies] = useCookies(["auth"]);
   const token = localStorage.getItem("auth");
   const decoded = token ? jwt_decode(token) : null;
+
+  const role = decoded?.role;
+
   const { id, dashboardPlatform } = useParams();
+  const [assetId, setAssetId] = useState("");
+  const [platform, setPlatform] = useState("");
 
   const navigate = useNavigate();
 
@@ -96,6 +100,7 @@ const ViewDashboard = () => {
   // Add a new state to track if a question has been asked
   const [hasAskedQuestion, setHasAskedQuestion] = useState(false);
   const [message, setMessage] = useState("");
+  const [dashboardName, setDashboardName] = useState("");
 
   /* refs */
   const aiWrapperRef = useRef(null);
@@ -154,14 +159,23 @@ const ViewDashboard = () => {
   // the current "AI is thinking..." message id so we can mutate it on pause
   const currentThinkingIdRef = useRef(null);
 
-  // optional: if you want to show "Command terminated" vs "Paused"
-  const [wasTerminated, setWasTerminated] = useState(false);
+  // // optional: if you want to show "Command terminated" vs "Paused"
+  // const [wasTerminated, setWasTerminated] = useState(false);
+
+  // track if user pressed Stop (ref to avoid stale closures)
+  const wasTerminatedRef = useRef(false);
 
   const [savingByMessage, setSavingByMessage] = useState({});
   const [savedByMessage, setSavedByMessage] = useState({});
 
   const registerController = (ctrl) => {
     askControllersRef.current.push(ctrl);
+  };
+
+  const deregisterController = (ctrl) => {
+    askControllersRef.current = askControllersRef.current.filter(
+      (c) => c !== ctrl
+    );
   };
   const clearControllers = () => {
     askControllersRef.current.forEach((c) => {
@@ -184,49 +198,57 @@ const ViewDashboard = () => {
   const [historySearch, setHistorySearch] = useState("");
 
   /* ── helper to fetch chat history ── */
-  // const getChatHistory = async () => {
-  //   try {
-  //     const { data } = await axios.get(`${baseURL}/getChatHistory`, {
-  //       params: { userId: decoded?.adminId }
-  //     });
-  //     setChatHistory(data.history || []);
-  //   } catch (err) {
-  //     console.error("Error fetching chat history:", err);
-  //   }
-  // };
-
-  /* ── helper to fetch chat history ── */
-  const getChatHistory = async ({ assetId, dashboardId } = {}) => {
+  const getChatHistory = async (assetId) => {
     // don’t call the backend without a filter (it would 400)
-    if (assetId == null && dashboardId == null) return;
+    if (assetId == null) return;
 
     try {
       const params = { userId: decoded?.adminId };
-
-      // assetId can be an array, a primitive, or an { value } object
-      if (Array.isArray(assetId)) {
-        params.assetId = assetId.join(","); // [50,51,52] -> "50,51,52"
-      } else if (assetId !== undefined && assetId !== null && assetId !== "") {
-        params.assetId = assetId?.value ?? assetId; // {value:50} or 50 -> 50
-      }
-
-      // dashboardId can be a primitive or { value }
-      if (
-        dashboardId !== undefined &&
-        dashboardId !== null &&
-        dashboardId !== ""
-      ) {
-        params.dashboardId = dashboardId?.value ?? dashboardId; // {value:7} or 7 -> 7
-      }
+      if (assetId != null && assetId !== "") params.assetId = assetId;
 
       const { data } = await axios.get(`${baseURL}/getChatHistory`, { params });
-      setChatHistory(data.history || []);
+      setChatHistory(data.rows || []);
     } catch (err) {
       console.error("Error fetching chat history:", err);
     }
   };
 
   const featureObject = useContext(FeatureContext);
+
+  useEffect(() => {
+    if (!id) return; // safety
+
+    const fetchDashboardName = async () => {
+      try {
+        const { data } = await axios.get(`${baseURL}/getDashboardName`, {
+          params: { dashboardId: id },
+        });
+        setDashboardName(data[0].dashboardName || "");
+        console.log("Fetched dashboard name:", data);
+      } catch (err) {
+        console.error("Error fetching dashboard name:", err);
+      }
+    };
+    fetchDashboardName();
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) return; // safety
+
+    const fetchAssetId = async () => {
+      try {
+        const { data } = await axios.get(
+          `${baseURL}/dashboard-asset-info/${id}`
+        );
+        setAssetId(data.assetId);
+        setPlatform(data.assetPlatform);
+      } catch (err) {
+        console.warn("Asset-info lookup failed, defaulting to Snowflake");
+      }
+    };
+
+    fetchAssetId();
+  }, [id]);
 
   useEffect(() => {
     if (!id) return; // safety
@@ -257,7 +279,7 @@ const ViewDashboard = () => {
     if (!id) return;
     if (showHistory) {
       // fetch for this dashboard when drawer opens
-      getChatHistory({ dashboardId: id });
+      getChatHistory(assetId);
     }
   }, [showHistory, id]);
 
@@ -359,22 +381,20 @@ const ViewDashboard = () => {
     };
   };
 
-  const handlePauseThinking = () => {
-    // abort all in-flight pieces (ask + insights + charts)
+  const handleStopThinking = () => {
+    wasTerminatedRef.current = true;
     clearControllers();
     setAiIsThinking(false);
+    setChartLoadingId(null);
 
-    // swap "AI is thinking..." to "Paused" (or "Command terminated")
     const thinkingId = currentThinkingIdRef.current;
     if (!thinkingId) return;
-
     setMessages((prev) =>
       prev.map((m) =>
-        m.id === thinkingId
-          ? { ...m, content: wasTerminated ? "Command terminated" : "⏸ Paused" }
-          : m
+        m.id === thinkingId ? { ...m, content: "⏹ Stopped" } : m
       )
     );
+    currentThinkingIdRef.current = null;
   };
 
   // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -466,6 +486,9 @@ const ViewDashboard = () => {
       /* panel is shut → skip */
       if (!panel.isOpen) return;
 
+      /* ✅ Modal open → don't auto-close the panel */
+      if (tableInfoModalOpen) return;
+
       /* click landed inside panel wrapper → ignore */
       if (aiWrapperRef.current?.contains(e.target)) return;
 
@@ -491,7 +514,7 @@ const ViewDashboard = () => {
 
     document.addEventListener("mousedown", handleOutside);
     return () => document.removeEventListener("mousedown", handleOutside);
-  }, [panel.isOpen]);
+  }, [panel.isOpen, tableInfoModalOpen]);
 
   /* zoom transforms */
   useEffect(() => {
@@ -675,27 +698,6 @@ const ViewDashboard = () => {
 
   /* --------------- chat helpers --------------- */
   // ---- AI result guards ----
-  const isEmptyResult = (domoResult) => {
-    if (!domoResult) return true;
-    const { columns, rows } = domoResult;
-    return (
-      !Array.isArray(columns) ||
-      !Array.isArray(rows) ||
-      columns.length === 0 ||
-      rows.length === 0
-    );
-  };
-
-  const isSingleCell = (domoResult) => {
-    if (!domoResult) return false;
-    const { columns, rows } = domoResult;
-    return (
-      Array.isArray(columns) &&
-      Array.isArray(rows) &&
-      columns.length === 1 &&
-      rows.length <= 1
-    );
-  };
 
   const handleSuggestedClick = (q) => {
     // Directly call sendMessage with the question text
@@ -745,22 +747,6 @@ const ViewDashboard = () => {
     setIsLoadingPrompts(true);
 
     try {
-      /* ❶  Find out which data-platform backs this dashboard */
-      let platform; // safe default
-      let assetId;
-      try {
-        console.log("Dashboard ID being sent:", id);
-        const { data } = await axios.get(
-          `${baseURL}/dashboard-asset-info/${id}`
-        );
-
-        platform = data.assetPlatform;
-        assetId = data.assetId;
-        console.log("Asset platform:", platform);
-      } catch (err) {
-        console.warn("Could not fetch asset info");
-      }
-
       /* ❃  Call it */
       const { data } = await axios.get(
         `${baseURL}/v1/ai/api/recommended-questions/${assetId}`,
@@ -883,8 +869,11 @@ const ViewDashboard = () => {
     // const thinkingMsgId = `ai-${Date.now()}`;
     const userMsgId = `user-${Date.now()}`;
     const thinkingMsgId = `ai-${Date.now()}`;
+    // currentThinkingIdRef.current = thinkingMsgId;
+    // setWasTerminated(false);
+
     currentThinkingIdRef.current = thinkingMsgId;
-    setWasTerminated(false);
+    wasTerminatedRef.current = false;
     setMessages((prev) => [
       ...prev,
       { role: "user", id: userMsgId, content: questionContent },
@@ -894,22 +883,9 @@ const ViewDashboard = () => {
     setAiIsThinking(true);
 
     try {
-      /* Detect platform (stateless lookup) */
-      let platform;
-      let assetId;
-      try {
-        const { data } = await axios.get(
-          `${baseURL}/dashboard-asset-info/${id}`
-        );
-        platform = data.assetPlatform;
-        assetId = data.assetId;
-      } catch (err) {
-        console.warn("Asset-info lookup failed, defaulting to Snowflake");
-      }
-
       /* Route to correct /ask endpoint */
       let endpoint;
-       if (platform === "Excel")
+      if (platform === "Excel")
         endpoint = `v1/ai/api/ask-question-for-excel/${assetId}`;
       else endpoint = `v1/ai/api/ask-question/${assetId}`;
 
@@ -1104,9 +1080,13 @@ const ViewDashboard = () => {
         }
       }
     } catch (err) {
-      // axios uses CanceledError for AbortController
-      if (err?.name === "CanceledError" || err?.message === "canceled") {
-        // already handled by handlePauseThinking()
+      // If user hit Stop, or interceptor mutated the cancel error, just exit.
+      if (
+        wasTerminatedRef.current ||
+        err?.name === "AbortError" ||
+        err?.code === "ERR_CANCELED" ||
+        err?.name === "CanceledError"
+      ) {
         return;
       }
       console.error(err);
@@ -1125,12 +1105,12 @@ const ViewDashboard = () => {
         )
       );
     } finally {
+      deregisterController(askCtrl);
       // clear any leftover controllers and the “thinking” pointer
       askControllersRef.current = [];
       currentThinkingIdRef.current = null;
       setAiIsThinking(false);
       setChartLoadingId(null);
-      // fetchSuggestedQuestions();
     }
   };
 
@@ -1196,17 +1176,17 @@ const ViewDashboard = () => {
 
     try {
       // Detect platform (same as in sendMessage)
-      let platform;
-      let assetId;
-      try {
-        const { data } = await axios.get(
-          `${baseURL}/dashboard-asset-info/${id}`
-        );
-        platform = data.assetPlatform;
-        assetId = data.assetId;
-      } catch {
-        console.warn("Asset-info lookup failed, defaulting to Snowflake");
-      }
+      // let platform;
+      // let assetId;
+      // try {
+      //   const { data } = await axios.get(
+      //     `${baseURL}/dashboard-asset-info/${id}`
+      //   );
+      //   platform = data.assetPlatform;
+      //   assetId = data.assetId;
+      // } catch {
+      //   console.warn("Asset-info lookup failed, defaulting to Snowflake");
+      // }
 
       let endpoint;
 
@@ -1281,12 +1261,13 @@ const ViewDashboard = () => {
 
           const insightsPromise = axios
             .post(
-              `${baseURL}/getInsights`,
+              `${baseURL}/v1/ai/api/getInsights`,
               {
                 userDetails: { adminId: decoded?.adminId },
                 assetIdArray: domoRes.assetIds || [],
                 question: questionContent,
                 responseData: domoRes.result,
+                platform: domoRes.platform,
                 prompt_tokens: domoRes.prompt_tokens || 0,
                 completion_tokens: domoRes.completion_tokens || 0,
               },
@@ -1295,7 +1276,7 @@ const ViewDashboard = () => {
             .then(({ data }) => {
               setMessages((prev) =>
                 prev.map((msg) =>
-                  msg.id === thinkingMsgId
+                  msg.id === messageId
                     ? {
                         ...msg,
                         data: {
@@ -1347,7 +1328,7 @@ const ViewDashboard = () => {
             .then(({ data }) => {
               setMessages((prev) =>
                 prev.map((msg) =>
-                  msg.id === thinkingMsgId
+                  msg.id === messageId
                     ? {
                         ...msg,
                         data: {
@@ -1398,48 +1379,6 @@ const ViewDashboard = () => {
     }
   };
 
-  // const handleSaveQuery = async (messageId, dataForCard) => {
-  //   const sql = dataForCard?.query?.trim();
-  //   const title = dataForCard?.question?.trim();
-
-  //   if (!sql) return;                                 // nothing to save
-  //   if (savingByMessage[messageId]) return;           // already saving
-  //   if (savedByMessage[messageId]) return;            // already saved locally
-  //   if (savedQueriesSet.has(sql)) {                   // already saved on server
-  //     setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
-  //     return;
-  //   }
-
-  //   setSavingByMessage(prev => ({ ...prev, [messageId]: true }));
-
-  //   try {
-  //     const { data } = await axios.post(`${baseURL}/saveQuery`, {
-  //       userDetails: { adminId: decoded?.adminId },
-  //       dashboardId: id,
-  //       question: title,
-  //       query: sql,
-  //     });
-
-  //     setSavedByMessage(prev => ({ ...prev, [messageId]: true }));
-
-  //     // keep the history drawer in sync (exactly like before)
-  //     if (data?.historyItem) {
-  //       addHistoryItem(data.historyItem);
-  //     } else {
-  //       addHistoryItem({
-  //         id: Date.now(),
-  //         title,
-  //         query: sql,
-  //         timestamp: Date.now(),
-  //       });
-  //     }
-  //   } catch (err) {
-  //     console.error("Error saving query:", err);
-  //   } finally {
-  //     setSavingByMessage(prev => ({ ...prev, [messageId]: false }));
-  //   }
-  // };
-
   const handleSaveQuery = async (messageId, dataForCard) => {
     const sql = dataForCard?.query?.trim();
     const title = dataForCard?.question?.trim();
@@ -1455,22 +1394,20 @@ const ViewDashboard = () => {
 
     setSavingByMessage((prev) => ({ ...prev, [messageId]: true }));
 
-    let assetId;
-      try {
-        const { data } = await axios.get(
-          `${baseURL}/dashboard-asset-info/${id}`
-        );
-        platform = data.assetPlatform;
-        assetId = data.assetId;
-      } catch (err) {
-        console.warn("Asset-info lookup failed, defaulting to Snowflake");
-      }
-
+    // let assetId = null;
+    // try {
+    //   const { data } = await axios.get(
+    //     `${baseURL}/dashboard-asset-info/${id}`
+    //   );
+    //   assetId = data.assetId;
+    // } catch (err) {
+    //   console.warn("Asset-info lookup failed, defaulting to Snowflake");
+    // }
 
     try {
       await axios.post(`${baseURL}/saveQuery`, {
         userDetails: { adminId: decoded?.adminId },
-        assetId : assetId,
+        assetId: assetId,
         question: title,
         query: sql,
       });
@@ -1478,7 +1415,7 @@ const ViewDashboard = () => {
       setSavedByMessage((prev) => ({ ...prev, [messageId]: true }));
 
       // refresh the authoritative, filtered history from the server
-      await getChatHistory({ dashboardId: id });
+      await getChatHistory(assetId);
     } catch (err) {
       console.error("Error saving query:", err);
     } finally {
@@ -1575,6 +1512,18 @@ const ViewDashboard = () => {
   const historyFull = showHistory && !panel.isMaximized && isWide; // case 1
   const historySide = showHistory && panel.isMaximized && isWide; // case 2
 
+  // Role-based navigation for your UI button
+  const handleRoleNavigate = () => {
+    if (role === 1) {
+      navigate("/dashboard/settings/add-assets");
+    } else if (role === 2) {
+      navigate("/dashboard/user-assets");
+    } else {
+      // fallback to original route if role is missing/unknown
+      navigate("/dashboard/settings/add-assets");
+    }
+  };
+
   return (
     <div className="flex flex-col h-full relative ">
       {/* Fixed Top Navigation Bar */}
@@ -1585,14 +1534,20 @@ const ViewDashboard = () => {
           <div className="flex items-center space-x-4">
             <button
               className="flex items-center text-gray-600 hover:text-gray-800"
-              onClick={() => navigate("/dashboard/settings/add-assets")}
+              onClick={handleRoleNavigate}
               aria-label="Go back"
             >
               <IconArrowLeft size={20} className="mr-1" />
             </button>
             <div className="h-7 w-px bg-gray-300"></div>
             <div className="flex items-center space-x-2 text-gray-600 text-sm">
-              <span>Dashboard name</span>
+              <span>
+                {dashboardName || (
+                  <span className="italic text-gray-400">
+                    Loading Dashboard Name
+                  </span>
+                )}
+              </span>
             </div>
           </div>
 
@@ -1729,7 +1684,11 @@ const ViewDashboard = () => {
                           </button>
                         </Tooltip>
                         <Tooltip
-                          title={showHistory ? "Hide history" : "History"}
+                          title={
+                            showHistory
+                              ? "Hide Saved Queries"
+                              : "Show Saved Queries"
+                          }
                         >
                           <button
                             className="p-2 text-white rounded-md hover:bg-white/20 transition-all duration-200"
@@ -1756,7 +1715,7 @@ const ViewDashboard = () => {
                         </button>
                       </Tooltip>
 
-                      <Tooltip
+                      {/* <Tooltip
                         title={panel.isMinimized ? "Restore" : "Minimize"}
                       >
                         <button
@@ -1764,6 +1723,20 @@ const ViewDashboard = () => {
                           className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200"
                         >
                           <FiMinus className="text-white w-5 h-5" />
+                        </button>
+                      </Tooltip> */}
+                      <Tooltip
+                        title={panel.isMinimized ? "Restore" : "Minimize"}
+                      >
+                        <button
+                          onClick={toggleMinimize}
+                          className="p-1.5 hover:bg-white/20 rounded-md transition-all duration-200"
+                        >
+                          {panel.isMinimized ? (
+                            <FiChevronUp className="text-white w-5 h-5" /> // restore
+                          ) : (
+                            <FiMinus className="text-white w-5 h-5" /> // minimize
+                          )}
                         </button>
                       </Tooltip>
 
@@ -1806,16 +1779,17 @@ const ViewDashboard = () => {
                               (i === 0 || msg.content === "AI is thinking...");
 
                             let widthClasses;
-                            const isPaused =
-                              msg.content === "⏸ Paused" ||
-                              msg.content === "Command terminated";
+                            const isStopped =
+                              msg.content === "⏹ Stopped" ||
+                              msg.content === "Command stopped";
 
                             if (isUser) {
                               widthClasses = "max-w-[80%]";
                             } else if (isSpecialAI) {
                               widthClasses = "max-w-[80%]";
-                            } else if (isPaused) {
-                              widthClasses = "w-auto max-w-max";
+                            } else if (isStopped) {
+                              // readable, but not as wide as viz
+                              widthClasses = "max-w-[70%]";
                             } else if (panel.isMaximized) {
                               widthClasses = "w-[85%]";
                             } else if (isViz) {
@@ -1894,11 +1868,12 @@ const ViewDashboard = () => {
                                 {msg.content === "AI is thinking..." && (
                                   <button
                                     type="button"
-                                    onClick={handlePauseThinking}
+                                    // onClick={handlePauseThinking}
+                                    onClick={handleStopThinking}
                                     className="self-center p-1.5 rounded-full hover:bg-gray-200 text-gray-700 ml-4"
-                                    title="Pause"
+                                    title="Stop"
                                   >
-                                    <IconPlayerPause size={18} />
+                                    <IconPlayerStop size={18} />
                                   </button>
                                 )}
 
@@ -2212,6 +2187,10 @@ const ViewDashboard = () => {
           <div
             className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity z-[9998]"
             aria-hidden="true"
+            onClick={(e) => {
+              e.stopPropagation();
+              setTableInfoModalOpen(false);
+            }} // close modal only
           />
           <div className="fixed inset-0 z-[9999] w-screen overflow-y-auto">
             <div className="flex min-h-full items-center justify-center p-4 text-center sm:items-center sm:p-0">
@@ -2238,15 +2217,15 @@ const ViewDashboard = () => {
                   </div>
 
                   {/* Tabs section - Dynamic table names with working onClick */}
-                  <div className="flex overflow-x-auto overflow-y-hidden border-b border-gray-200 whitespace-nowrap dark:border-gray-700">
+                  <div className="flex overflow-x-auto overflow-y-hidden border-b border-gray-200 whitespace-nowrap ">
                     {tableInfo &&
                       Object.keys(tableInfo).map((tableName) => (
                         <button
                           key={tableName}
                           className={`inline-flex items-center h-10 px-4 -mb-px text-sm text-center ${
                             activeTable === tableName
-                              ? "text-blue-600 bg-transparent border-b-2 border-blue-500 dark:border-blue-400 dark:text-blue-300"
-                              : "text-gray-700 bg-transparent border-b-2 border-transparent dark:text-white hover:border-gray-400"
+                              ? "text-blue-600 bg-transparent border-b-2 border-blue-500 "
+                              : "text-gray-700 bg-transparent border-b-2 border-transparent hover:border-gray-400"
                           } sm:text-base whitespace-nowrap cursor-pointer focus:outline-none transition-colors`}
                           onClick={() => handleTabSwitch(tableName)}
                         >

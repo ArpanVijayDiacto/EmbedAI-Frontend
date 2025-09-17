@@ -247,23 +247,6 @@ export default function DatasetContext({ activeTable, assetType, data }) {
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 2xl:contents mb-6 2xl:mb-0">
                     <div className="border border-gray-300 rounded-md bg-gray-50 shadow-sm flex flex-col">
                         <div className="px-4 py-3 border-b border-gray-300 bg-gray-600 rounded-t-md">
-                            <label className="block text-sm font-medium text-white">Summary Prompt</label>
-                        </div>
-                        <div className="p-3 flex-1 min-h-0">
-                            <textarea
-                                value={summaryPrompt}
-                                onChange={(e) => setSummaryPrompt(e.target.value)}
-                                onClick={(e) => handleTextareaClick(setSummaryPrompt, summaryPrompt, e)}
-                                onKeyDown={(e) => handleTextareaKeyDown(e, setSummaryPrompt, summaryPrompt)}
-                                className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white leading-relaxed"
-                                placeholder="Prompt to summarize or profile the dataset"
-                                style={{ lineHeight: '1.6' }}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="border border-gray-300 rounded-md bg-gray-50 shadow-sm flex flex-col">
-                        <div className="px-4 py-3 border-b border-gray-300 bg-gray-600 rounded-t-md">
                             <label className="block text-sm font-medium text-white">Query Prompt</label>
                         </div>
                         <div className="p-3 flex-1 min-h-0">
@@ -278,6 +261,24 @@ export default function DatasetContext({ activeTable, assetType, data }) {
                             />
                         </div>
                     </div>
+                    <div className="border border-gray-300 rounded-md bg-gray-50 shadow-sm flex flex-col">
+                        <div className="px-4 py-3 border-b border-gray-300 bg-gray-600 rounded-t-md">
+                            <label className="block text-sm font-medium text-white">Insights Prompt</label>
+                        </div>
+                        <div className="p-3 flex-1 min-h-0">
+                            <textarea
+                                value={summaryPrompt}
+                                onChange={(e) => setSummaryPrompt(e.target.value)}
+                                onClick={(e) => handleTextareaClick(setSummaryPrompt, summaryPrompt, e)}
+                                onKeyDown={(e) => handleTextareaKeyDown(e, setSummaryPrompt, summaryPrompt)}
+                                className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white leading-relaxed"
+                                placeholder="Prompt to summarize or profile the dataset"
+                                style={{ lineHeight: '1.6' }}
+                            />
+                        </div>
+                    </div>
+
+                    
                 </div>
             </div>
         </section>

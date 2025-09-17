@@ -478,6 +478,10 @@ const DatasetDetails = () => {
         return 'w-full';
     };
 
+    const handleBackButton = () => {
+        navigate('/dashboard/settings/add-assets', { state: { primaryTab: 'Datasets' } });
+    }
+
     return (
         <div className="h-screen bg-gray-50 flex flex-col">
             {/* Fixed Top Navigation Bar */}
@@ -487,7 +491,7 @@ const DatasetDetails = () => {
                     <div className="flex items-center space-x-4">
                         <button
                             className="flex items-center text-gray-600 hover:text-gray-800"
-                            onClick={() => navigate(-1)}
+                            onClick={handleBackButton}
                             aria-label="Go back"
                         >
                             <IconArrowLeft size={20} className="mr-1" />
