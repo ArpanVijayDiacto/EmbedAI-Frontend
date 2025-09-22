@@ -1105,7 +1105,7 @@ const ViewDashboard = () => {
         )
       );
     } finally {
-      deregisterController(askCtrl);
+      // deregisterController(askCtrl);
       // clear any leftover controllers and the “thinking” pointer
       askControllersRef.current = [];
       currentThinkingIdRef.current = null;
