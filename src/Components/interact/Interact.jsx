@@ -588,12 +588,15 @@ const Interact = () => {
                 const promises = [];
 
                 if (featureObject["AI Flow"]["Insights"]) {
+                    console.log(tableData);
                     const insightsP = axios.post(`${baseURL}/v1/ai/api/getInsights`, {
                         question: questionContent,
                         responseData: tableData,
                         assetId: selectedAsset.value,
                         platform: selectedPlatform.value,
                     });
+
+
 
                     promises.push(insightsP);
 
@@ -811,7 +814,7 @@ const Interact = () => {
                 const promises = [];
                 if (featureObject["AI Flow"]["Insights"]) {
                     // insights always
-                    const insightsP = axios.post(`${baseURL}/getInsights`, {
+                    const insightsP = axios.post(`${baseURL}/v1/ai/api/getInsights`, {
                         question: questionLabel,
                         responseData: tableData,
                         assetId: selectedAsset.value,
