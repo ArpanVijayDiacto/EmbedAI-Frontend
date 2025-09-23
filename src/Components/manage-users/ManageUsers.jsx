@@ -252,8 +252,16 @@ const ManageUsers = () => {
           setLoading(false);
         })
         .catch(function (error) {
+          const { message } = error.response.data;
+
+          if (message === "Organization limit not set for this org") {
+            toast.error("Organization user limit is not configured.");
+          } else if (message === "User limit reached for this organization") {
+            toast.error("User limit reached. Cannot add more users.");
+          } else {
+            toast.error("Something went wrong, try again later");
+          }
           setLoading(false);
-          toast.error("Something went wrong, try again later");
         });
     } else {
       const err = {};
@@ -680,7 +688,10 @@ const ManageUsers = () => {
     } catch (err) {
       // Revert on failure
       setUserAIStatus((prev) => ({ ...prev, [userId]: !isEnabled }));
-      toast.error("Failed to update AI status. Please try again.");
+      toast.error(
+        err?.response?.data?.message ||
+          "Failed to update AI status. Please try again."
+      );
       console.error("toggle-ai error:", err);
     }
   };
