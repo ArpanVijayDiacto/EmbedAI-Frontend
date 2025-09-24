@@ -291,12 +291,33 @@ export default function VisualizationComponent({
             setResults([]);
         }
 
+        // const insightArr = Array.isArray(insights)
+        //     ? insights
+        //     : typeof insights === "string"
+        //         ? insights.split("\n")
+        //         : [];
+        // setInsightPoints(insightArr.filter(Boolean).map((s) => s.trim()));
+
         const insightArr = Array.isArray(insights)
             ? insights
             : typeof insights === "string"
                 ? insights.split("\n")
                 : [];
-        setInsightPoints(insightArr.filter(Boolean).map((s) => s.trim()));
+
+        // find primary money column for currency context
+        const moneyCol =
+            domoResult?.columns?.find(c => c.semanticType === "money" || c.format === "$") || null;
+
+        // const normalized = insightArr
+        //     .filter(Boolean)
+        //     .map(s => s.trim())
+        //     .map(s => normalizeCurrencyInText(s, moneyCol));
+
+        const normalized = insightArr
+            .filter(Boolean)
+            .map(s => normalizeCurrencyInText(s.trim(), moneyCol));
+
+        setInsightPoints(normalized);
 
         if (chart_types.length) {
             setChartType((prev) =>
@@ -407,71 +428,94 @@ export default function VisualizationComponent({
     }
 
 
-    // const columnsDG = useMemo(() => {
-    //     if (!results.length) return [];
+    // // ---- currency helpers for insights ----
+    // function getCurrencySymbolFromMeta(colMeta) {
+    //     if (!colMeta) return null;
+    //     if (colMeta.currencySymbol) return colMeta.currencySymbol; // e.g. ₹
+    //     if (colMeta.currencyCode) {
+    //         try {
+    //             // extract symbol from Intl by removing digits, punctuation & spaces
+    //             const sample = (0).toLocaleString('en-IN', { style: 'currency', currency: colMeta.currencyCode });
+    //             const symbol = sample.replace(/[\d.,\s]/g, '').trim();
+    //             return symbol || null;
+    //         } catch { /* ignore */ }
+    //     }
+    //     return null;
+    // }
 
-    //     return Object.keys(results[0]).map((key) => {
-    //         const headerName = key.replace(/_/g, " ");
-    //         const column = {
-    //             field: key,
-    //             headerName,
-    //             flex: 1,
-    //             minWidth: 140,
-    //             renderCell: (params) => {
-    //                 const value = params.value;
-    //                 // Get format type from backend (business meaning)
-    //                 // const columnFormat = domoResult.columns.find(c => c.name === params.field)?.format;
-    //                 const columnFormat = domoResult?.columns?.find(c => c.name === params.field)?.format;
-    //                 const fieldName = params.field.toLowerCase();
+    // /**
+    //  * Rewrites occurrences like $9975.07 → ₹ 9,975.07 (en-IN grouping)
+    //  * Uses the column's precision if provided.
+    //  */
+    // function normalizeCurrencyInText(text, colMeta) {
+    //     const symbol = getCurrencySymbolFromMeta(colMeta);
+    //     if (!symbol) return text;
 
-    //                 // Handle null/empty cases
-    //                 if (value === null || value === undefined || value === "") {
-    //                     return "";
-    //                 }
+    //     const precision = typeof colMeta?.precision === 'number' ? colMeta.precision : 2;
 
-    //                 // FRONTEND RESPONSIBILITY: Determine display format based on field type
-    //                 const isTimeDimension = isTimeField(fieldName, value);
+    //     // match $ <number> or $<number> (with optional commas/decimals)
+    //     const moneyRegex = /\$\s*(-?\d{1,3}(?:,\d{3})*(?:\.\d+)?|-?\d+(?:\.\d+)?)/g;
 
-    //                 // Apply formatting based on data type and backend semantics
-    //                 if (typeof value === 'number' || (typeof value === 'string' && !isNaN(Number(value)))) {
-    //                     const numValue = Number(value);
-
-    //                     // Handle time dimensions (no formatting)
-    //                     if (isTimeDimension) {
-    //                         return Number.isInteger(numValue) ? numValue.toString() : numValue.toFixed(0);
-    //                     }
-
-    //                     // Handle monetary values (with $ format)
-    //                     if (columnFormat === "$") {
-    //                         return `$ ${numValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    //                     }
-
-    //                     // Handle percentage values (with % format)
-    //                     if (columnFormat === "%") {
-    //                         return formatValue(numValue, "%", /*abbrev*/ false);
-    //                     }
-
-    //                     // Regular number formatting: Apply standard formatting
-    //                     if (Number.isInteger(numValue) && numValue < 1000) {
-    //                         return numValue.toLocaleString("en-US");
-    //                     }
-
-    //                     if (Number.isInteger(numValue)) {
-    //                         return numValue.toLocaleString("en-US");
-    //                     }
-
-    //                     return numValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    //                 }
-
-    //                 // Return non-numeric values as-is
-    //                 return value;
-    //             }
-    //         };
-
-    //         return column;
+    //     return text.replace(moneyRegex, (_, amt) => {
+    //         const num = Number(String(amt).replace(/,/g, ''));
+    //         if (!Number.isFinite(num)) return `${symbol} ${amt}`; // fallback
+    //         const pretty = num.toLocaleString('en-IN', {
+    //             minimumFractionDigits: precision,
+    //             maximumFractionDigits: precision
+    //         });
+    //         return `${symbol} ${pretty}`;
     //     });
-    //     // }, [results, domoResult.columns]);
-    // }, [results, domoResult?.columns]);
+    // }
+
+    function getCurrencySymbolFromMeta(colMeta) {
+        if (!colMeta) return null;
+        if (colMeta.currencySymbol) return colMeta.currencySymbol;
+        if (colMeta.currencyCode) {
+            try {
+                const sample = (0).toLocaleString("en-IN", {
+                    style: "currency",
+                    currency: colMeta.currencyCode,
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 0,
+                });
+                return sample.replace(/[\d.,\s]/g, "").trim() || null;
+            } catch { }
+        }
+        return null;
+    }
+
+    /**
+     * Convert $12,345.67 (or $12345.67) to "₹ 12,345.67" using en-IN grouping.
+     * Important: matches a single contiguous number after `$`, avoiding split re-matches.
+     */
+    function normalizeCurrencyInText(text, colMeta) {
+        const symbol = getCurrencySymbolFromMeta(colMeta);
+        if (!symbol || !text) return text;
+
+        const precision =
+            typeof colMeta?.precision === "number" ? colMeta.precision : 2;
+
+        // One money token after $, supporting either 1) comma style or 2) plain digits; optional decimal.
+        const moneyRegex = /\$\s*(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)/g;
+
+        return text.replace(moneyRegex, (_m, amt) => {
+            // Guard: if this chunk already has the target currency symbol nearby, skip.
+            // (prevents double-normalization if something upstream already changed it)
+            if (text.includes(symbol)) return _m;
+
+            const num = Number(String(amt).replace(/,/g, ""));
+            if (!Number.isFinite(num)) return `${symbol} ${amt}`;
+
+            const pretty = num.toLocaleString("en-IN", {
+                minimumFractionDigits: precision,
+                maximumFractionDigits: precision,
+            });
+            return `${symbol} ${pretty}`;
+        });
+    }
+
+
+
 
     const columnsDG = useMemo(() => {
         if (!results.length) return [];
