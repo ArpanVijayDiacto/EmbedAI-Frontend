@@ -307,6 +307,7 @@ const Login = () => {
                 password: password,
             })
             .then(function (response) {
+               
                 if (
                     response.data === "User not found" ||
                     response.data === "Password not set yet" ||
@@ -343,6 +344,21 @@ const Login = () => {
             })
             .catch(function (error) {
                 console.log(error);
+                console.log("Login response:", error.response.data,  error.response.data === "User not found" ||
+                    error.response.data === "Password not set yet" ||
+                    error.response.data === "Invalid Credentials" );
+
+                    if (
+                    error.response.data === "User not found" ||
+                    error.response.data === "Password not set yet" ||
+                    error.response.data === "Invalid Credentials"
+                ) {
+                    const err = {};
+                    err.userNotFound = error.response.data;
+                    setFormError(err);
+                    setShowError(true);
+                    setDirectToLanding(false);
+                } 
             });
     };
 
