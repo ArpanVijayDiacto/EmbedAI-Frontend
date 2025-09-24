@@ -28,7 +28,29 @@ const Overview = ({ activeTable, assetType, data }) => {
             .trim()
             .replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1));
 
-    const buildGridFromSample = (sampleRows) => {
+    // const buildGridFromSample = (sampleRows) => {
+    //     const rows = Array.isArray(sampleRows) ? sampleRows : [];
+    //     const first = rows[0] || {};
+    //     const keys = Object.keys(first);
+
+    //     const gridRows = rows.map((r, i) => ({ id: r.id ?? `${i + 1}`, ...r }));
+    //     const columnKeys = keys.includes('id') ? keys : ['id', ...keys];
+
+    //     const columns = columnKeys.map((k) => ({
+    //         field: k,
+    //         headerName: pretty(k),
+    //         flex: 1,
+    //         minWidth: 120,
+    //         renderCell: (params) => {
+    //             if (params.value === null) return "null";
+    //             if (params.value === undefined || params.value === "") return " - ";
+    //             return params.value;
+    //         },
+    //     }));      return { gridRows, columns };
+    // };
+
+    // replace existing buildGridFromSample with this
+    const buildGridFromSample = (sampleRows, typeMap = {}) => {
         const rows = Array.isArray(sampleRows) ? sampleRows : [];
         const first = rows[0] || {};
         const keys = Object.keys(first);
@@ -36,18 +58,34 @@ const Overview = ({ activeTable, assetType, data }) => {
         const gridRows = rows.map((r, i) => ({ id: r.id ?? `${i + 1}`, ...r }));
         const columnKeys = keys.includes('id') ? keys : ['id', ...keys];
 
-        const columns = columnKeys.map((k) => ({
-            field: k,
-            headerName: pretty(k),
-            flex: 1,
-            minWidth: 120,
-            renderCell: (params) => {
-                if (params.value === null) return "null";
-                if (params.value === undefined || params.value === "") return " - ";
-                return params.value;
-            },
-        }));      return { gridRows, columns };
+        const columns = columnKeys.map((k) => {
+            const typeUpper = typeMap[k] ? String(typeMap[k]).toUpperCase() : '';
+            return {
+                field: k,
+                // keep headerName for a11y/sorting/tooltips; visual header comes from renderHeader
+                headerName: pretty(k),
+                flex: 1,
+                minWidth: 140,
+                renderHeader: () => (
+                    <div className="flex flex-col items-start leading-tight">
+                        <div className="font-semibold text-gray-900">{pretty(k)}</div>
+                        {typeUpper ? (
+                            <div className="text-xs text-gray-500">{typeUpper}</div>
+                        ) : null}
+                    </div>
+                ),
+                renderCell: (params) => {
+                    if (params.value === null) return "null";
+                    if (params.value === undefined || params.value === "") return " - ";
+                    return params.value;
+                },
+            };
+        });
+
+        return { gridRows, columns };
     };
+
+
 
     const platformIcon = (plat) => {
         switch (plat) {
@@ -108,7 +146,10 @@ const Overview = ({ activeTable, assetType, data }) => {
 
             if (t) {
                 result.tableName = t.tableName || '';
-                const { gridRows, columns } = buildGridFromSample(t.sampleRows || []);
+                // const { gridRows, columns } = buildGridFromSample(t.sampleRows || []);
+                const typeMap = Object.fromEntries((t.columns || []).map(c => [c.name, c.dataType]));
+                const { gridRows, columns } = buildGridFromSample(t.sampleRows || [], typeMap);
+
                 result.gridRows = gridRows;
                 result.gridColumns = columns;
                 result.rowsCount = Number(t.rowCount ?? 0) || (t.sampleRows?.length || 0);
@@ -141,7 +182,11 @@ const Overview = ({ activeTable, assetType, data }) => {
 
             if (t) {
                 result.tableName = t.tableName || '';
-                const { gridRows, columns } = buildGridFromSample(t.sampleRows || []);
+                // const { gridRows, columns } = buildGridFromSample(t.sampleRows || []);
+                // COMBINED
+                const typeMap = Object.fromEntries((t.columns || []).map(c => [c.name, c.dataType]));
+                const { gridRows, columns } = buildGridFromSample(t.sampleRows || [], typeMap);
+
                 result.gridRows = gridRows;
                 result.gridColumns = columns;
                 result.rowsCount = Number(t.rowCount ?? 0) || (t.sampleRows?.length || 0);
@@ -206,7 +251,7 @@ const Overview = ({ activeTable, assetType, data }) => {
             {/* DataGrid */}
             <div className="flex-1 bg-white overflow-hidden">
                 <div className="h-full p-2">
-                    <Box
+                    {/* <Box
                         sx={{
                             border: 'none',
                             height: '100%',
@@ -231,7 +276,46 @@ const Overview = ({ activeTable, assetType, data }) => {
                             rowHeight={40}
                             columnHeaderHeight={48}
                         />
+                    </Box> */}
+                    <Box
+                        sx={{
+                            border: 'none',
+                            height: '100%',
+                            '& .MuiDataGrid-main': { height: '100%' },
+                            '& .MuiDataGrid-virtualScroller': { overflowY: 'auto', overflowX: 'auto' },
+                            // header styling
+                            '& .MuiDataGrid-columnHeaders': {
+                                backgroundColor: '#e5e7eb',
+                                borderBottom: '1px solid #d1d5db'
+                            },
+                            // make header cells allow multiline and align content to top-left
+                            '& .MuiDataGrid-columnHeader': {
+                                alignItems: 'flex-start',
+                                py: 1 // a little vertical padding
+                            },
+                            '& .MuiDataGrid-columnHeaderTitleContainer': {
+                                alignItems: 'flex-start',
+                                whiteSpace: 'normal'
+                            },
+                            '& .MuiDataGrid-cell': { borderBottom: '1px solid #f1f5f9', fontSize: '0.775rem' },
+                            '& .MuiDataGrid-row:hover': { backgroundColor: '#f8fafc' },
+                            '& .MuiDataGrid-columnSeparator': { display: 'none' },
+                            '& .MuiDataGrid-footerContainer': { borderTop: '1px solid #e5e7eb', backgroundColor: '#fafafa' },
+                        }}
+                    >
+                        <DataGrid
+                            rows={gridRows}
+                            columns={gridColumns}
+                            pagination
+                            pageSizeOptions={[25, 50, 100]}
+                            initialState={{ pagination: { paginationModel: { page: 0, pageSize: 25 } } }}
+                            disableSelectionOnClick
+                            disableRowSelectionOnClick
+                            rowHeight={40}
+                            columnHeaderHeight={64}  // ← was 48; give the second line room
+                        />
                     </Box>
+
                 </div>
             </div>
         </div>
