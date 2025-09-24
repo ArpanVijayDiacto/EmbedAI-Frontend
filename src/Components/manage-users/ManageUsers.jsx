@@ -1,13 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { IoSearchOutline } from 'react-icons/io5';
-import { useDebounce } from 'use-debounce';
+import React, { useState, useEffect } from "react";
+import { IoSearchOutline } from "react-icons/io5";
+import { useDebounce } from "use-debounce";
 import { FiDownload } from "react-icons/fi";
 import { IoIosAdd } from "react-icons/io";
-import { DataGrid, GridActionsCellItem } from '@mui/x-data-grid';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import MoreVertIcon from '@mui/icons-material/MoreVert';
-import { styled } from '@mui/material/styles';
+import { DataGrid, GridActionsCellItem } from "@mui/x-data-grid";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
+import { styled } from "@mui/material/styles";
 import axios from "axios";
 import { baseURL } from "../../constants.js";
 import jwt_decode from "jwt-decode";
@@ -15,20 +15,19 @@ import toast from "react-hot-toast";
 import * as XLSX from "xlsx";
 import { useNavigate } from "react-router-dom";
 import { FiTrash2 } from "react-icons/fi";
-import { useTheme } from '../../ThemeContext.jsx'; // Import useTheme
-import { Switch } from '@mui/material';
-
+import { useTheme } from "../../ThemeContext.jsx"; // Import useTheme
+import { Switch } from "@mui/material";
 
 const StyledDataGrid = styled(DataGrid)({
-  '& .MuiDataGrid-columnHeader': {
+  "& .MuiDataGrid-columnHeader": {
     backgroundColor: `#f1f5f9`, // Optional: Change column headers background color
-    borderBottom: '1px solid #dbeafe', // Added border bottom
+    borderBottom: "1px solid #dbeafe", // Added border bottom
   },
-  '& .MuiDataGrid-footerContainer': {
+  "& .MuiDataGrid-footerContainer": {
     backgroundColor: `#f1f5f9`, // Tailwind CSS bg-grey-50 equivalent
   },
-  '& .user-column-bold': {
-    fontWeight: 'bold',
+  "& .user-column-bold": {
+    fontWeight: "bold",
   },
 });
 
@@ -36,7 +35,7 @@ const ManageUsers = () => {
   const { selectedColor } = useTheme();
 
   const [superAdmin, setSuperAdmin] = useState({});
-  const navigate = useNavigate()
+  const navigate = useNavigate();
   const [users, setUsers] = useState([]);
   const [filteredUsers, setFilteredUsers] = useState([]);
   const [userList, setUserList] = useState([]);
@@ -44,7 +43,7 @@ const ManageUsers = () => {
     label: "Search Users",
     value: "",
   });
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useState("");
   const [debouncedSearchText] = useDebounce(searchText, 300); // Reduced debounce time for responsiveness
   const [anchorEl, setAnchorEl] = useState(null);
   const [currentRow, setCurrentRow] = useState(null);
@@ -54,12 +53,11 @@ const ManageUsers = () => {
   // ✅ INIT from full users list; supports ai_enable or ai_enabled
   useEffect(() => {
     const initial = {};
-    users.forEach(u => {
+    users.forEach((u) => {
       initial[u.id] = Boolean(u.ai_enable ?? u.ai_enabled ?? false);
     });
     setUserAIStatus(initial);
   }, [users]);
-
 
   const decoded = jwt_decode(localStorage.getItem("auth"));
   const loggedInUserId = decoded.adminId;
@@ -121,14 +119,13 @@ const ManageUsers = () => {
   const getSuperAdminDetails = () => {
     axios.get(`${baseURL}/getSuperAdminDetails`).then((res) => {
       setSuperAdmin(res.data.superAdmin);
-    })
-  }
+    });
+  };
 
   useEffect(() => {
     getAllUsers();
     getSuperAdminDetails();
   }, []);
-
 
   const [formError, setFormError] = useState({});
 
@@ -150,6 +147,69 @@ const ManageUsers = () => {
     setFormError({});
   };
 
+  // const handleSaveInfo = (e) => {
+  //   e.preventDefault();
+
+  //   if (firstName && lastName && email && role && jobTitle) {
+  //     setLoading(true);
+  //     axios
+  //       .post(`${baseURL}/registerUsers`, {
+  //         firstName: firstName,
+  //         lastName: lastName,
+  //         workEmail: email,
+  //         jobTitle: jobTitle,
+  //         phone: phone ? phone : null,
+  //         role: role,
+  //         department: department ? department : null,
+  //         location: location ? location : null,
+  //       })
+  //       .then(function (response) {
+  //         if (response.data.message === "User already registered!") {
+  //           toast.error("User with the same Email already exists.");
+  //           setLoading(false);
+  //         } else {
+  //           const insertId = response.data.insertId;
+  //           axios
+  //             .post(`${baseURL}/logAdminEvent`, {
+  //               eventType: "user created",
+  //               info: `userName = ${firstName + " " + lastName}`,
+  //             })
+  //             .then((res) => {});
+  //           getAllUsers();
+  //           setLoading(false);
+  //           handleCloseAddUser();
+  //           toast.success("User Added Successfully");
+  //         }
+  //       })
+  //       .catch(function (error) {
+  //         // console.log(error);
+  //         toast.error("Something went wrong, try again later");
+  //       });
+  //   } else {
+  //     const err = {};
+  //     if (!firstName) {
+  //       err.firstName = "First Name is mandatory";
+  //     }
+  //     if (!lastName) {
+  //       err.lastName = "Last Name is mandatory";
+  //     }
+  //     if (!email) {
+  //       err.email = "Email is mandatory";
+  //     }
+  //     if (!role) {
+  //       err.role = "Role is mandatory";
+  //     }
+  //     if (!jobTitle) {
+  //       err.jobTitle = "Job Title is mandatory";
+  //     }
+  //     setFormError(err);
+  //   }
+  // };
+
+  // ---------- Add User States End
+
+  // ---------- Bulk Import Modal Start
+
   const handleSaveInfo = (e) => {
     e.preventDefault();
 
@@ -157,62 +217,62 @@ const ManageUsers = () => {
       setLoading(true);
       axios
         .post(`${baseURL}/registerUsers`, {
-          firstName: firstName,
-          lastName: lastName,
+          firstName,
+          lastName,
           workEmail: email,
-          jobTitle: jobTitle,
-          phone: phone ? phone : null,
-          role: role,
-          department: department ? department : null,
-          location: location ? location : null,
+          jobTitle,
+          phone: phone || null,
+          role,
+          department: department || null,
+          location: location || null,
         })
         .then(function (response) {
-          if (response.data.message === "User already registered!") {
+          const { message, insertId } = response.data;
+
+          if (message === "User already registered!") {
             toast.error("User with the same Email already exists.");
-            setLoading(false);
-          } else {
-            const insertId = response.data.insertId;
-            axios
-              .post(`${baseURL}/logAdminEvent`, {
-                eventType: "user created",
-                info: `userName = ${firstName + " " + lastName}`,
-              })
-              .then((res) => { });
+          } else if (message === "Organization limit not set for this org") {
+            toast.error("Organization user limit is not configured.");
+          } else if (message === "User limit reached for this organization") {
+            toast.error("User limit reached. Cannot add more users.");
+          } else if (message === "saved") {
+            // Log event
+            axios.post(`${baseURL}/logAdminEvent`, {
+              eventType: "user created",
+              info: `userName = ${firstName} ${lastName}, userId = ${insertId}`,
+            });
+
             getAllUsers();
-            setLoading(false);
             handleCloseAddUser();
-            toast.success("User Added Successfully");
+            toast.success("User added successfully");
+          } else {
+            toast.error("Unexpected response from server. Please try again.");
           }
+
+          setLoading(false);
         })
         .catch(function (error) {
-          // console.log(error);
-          toast.error("Something went wrong, try again later");
+          const { message } = error.response.data;
+
+          if (message === "Organization limit not set for this org") {
+            toast.error("Organization user limit is not configured.");
+          } else if (message === "User limit reached for this organization") {
+            toast.error("User limit reached. Cannot add more users.");
+          } else {
+            toast.error("Something went wrong, try again later");
+          }
+          setLoading(false);
         });
     } else {
       const err = {};
-      if (!firstName) {
-        err.firstName = "First Name is mandatory";
-      }
-      if (!lastName) {
-        err.lastName = "Last Name is mandatory";
-      }
-      if (!email) {
-        err.email = "Email is mandatory";
-      }
-      if (!role) {
-        err.role = "Role is mandatory";
-      }
-      if (!jobTitle) {
-        err.jobTitle = "Job Title is mandatory";
-      }
+      if (!firstName) err.firstName = "First Name is mandatory";
+      if (!lastName) err.lastName = "Last Name is mandatory";
+      if (!email) err.email = "Email is mandatory";
+      if (!role) err.role = "Role is mandatory";
+      if (!jobTitle) err.jobTitle = "Job Title is mandatory";
       setFormError(err);
     }
   };
-
-
-  // ---------- Add User States End
-
-  // ---------- Bulk Import Modal Start
 
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [excel, setExcel] = useState("");
@@ -268,6 +328,63 @@ const ManageUsers = () => {
     });
   };
 
+  // const handleBulkImport = () => {
+  //   setFormError({});
+  //   if (importedData.length) {
+  //     // Get Array of obj properties
+  //     const objProperties = importedData.map((obj) =>
+  //       Object.getOwnPropertyNames(obj)
+  //     );
+  //     const nullColumns = objProperties.map((x) =>
+  //       requiredFields.filter((keys) => !x.includes(keys))
+  //     );
+
+  //     const result = nullColumns.reduce(
+  //       (accumulator, value) => accumulator.concat(value),
+  //       []
+  //     );
+  //     setMissingColumns(result);
+
+  //     if (!result.length) {
+  //       const formData = new FormData();
+  //       formData.append("excel", excel);
+  //       axios.post(baseURL + "/uploadUsersFile", formData, {})
+  //         .then((res) => {
+  //           const usersCreated = res.data.successCount;
+  //           axios.post(`${baseURL}/logAdminEvent`, {
+  //             eventType: "bulk users created",
+  //             info: `users created = ${usersCreated}`,
+  //           })
+  //             .then(() => {
+  //               getAllUsers();
+  //               handleBulkClose();
+  //               toast.success("Data imported successfully");
+  //             })
+  //             .catch(() => {
+  //               toast.error("Something went wrong. Please try again");
+  //             });
+  //         })
+  //         .catch(() => {
+  //           toast.error("Something went wrong. Please try again");
+  //         });
+  //     } else {
+  //       const err = {};
+  //       err.InvalidData = "Invalid Data";
+  //       setFormError(err);
+  //       toast.error("Invalid data. Please check your file and try again");
+  //     }
+  //   } else {
+  //     const err = {};
+  //     err.FileNotFound = "Please select a file.";
+  //     setFormError(err);
+  //     // toast.error("Please select a file");
+  //   }
+  // };
+
+  // ---------- Bulk Import Modal End
+
+  // ----------Delete Row Start
+
   const handleBulkImport = () => {
     setFormError({});
     if (importedData.length) {
@@ -288,20 +405,30 @@ const ManageUsers = () => {
       if (!result.length) {
         const formData = new FormData();
         formData.append("excel", excel);
-        axios.post(baseURL + "/uploadUsersFile", formData, {})
+
+        axios
+          .post(baseURL + "/uploadUsersFile", formData, {})
           .then((res) => {
-            const usersCreated = res.data.successCount;
-            axios.post(`${baseURL}/logAdminEvent`, {
-              eventType: "bulk users created",
-              info: `users created = ${usersCreated}`,
-            })
+            const { totalRecords, successCount, failCount, message } = res.data;
+
+            // Log event
+            axios
+              .post(`${baseURL}/logAdminEvent`, {
+                eventType: "bulk users created",
+                info: `Total: ${totalRecords}, Success: ${successCount}, Failed: ${failCount}`,
+              })
               .then(() => {
                 getAllUsers();
                 handleBulkClose();
-                toast.success("Data imported successfully");
+
+                if (successCount > 0) {
+                  toast.success(message || "Data imported successfully");
+                } else {
+                  toast.error(message || "No users were imported");
+                }
               })
               .catch(() => {
-                toast.error("Something went wrong. Please try again");
+                toast.error("Something went wrong while logging the event");
               });
           })
           .catch(() => {
@@ -317,13 +444,8 @@ const ManageUsers = () => {
       const err = {};
       err.FileNotFound = "Please select a file.";
       setFormError(err);
-      // toast.error("Please select a file");
     }
   };
-
-  // ---------- Bulk Import Modal End
-
-  // ----------Delete Row Start
 
   const [selectedRows, setSelectedRows] = useState([]);
   const [deleteModalShow, setDeleteModalShow] = useState(false);
@@ -354,10 +476,10 @@ const ManageUsers = () => {
   //     });
   // }
 
-
   function deleteUsers() {
-    const deletePromises = deleteUserObj.map(userObject =>
-      axios.delete(`${baseURL}/deleteUser/${userObject.id}/${userObject.role}`)
+    const deletePromises = deleteUserObj.map((userObject) =>
+      axios
+        .delete(`${baseURL}/deleteUser/${userObject.id}/${userObject.role}`)
         .then(() =>
           axios.post(`${baseURL}/logAdminEvent`, {
             eventType: "user deleted",
@@ -374,22 +496,27 @@ const ManageUsers = () => {
         setDeleteUserObj([]);
 
         if (deleteUserObj.length === 1) {
-          toast.success(`User ${deleteUserObj[0].first_name} ${deleteUserObj[0].last_name} has been successfully deleted.`);
+          toast.success(
+            `User ${deleteUserObj[0].first_name} ${deleteUserObj[0].last_name} has been successfully deleted.`
+          );
         } else {
-          toast.success(`${deleteUserObj.length} users have been successfully deleted.`);
+          toast.success(
+            `${deleteUserObj.length} users have been successfully deleted.`
+          );
         }
       })
       .catch((error) => {
-        console.error('Error deleting users:', error);
+        console.error("Error deleting users:", error);
 
         if (deleteUserObj.length === 1) {
-          toast.error(`Failed to delete user ${deleteUserObj[0].first_name} ${deleteUserObj[0].last_name}. Please try again.`);
+          toast.error(
+            `Failed to delete user ${deleteUserObj[0].first_name} ${deleteUserObj[0].last_name}. Please try again.`
+          );
         } else {
           toast.error(`Failed to delete users. Please try again.`);
         }
       });
   }
-
 
   const handleDeleteUserClick = (ids) => {
     const idsArray = Array.isArray(ids) ? ids : [ids];
@@ -398,7 +525,7 @@ const ManageUsers = () => {
     setDeleteModalShow(true);
   };
 
-  // ----------Delete Row End 
+  // ----------Delete Row End
 
   useEffect(() => {
     getAllUsers();
@@ -406,18 +533,21 @@ const ManageUsers = () => {
 
   useEffect(() => {
     setFilteredUsers(
-      users.filter(user =>
-        `${user.first_name} ${user.last_name}`.toLowerCase().includes(debouncedSearchText.toLowerCase())
+      users.filter((user) =>
+        `${user.first_name} ${user.last_name}`
+          .toLowerCase()
+          .includes(debouncedSearchText.toLowerCase())
       )
     );
   }, [debouncedSearchText, users]);
-
 
   function getAllUsers() {
     axios
       .get(`${baseURL}/getAllUsersByOrgId`)
       .then(function (response) {
-        const loggedInUserRemoved = response.data.users.filter((u) => u.id !== loggedInUserId);
+        const loggedInUserRemoved = response.data.users.filter(
+          (u) => u.id !== loggedInUserId
+        );
         setUsers(loggedInUserRemoved);
         const dashboardOptions = response.data?.users.map((user) => ({
           value: user.id,
@@ -442,33 +572,40 @@ const ManageUsers = () => {
     setCurrentRow(null);
   };
 
-
   const editUser = (userId) => {
     navigate("/dashboard/settings/manage-users/edit-users/" + userId);
   };
 
-
-
-
   const columns = [
-    { field: 'number', headerName: 'Id', width: 70, align: 'left', headerAlign: 'left' },
-    { field: 'user', headerName: 'Users', flex: 1 },
-    { field: 'role', headerName: 'Role', flex: 1 },
-    { field: 'department', headerName: 'Department', flex: 1 },
-    { field: 'location', headerName: 'Location', flex: 1 },
+    {
+      field: "number",
+      headerName: "Id",
+      width: 70,
+      align: "left",
+      headerAlign: "left",
+    },
+    { field: "user", headerName: "Users", flex: 1 },
+    { field: "role", headerName: "Role", flex: 1 },
+    { field: "department", headerName: "Department", flex: 1 },
+    { field: "location", headerName: "Location", flex: 1 },
     // { field: 'dashboards', headerName: 'Dashboards', type: 'number', flex: 1, align: 'left', headerAlign: 'left' },
     {
-      field: 'aiEnabled',
-      headerName: 'AI Enable',
+      field: "aiEnabled",
+      headerName: "AI Enable",
       width: 120,
-      align: 'center',
-      headerAlign: 'center',
-      type: 'boolean',
+      align: "center",
+      headerAlign: "center",
+      type: "boolean",
       renderCell: (params) => (
         <Switch
           checked={params.value}
-          onChange={(event) =>
-            handleAIToggle(params.row.orgId, params.row.id, event.target.checked) // ← send orgId + userId
+          onChange={
+            (event) =>
+              handleAIToggle(
+                params.row.orgId,
+                params.row.id,
+                event.target.checked
+              ) // ← send orgId + userId
           }
           color="primary"
           size="small"
@@ -476,11 +613,11 @@ const ManageUsers = () => {
       ),
     },
     {
-      field: 'actions',
-      headerName: 'Actions',
+      field: "actions",
+      headerName: "Actions",
       width: 100,
-      align: 'center',
-      headerAlign: 'center',
+      align: "center",
+      headerAlign: "center",
       renderCell: (params) => (
         <>
           <GridActionsCellItem
@@ -493,16 +630,20 @@ const ManageUsers = () => {
             open={Boolean(anchorEl) && currentRow?.id === params.row.id}
             onClose={handleCloseMenu}
           >
-            <MenuItem onClick={() => {
-              editUser(params.row.id);
-              handleCloseMenu();
-            }}>
+            <MenuItem
+              onClick={() => {
+                editUser(params.row.id);
+                handleCloseMenu();
+              }}
+            >
               View
             </MenuItem>
-            <MenuItem onClick={() => {
-              handleDeleteUserClick(params.row.id);
-              handleCloseMenu();
-            }}>
+            <MenuItem
+              onClick={() => {
+                handleDeleteUserClick(params.row.id);
+                handleCloseMenu();
+              }}
+            >
               Delete
             </MenuItem>
           </Menu>
@@ -513,20 +654,22 @@ const ManageUsers = () => {
 
   const rows = filteredUsers.map((user, index) => ({
     id: user.id,
-    orgId: user.organisation_id,              // ← add this
+    orgId: user.organisation_id, // ← add this
     number: index + 1,
     user: `${user.first_name} ${user.last_name}`,
-    role: user.role === 2 ? 'User' : 'Admin',
+    role: user.role === 2 ? "User" : "Admin",
     department: user.department ?? "N/A",
     location: user.location ?? "N/A",
     // dashboards: user.count ?? 0,
-    aiEnabled: userAIStatus[user.id] ?? Boolean(user.ai_enable ?? user.ai_enabled ?? false),
+    aiEnabled:
+      userAIStatus[user.id] ??
+      Boolean(user.ai_enable ?? user.ai_enabled ?? false),
   }));
 
   // Handler function for AI toggle (add this to your component)
   const handleAIToggle = async (orgId, userId, isEnabled) => {
     // Optimistic UI
-    setUserAIStatus(prev => ({ ...prev, [userId]: isEnabled }));
+    setUserAIStatus((prev) => ({ ...prev, [userId]: isEnabled }));
 
     try {
       const { data } = await axios.put(
@@ -534,20 +677,25 @@ const ManageUsers = () => {
       );
 
       // Sync with server’s truth
-      setUserAIStatus(prev => ({ ...prev, [userId]: Boolean(data.enabled) }));
+      setUserAIStatus((prev) => ({ ...prev, [userId]: Boolean(data.enabled) }));
       if (data?.message) {
         toast.success(data.message);
       } else {
-        toast.success(`AI ${data.enabled ? 'enabled' : 'disabled'} successfully`);
+        toast.success(
+          `AI ${data.enabled ? "enabled" : "disabled"} successfully`
+        );
       }
     } catch (err) {
       // Revert on failure
-      setUserAIStatus(prev => ({ ...prev, [userId]: !isEnabled }));
-      toast.error('Failed to update AI status. Please try again.');
-      console.error('toggle-ai error:', err);
+      setUserAIStatus((prev) => ({ ...prev, [userId]: !isEnabled }));
+      toast.error(
+        err?.response?.data?.message ||
+          "Failed to update AI status. Please try again."
+      );
+      console.error("toggle-ai error:", err);
     }
   };
-  
+
   return (
     <div className="py-8 px-10">
       <label className="px-3 text-2xl text-gray-900 capitalize font-medium">
@@ -578,12 +726,15 @@ const ManageUsers = () => {
               onClick={() => handleDeleteUserClick(selectedRows)}
             >
               <FiTrash2 className="w-4 h-4 mx-1" />
-              <span className="text-sm">Delete Selected ({selectedRows.length})</span>
+              <span className="text-sm">
+                Delete Selected ({selectedRows.length})
+              </span>
             </button>
           )}
           <button
             type="button"
-            className={`inline-flex justify-center items-center rounded bg-white px-3 py-2 mb-1 text-xs font-semibold text-${selectedColor}-500 border border-${selectedColor}-500 shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-500 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`} onClick={handleShowBulkImport}
+            className={`inline-flex justify-center items-center rounded bg-white px-3 py-2 mb-1 text-xs font-semibold text-${selectedColor}-500 border border-${selectedColor}-500 shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-500 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
+            onClick={handleShowBulkImport}
           >
             <FiDownload className="w-4 h-4 mx-1" />
             <span className="text-sm">Bulk Import</span>
@@ -599,7 +750,7 @@ const ManageUsers = () => {
         </div>
       </div>
 
-      <div className="mt-6" style={{ height: 'auto', width: '100%' }}>
+      <div className="mt-6" style={{ height: "auto", width: "100%" }}>
         <StyledDataGrid
           rows={rows}
           columns={columns}
@@ -630,7 +781,11 @@ const ManageUsers = () => {
                 className="text-gray-400 hover:text-gray-500"
                 onClick={handleCloseAddUser}
               >
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <svg
+                  className="w-5 h-5"
+                  fill="currentColor"
+                  viewBox="0 0 20 20"
+                >
                   <path
                     fillRule="evenodd"
                     d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 011.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
@@ -640,11 +795,15 @@ const ManageUsers = () => {
               </button>
             </div>
             <div className="px-6 py-4">
-              <form className="add-user-modal w-75 text-sm" onSubmit={handleSaveInfo}>
+              <form
+                className="add-user-modal w-75 text-sm"
+                onSubmit={handleSaveInfo}
+              >
                 <div className="grid grid-cols-1 gap-6 mt-4 sm:grid-cols-2">
                   <div>
                     <label className="text-gray-700" htmlFor="firstName">
-                      First Name <span className="text-red-500 font-bold">*</span>
+                      First Name{" "}
+                      <span className="text-red-500 font-bold">*</span>
                     </label>
                     <input
                       type="text"
@@ -655,11 +814,14 @@ const ManageUsers = () => {
                       placeholder="Enter first name"
                       id="firstName"
                     />
-                    <p className="text-red-500 text-xs mt-1">{formError.firstName}</p>
+                    <p className="text-red-500 text-xs mt-1">
+                      {formError.firstName}
+                    </p>
                   </div>
                   <div>
                     <label className="text-gray-700" htmlFor="lastName">
-                      Last Name <span className="text-red-500 font-bold">*</span>
+                      Last Name{" "}
+                      <span className="text-red-500 font-bold">*</span>
                     </label>
                     <input
                       type="text"
@@ -670,11 +832,14 @@ const ManageUsers = () => {
                       placeholder="Enter last name"
                       id="lastName"
                     />
-                    <p className="text-red-500 text-xs mt-1">{formError.lastName}</p>
+                    <p className="text-red-500 text-xs mt-1">
+                      {formError.lastName}
+                    </p>
                   </div>
                   <div>
                     <label className="text-gray-700" htmlFor="jobTitle">
-                      Job Title <span className="text-red-500 font-bold">*</span>
+                      Job Title{" "}
+                      <span className="text-red-500 font-bold">*</span>
                     </label>
                     <input
                       type="text"
@@ -685,7 +850,9 @@ const ManageUsers = () => {
                       placeholder="Enter job title"
                       id="jobTitle"
                     />
-                    <p className="text-red-500 text-xs mt-1">{formError.jobTitle}</p>
+                    <p className="text-red-500 text-xs mt-1">
+                      {formError.jobTitle}
+                    </p>
                   </div>
                   <div>
                     <label className="text-gray-700" htmlFor="role">
@@ -697,11 +864,15 @@ const ManageUsers = () => {
                       onChange={handleChangeRole}
                       value={role}
                     >
-                      <option value="" disabled>Select role</option>
+                      <option value="" disabled>
+                        Select role
+                      </option>
                       <option value="User">User</option>
                       <option value="Admin">Admin</option>
                     </select>
-                    <p className="text-red-500 text-xs mt-1">{formError.role}</p>
+                    <p className="text-red-500 text-xs mt-1">
+                      {formError.role}
+                    </p>
                   </div>
                   <div>
                     <label className="text-gray-700" htmlFor="email">
@@ -716,7 +887,9 @@ const ManageUsers = () => {
                       placeholder="Enter email"
                       id="email"
                     />
-                    <p className="text-red-500 text-xs mt-1">{formError.email}</p>
+                    <p className="text-red-500 text-xs mt-1">
+                      {formError.email}
+                    </p>
                   </div>
                   <div>
                     <label className="text-gray-700" htmlFor="phone">
@@ -762,10 +935,16 @@ const ManageUsers = () => {
                   </div>
                 </div>
                 <div className="flex justify-end mt-8 gap-4">
-                  <button className="inline-flex justify-center items-center px-8 py-2 mb-1 leading-5 text-sm transition duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-600 cursor-pointer bg-white hover:bg-gray-100 text-gray-800 font-semibold border border-gray-400 rounded shadow" onClick={handleCloseAddUser}>
+                  <button
+                    className="inline-flex justify-center items-center px-8 py-2 mb-1 leading-5 text-sm transition duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-600 cursor-pointer bg-white hover:bg-gray-100 text-gray-800 font-semibold border border-gray-400 rounded shadow"
+                    onClick={handleCloseAddUser}
+                  >
                     Cancel
                   </button>
-                  <button className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`} onClick={handleSaveInfo}>
+                  <button
+                    className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
+                    onClick={handleSaveInfo}
+                  >
                     Save
                   </button>
                 </div>
@@ -783,12 +962,18 @@ const ManageUsers = () => {
         <div className="fixed inset-0 flex items-center justify-center bg-gray-900 bg-opacity-50 transition-opacity duration-300">
           <div className="bg-white rounded shadow-xl w-2/5 2xl:w-1/4 transition-transform transform duration-300">
             <div className="px-6 py-4 flex justify-between items-center border-b">
-              <h3 className="text-lg font-semibold text-gray-800">Bulk Import Users</h3>
+              <h3 className="text-lg font-semibold text-gray-800">
+                Bulk Import Users
+              </h3>
               <button
                 className="text-gray-400 hover:text-gray-500"
                 onClick={handleBulkClose}
               >
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <svg
+                  className="w-5 h-5"
+                  fill="currentColor"
+                  viewBox="0 0 20 20"
+                >
                   <path
                     fillRule="evenodd"
                     d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 011.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
@@ -809,18 +994,24 @@ const ManageUsers = () => {
                   Download
                 </button>
                 <p className="text-sm text-gray-600 mt-4 italic">
-                  Note: Please download the template and do not remove the first entry in the Excel sheet. Removing it may result in incorrect data import.
+                  Note: Please download the template and do not remove the first
+                  entry in the Excel sheet. Removing it may result in incorrect
+                  data import.
                 </p>
               </div>
               <div className="mb-4 mt-5">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Upload an excel sheet
                 </label>
-                <div className={`mt-1 flex justify-between items-center px-4 py-2 bg-${selectedColor}-50 rounded-md`}>
+                <div
+                  className={`mt-1 flex justify-between items-center px-4 py-2 bg-${selectedColor}-50 rounded-md`}
+                >
                   <span className="text-sm text-gray-500">
                     {excel ? excel.name : "No file chosen"}
                   </span>
-                  <label className={`cursor-pointer bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-medium py-1 px-3 rounded text-sm`}>
+                  <label
+                    className={`cursor-pointer bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-medium py-1 px-3 rounded text-sm`}
+                  >
                     Choose file
                     <input
                       type="file"
@@ -832,7 +1023,9 @@ const ManageUsers = () => {
                 </div>
               </div>
               {formError.FileNotFound && (
-                <p className="text-red-500 text-xs mt-1">{formError.FileNotFound}</p>
+                <p className="text-red-500 text-xs mt-1">
+                  {formError.FileNotFound}
+                </p>
               )}
               {formError.InvalidData && (
                 <>
@@ -853,10 +1046,16 @@ const ManageUsers = () => {
               )}
             </div>
             <div className="px-6 py-3 flex justify-end gap-4">
-              <button className="inline-flex justify-center items-center px-8 py-2 mb-1 leading-5 text-sm transition duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-600 cursor-pointer bg-white hover:bg-gray-100 text-gray-800 font-semibold border border-gray-400 rounded shadow" onClick={handleBulkClose}>
+              <button
+                className="inline-flex justify-center items-center px-8 py-2 mb-1 leading-5 text-sm transition duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-600 cursor-pointer bg-white hover:bg-gray-100 text-gray-800 font-semibold border border-gray-400 rounded shadow"
+                onClick={handleBulkClose}
+              >
                 Cancel
               </button>
-              <button className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`} onClick={handleBulkImport}>
+              <button
+                className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
+                onClick={handleBulkImport}
+              >
                 Save
               </button>
             </div>
@@ -868,12 +1067,18 @@ const ManageUsers = () => {
         <div className="fixed inset-0 flex items-center justify-center bg-gray-900 bg-opacity-50 transition-opacity duration-300">
           <div className="bg-white rounded shadow-xl w-2/3 2xl:w-1/3 transition-transform transform duration-300">
             <div className="px-6 py-4 flex justify-between items-center border-b">
-              <h3 className="text-lg font-semibold text-gray-800">Delete User{deleteUserObj.length > 1 ? 's' : ''}</h3>
+              <h3 className="text-lg font-semibold text-gray-800">
+                Delete User{deleteUserObj.length > 1 ? "s" : ""}
+              </h3>
               <button
                 className="text-gray-400 hover:text-gray-500"
                 onClick={() => setDeleteModalShow(false)}
               >
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <svg
+                  className="w-5 h-5"
+                  fill="currentColor"
+                  viewBox="0 0 20 20"
+                >
                   <path
                     fillRule="evenodd"
                     d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 011.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
@@ -883,13 +1088,18 @@ const ManageUsers = () => {
               </button>
             </div>
             <div className="px-6 py-4">
-              Are you sure you want to delete {deleteUserObj.length === 1 ? 'this user' : 'these users'}?
-              {deleteUserObj.some(user => user.role === 1) && (
-                <> If yes, all the ownership would be transferred to Super Admin '{superAdmin.first_name} {superAdmin.last_name}'.</>
+              Are you sure you want to delete{" "}
+              {deleteUserObj.length === 1 ? "this user" : "these users"}?
+              {deleteUserObj.some((user) => user.role === 1) && (
+                <>
+                  {" "}
+                  If yes, all the ownership would be transferred to Super Admin
+                  '{superAdmin.first_name} {superAdmin.last_name}'.
+                </>
               )}
               {deleteUserObj.length > 0 && (
                 <ul className="mt-2 list-disc list-inside">
-                  {deleteUserObj.map(user => (
+                  {deleteUserObj.map((user) => (
                     <li key={user.id}>
                       {user.first_name} {user.last_name}
                       {user.role === 1 && " (Admin)"}

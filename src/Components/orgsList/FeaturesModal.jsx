@@ -18,8 +18,16 @@ const FeaturesModal = ({
   setFormError,
   editOrgName,
   editLogo,
-  editDomainName
+  editDomainName,
+  userLimit,
+  setUserLimit,
+  aiUserLimit,
+  setAiUserLimit,
+  editAiUserLimit,
+  editUserLimit,
 }) => {
+  const limitOptions = ["No Limit", 50, 100, 150, 200, 300, 400, 500];
+
   const [activeTab, setActiveTab] = useState("orgTab");
   const [features, setFeatures] = useState(null);
 
@@ -95,7 +103,10 @@ const FeaturesModal = ({
                     <label htmlFor="companyName" className="text-gray-700">
                       Company Name <span className="text-red-500">*</span>
                     </label>
-                    <IconProgressCheck style={{ cursor: "pointer" }} onClick={editOrgName}/>
+                    <IconProgressCheck
+                      style={{ cursor: "pointer" }}
+                      onClick={editOrgName}
+                    />
                   </div>
                   <input
                     type="text"
@@ -115,18 +126,30 @@ const FeaturesModal = ({
                     <label htmlFor="companyName" className="text-gray-700">
                       Domain<span className="text-red-500">*</span>
                     </label>
-                    <IconProgressCheck style={{ cursor: "pointer" }} onClick={editDomainName} />
+                    <IconProgressCheck
+                      style={{ cursor: "pointer" }}
+                      onClick={editDomainName}
+                    />
                   </div>
-                  <DomainInput domain={domain} setDomain={setDomain} formError={formError} setFormError={setFormError} hideLabel={true}/>
+                  <DomainInput
+                    domain={domain}
+                    setDomain={setDomain}
+                    formError={formError}
+                    setFormError={setFormError}
+                    hideLabel={true}
+                  />
                 </div>
 
                 {/* Company Logo */}
                 <div className="mt-4 w-full">
                   <div className="flex gap-2">
-<label htmlFor="companyLogo" className="text-gray-700">
-                    Company Logo
-                  </label>
-                  <IconProgressCheck style={{ cursor: "pointer" }} onClick={editLogo}/>
+                    <label htmlFor="companyLogo" className="text-gray-700">
+                      Company Logo
+                    </label>
+                    <IconProgressCheck
+                      style={{ cursor: "pointer" }}
+                      onClick={editLogo}
+                    />
                   </div>
                   <div className="mt-2 relative w-40 h-40 border border-gray-300 rounded-md">
                     <img
@@ -148,6 +171,57 @@ const FeaturesModal = ({
                       onChange={handleOrgIconChange}
                     />
                   </div>
+                </div>
+                {/* User Limit */}
+                <div className="mt-4 w-full">
+                  <div className="flex gap-2">
+                    <label htmlFor="userLimit" className="text-gray-700">
+                      User Limit <span className="text-red-500">*</span>
+                    </label>
+                    <IconProgressCheck
+                      style={{ cursor: "pointer" }}
+                      onClick={editUserLimit}
+                    />
+                  </div>
+                  <select
+                    id="userLimit"
+                    name="userLimit"
+                    value={userLimit}
+                    onChange={(e) => setUserLimit(e.target.value)}
+                    className="block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-blue-400 focus:ring-blue-300 focus:ring-opacity-40 focus:outline-none focus:ring"
+                  >
+                    {limitOptions.map((limit) => (
+                      <option key={limit} value={limit}>
+                        {limit}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* AI User Limit */}
+                <div className="mt-4 w-full">
+                  <div className="flex gap-2">
+                    <label htmlFor="aiUserLimit" className="text-gray-700">
+                      AI User Limit <span className="text-red-500">*</span>
+                    </label>
+                    <IconProgressCheck
+                      style={{ cursor: "pointer" }}
+                      onClick={editAiUserLimit}
+                    />
+                  </div>
+                  <select
+                    id="aiUserLimit"
+                    name="aiUserLimit"
+                    value={aiUserLimit}
+                    onChange={(e) => setAiUserLimit(e.target.value)}
+                    className="block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-blue-400 focus:ring-blue-300 focus:ring-opacity-40 focus:outline-none focus:ring"
+                  >
+                    {limitOptions.map((limit) => (
+                      <option key={limit} value={limit}>
+                        {limit}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </form>
               <div className="flex justify-end border-t border-gray-200 sticky bottom-0 bg-white z-10 gap-4 pt-4 mt-4">

@@ -44,6 +44,10 @@ const OrgEdit = () => {
   const [isIconUpdated, setIsIconUpdated] = useState(false);
   const [fetchedIcon, setFetchedIcon] = useState(null);
   const [formError, setFormError] = useState({});
+const [userLimit, setUserLimit] = useState("No Limit");
+const [aiUserLimit, setAiUserLimit] = useState("No Limit");
+
+const limitOptions = ["No Limit", 50, 100, 150, 200, 300, 400, 500];
 
   const handleChangeOrgName = (event) => {
     setOrgName(event.target.value);
@@ -51,6 +55,8 @@ const OrgEdit = () => {
 
   const handleEditOrg = (orgObject) => {
     setOrgName(orgObject.company_name);
+    setUserLimit(orgObject.total_user_bucket)
+    setAiUserLimit(orgObject.ai_user_bucket)
   };
 
   const editLogo = () => {
@@ -89,6 +95,55 @@ const OrgEdit = () => {
       toast.error("Please fill out all required fields.");
     }
   };
+  const editUserLimit = () => {
+  if (userLimit !== undefined && userLimit !== "") {
+    setFormError({});
+    axios
+      .put(`${baseURL}/updateUserLimit/${orgId}`, {
+        userLimit: userLimit, // can be "No Limit" or number
+      })
+      .then((res) => {
+        toast.success("User limit updated successfully!");
+        getOrgInfo();
+        handleClose();
+      })
+      .catch((error) => {
+        toast.error("Failed to update user limit. Please try again.");
+        console.error(error);
+      });
+  } else {
+    const err = {};
+    err.userLimit = "User limit is mandatory";
+    setFormError(err);
+    toast.error("Please select a user limit.");
+  }
+};
+
+
+const editAiUserLimit = () => {
+  if (aiUserLimit !== undefined && aiUserLimit !== "") {
+    setFormError({});
+    axios
+      .put(`${baseURL}/updateAiUserLimit/${orgId}`, {
+        aiUserLimit: aiUserLimit, // can be "No Limit" or number
+      })
+      .then((res) => {
+        toast.success("AI user limit updated successfully!");
+        getOrgInfo();
+        handleClose();
+      })
+      .catch((error) => {
+        toast.error("Failed to update AI user limit. Please try again.");
+        console.error(error);
+      });
+  } else {
+    const err = {};
+    err.aiUserLimit = "AI user limit is mandatory";
+    setFormError(err);
+    toast.error("Please select an AI user limit.");
+  }
+};
+
   const editOrgName = () => {
     if (orgName) {
       setFormError({});
@@ -211,47 +266,63 @@ const OrgEdit = () => {
   };
 
   const columns = [
-    {
-      field: "index",
-      headerName: "Id",
-      width: 70,
-      align: "left",
-      headerAlign: "left",
-    },
-    { field: "company_name", headerName: "Organisation Name", flex: 1 },
-    {
-      field: "status",
-      headerName: "Status",
-      flex: 1,
-      renderCell: (params) => (params.value ? "Active" : "Inactive"),
-    },
-    {
-      field: "action",
-      headerName: "Action",
-      width: 200,
-      sortable: false,
-      renderCell: (params) => (
-        <Button
-          variant="outlined"
-          size="small"
-          startIcon={<EditOutlinedIcon />}
-          onClick={() => {
-            handleEditOrg(params.row);
-            handleShow();
-          }}
-        >
-          Edit
-        </Button>
-      ),
-    },
-  ];
+  {
+    field: "index",
+    headerName: "Id",
+    width: 70,
+    align: "left",
+    headerAlign: "left",
+  },
+  { field: "company_name", headerName: "Organisation Name", flex: 1 },
+  {
+    field: "total_user_bucket",
+    headerName: "User Limit",
+    flex: 1,
+    renderCell: (params) => (params.value === null ? "No Limit" : params.value),
+  },
+  {
+    field: "ai_user_bucket",
+    headerName: "AI User Limit",
+    flex: 1,
+    renderCell: (params) => (params.value === null ? "No Limit" : params.value),
+  },
+  {
+    field: "status",
+    headerName: "Status",
+    flex: 1,
+    renderCell: (params) => (params.value ? "Active" : "Inactive"),
+  },
+  {
+    field: "action",
+    headerName: "Action",
+    width: 200,
+    sortable: false,
+    renderCell: (params) => (
+      <Button
+        variant="outlined"
+        size="small"
+        startIcon={<EditOutlinedIcon />}
+        onClick={() => {
+          handleEditOrg(params.row);
+          handleShow();
+        }}
+      >
+        Edit
+      </Button>
+    ),
+  },
+];
+
 
   const rows = orgInfo.map((org, index) => ({
-    id: org.id,
-    index: index + 1,
-    company_name: org.company_name,
-    status: org.status,
-  }));
+  id: org.id,
+  index: index + 1,
+  company_name: org.company_name,
+  total_user_bucket: org.total_user_bucket,   // ✅ new
+  ai_user_bucket: org.ai_user_bucket,         // ✅ new
+  status: org.status,
+}));
+
 
   const columnsTwo = [
     {
@@ -368,6 +439,15 @@ const OrgEdit = () => {
           editOrgName={editOrgName}
           editLogo={editLogo}
           editDomainName={editDomainName}
+
+          userLimit={userLimit} 
+          setUserLimit={setUserLimit}
+
+          aiUserLimit={aiUserLimit} 
+          setAiUserLimit={setAiUserLimit}
+
+          editAiUserLimit={editAiUserLimit}
+          editUserLimit={editUserLimit}
         />
       )}
 

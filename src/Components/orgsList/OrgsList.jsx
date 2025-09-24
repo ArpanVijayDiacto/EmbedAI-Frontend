@@ -56,6 +56,10 @@ const OrgsList = () => {
   const [department, setDepartment] = useState("");
   const [location, setLocation] = useState("");
   const [domain, setDomain] = useState("");
+  const [userLimit, setUserLimit] = useState("No Limit");
+  const [aiUserLimit, setAiUserLimit] = useState("No Limit");
+
+  const limitOptions = ["No Limit", 50, 100, 150, 200, 300, 400, 500];
 
   const [formError, setFormError] = useState({});
   const handleClose = () => {
@@ -70,7 +74,10 @@ const OrgsList = () => {
     setDepartment("");
     setLocation("");
     setSelectedFeatures([]);
+    setUserLimit("No Limit");
+    setAiUserLimit("No Limit");
   };
+
   const handleShow = async () => {
     setShow(true);
     const featuresList = await axios.get(
@@ -200,65 +207,67 @@ const OrgsList = () => {
   }
 
   function saveInfo() {
-  const err = {};
+    const err = {};
 
-  if (!firstName) {
-    err.firstName = "First Name is mandatory";
-  }
-  if (!lastName) {
-    err.lastName = "Last Name is mandatory";
-  }
-  if (!email) {
-    err.email = "Email is mandatory";
-  }
-  if (!companyName) {
-    err.companyName = "Company Name is mandatory";
-  }
-  if (!jobTitle) {
-    err.jobTitle = "Job Title is mandatory";
-  }
-  if (!domain) {
-    err.domain = "Domain is mandatory";
-  } else if (
-    !validator.isFQDN(domain, { require_tld: true, allow_underscores: false })
-  ) {
-    err.domain = "Please enter a valid domain (e.g., example.com)";
-  }
-  if (!(selectedFeatures.length > 0)) {
-    err.tool = "At least one feature selection is mandatory";
-  }
+    if (!firstName) {
+      err.firstName = "First Name is mandatory";
+    }
+    if (!lastName) {
+      err.lastName = "Last Name is mandatory";
+    }
+    if (!email) {
+      err.email = "Email is mandatory";
+    }
+    if (!companyName) {
+      err.companyName = "Company Name is mandatory";
+    }
+    if (!jobTitle) {
+      err.jobTitle = "Job Title is mandatory";
+    }
+    if (!domain) {
+      err.domain = "Domain is mandatory";
+    } else if (
+      !validator.isFQDN(domain, { require_tld: true, allow_underscores: false })
+    ) {
+      err.domain = "Please enter a valid domain (e.g., example.com)";
+    }
+    if (!(selectedFeatures.length > 0)) {
+      err.tool = "At least one feature selection is mandatory";
+    }
 
-  if (Object.keys(err).length > 0) {
-    setFormError(err);
-    toast.error("Please fill out all required fields correctly.");
-    return;
-  }
+    if (Object.keys(err).length > 0) {
+      setFormError(err);
+      toast.error("Please fill out all required fields correctly.");
+      return;
+    }
 
-  setFormError({});
-  axios
-    .post(`${baseURL}/organizationRegistration`, {
-      firstName,
-      lastName,
-      workEmail: email,
-      companyName,
-      jobTitle,
-      phone: phone || null,
-      department: department || null,
-      location: location || null,
-      domain: domain.toLowerCase().trim(), // ✅ normalize domain
-      selectedFeatures,
-    })
-    .then(function (response) {
-      toast.success("Organization information saved successfully!");
-      handleClose();
-      getAllOrgs();
-    })
-    .catch(function (error) {
-      toast.error(
-        "Failed to save organization information. Please try again."
-      );
-    });
-}
+    setFormError({});
+    axios
+      .post(`${baseURL}/organizationRegistration`, {
+        firstName,
+        lastName,
+        workEmail: email,
+        companyName,
+        jobTitle,
+        phone: phone || null,
+        department: department || null,
+        location: location || null,
+        domain: domain.toLowerCase().trim(), // ✅ normalize domain
+        selectedFeatures,
+        userLimit:userLimit,
+        aiUserLimit: aiUserLimit
+      })
+      .then(function (response) {
+        toast.success("Organization information saved successfully!");
+        handleClose();
+        getAllOrgs();
+      })
+      .catch(function (error) {
+        toast.error(
+          "Failed to save organization information. Please try again."
+        );
+      });
+  }
 
   const handleToolSelect = (event) => {
     const selectedTool = event.target.value;
@@ -598,12 +607,53 @@ const OrgsList = () => {
                   </div>
                 </div>
                 <DomainInput
-        domain={domain}
-        setDomain={setDomain}
-        formError={formError}
-        setFormError={setFormError}
-        hideLabel={false}
-      />
+                  domain={domain}
+                  setDomain={setDomain}
+                  formError={formError}
+                  setFormError={setFormError}
+                  hideLabel={false}
+                />
+                <div className="grid grid-cols-1 gap-6 mt-4 sm:grid-cols-2">
+                  <div>
+                    <label className="text-gray-700" htmlFor="userLimit">
+                      User Limit{" "}
+                      <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    <select
+                      id="userLimit"
+                      name="userLimit"
+                      value={userLimit}
+                      onChange={(e) => setUserLimit(e.target.value)}
+                      className="block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-blue-400 focus:ring-blue-300 focus:ring-opacity-40 focus:outline-none focus:ring"
+                    >
+                      {limitOptions.map((limit) => (
+                        <option key={limit} value={limit}>
+                          {limit}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-gray-700" htmlFor="aiUserLimit">
+                      AI User Limit{" "}
+                      <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    <select
+                      id="aiUserLimit"
+                      name="aiUserLimit"
+                      value={aiUserLimit}
+                      onChange={(e) => setAiUserLimit(e.target.value)}
+                      className="block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-blue-400 focus:ring-blue-300 focus:ring-opacity-40 focus:outline-none focus:ring"
+                    >
+                      {limitOptions.map((limit) => (
+                        <option key={limit} value={limit}>
+                          {limit}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
                 {/* <div className="mt-4">
                                     <label className="text-gray-700">Select Tools <span className="text-red-500 font-bold">*</span></label>
                                     <div className="flex space-x-8 mt-2">
