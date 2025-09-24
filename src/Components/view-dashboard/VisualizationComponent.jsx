@@ -370,71 +370,164 @@ export default function VisualizationComponent({
         return true;
     }
 
+    // ---- currency-aware formatter for the TABLE (no $ fallback) ----
+    function formatMoneyCell(value, colMeta) {
+        if (value === null || value === undefined || value === "") return "";
+        const num = Number(value);
+        const precision =
+            typeof colMeta?.precision === "number" ? colMeta.precision : 2;
+
+        // strongest: explicit symbol from BE
+        if (colMeta?.currencySymbol) {
+            return `${colMeta.currencySymbol} ${num.toLocaleString("en-IN", {
+                minimumFractionDigits: precision,
+                maximumFractionDigits: precision
+            })}`;
+        }
+
+        // next: use currency code with Intl
+        if (colMeta?.currencyCode) {
+            try {
+                return new Intl.NumberFormat("en-IN", {
+                    style: "currency",
+                    currency: colMeta.currencyCode,
+                    minimumFractionDigits: precision,
+                    maximumFractionDigits: precision
+                }).format(num);
+            } catch {
+                /* ignore and fall through */
+            }
+        }
+
+        // last resort: just a number (NO $)
+        return num.toLocaleString("en-IN", {
+            minimumFractionDigits: precision,
+            maximumFractionDigits: precision
+        });
+    }
+
+
+    // const columnsDG = useMemo(() => {
+    //     if (!results.length) return [];
+
+    //     return Object.keys(results[0]).map((key) => {
+    //         const headerName = key.replace(/_/g, " ");
+    //         const column = {
+    //             field: key,
+    //             headerName,
+    //             flex: 1,
+    //             minWidth: 140,
+    //             renderCell: (params) => {
+    //                 const value = params.value;
+    //                 // Get format type from backend (business meaning)
+    //                 // const columnFormat = domoResult.columns.find(c => c.name === params.field)?.format;
+    //                 const columnFormat = domoResult?.columns?.find(c => c.name === params.field)?.format;
+    //                 const fieldName = params.field.toLowerCase();
+
+    //                 // Handle null/empty cases
+    //                 if (value === null || value === undefined || value === "") {
+    //                     return "";
+    //                 }
+
+    //                 // FRONTEND RESPONSIBILITY: Determine display format based on field type
+    //                 const isTimeDimension = isTimeField(fieldName, value);
+
+    //                 // Apply formatting based on data type and backend semantics
+    //                 if (typeof value === 'number' || (typeof value === 'string' && !isNaN(Number(value)))) {
+    //                     const numValue = Number(value);
+
+    //                     // Handle time dimensions (no formatting)
+    //                     if (isTimeDimension) {
+    //                         return Number.isInteger(numValue) ? numValue.toString() : numValue.toFixed(0);
+    //                     }
+
+    //                     // Handle monetary values (with $ format)
+    //                     if (columnFormat === "$") {
+    //                         return `$ ${numValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    //                     }
+
+    //                     // Handle percentage values (with % format)
+    //                     if (columnFormat === "%") {
+    //                         return formatValue(numValue, "%", /*abbrev*/ false);
+    //                     }
+
+    //                     // Regular number formatting: Apply standard formatting
+    //                     if (Number.isInteger(numValue) && numValue < 1000) {
+    //                         return numValue.toLocaleString("en-US");
+    //                     }
+
+    //                     if (Number.isInteger(numValue)) {
+    //                         return numValue.toLocaleString("en-US");
+    //                     }
+
+    //                     return numValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    //                 }
+
+    //                 // Return non-numeric values as-is
+    //                 return value;
+    //             }
+    //         };
+
+    //         return column;
+    //     });
+    //     // }, [results, domoResult.columns]);
+    // }, [results, domoResult?.columns]);
+
     const columnsDG = useMemo(() => {
         if (!results.length) return [];
 
         return Object.keys(results[0]).map((key) => {
             const headerName = key.replace(/_/g, " ");
-            const column = {
+            return {
                 field: key,
                 headerName,
                 flex: 1,
                 minWidth: 140,
                 renderCell: (params) => {
                     const value = params.value;
-                    // Get format type from backend (business meaning)
-                    // const columnFormat = domoResult.columns.find(c => c.name === params.field)?.format;
-                    const columnFormat = domoResult?.columns?.find(c => c.name === params.field)?.format;
-                    const fieldName = params.field.toLowerCase();
+                    const meta =
+                        domoResult?.columns?.find((c) => c.name === params.field) || {};
+                    const fmt = meta.format;               // "$" | "%" | "number" | etc.
+                    const semantic = meta.semanticType;    // "money" | "percent" | "count" | ...
 
-                    // Handle null/empty cases
-                    if (value === null || value === undefined || value === "") {
-                        return "";
+                    if (value === null || value === undefined || value === "") return "";
+
+                    // money → use currencySymbol / currencyCode (NO $ fallback)
+                    if (semantic === "money" || fmt === "$") {
+                        return formatMoneyCell(value, meta);
                     }
 
-                    // FRONTEND RESPONSIBILITY: Determine display format based on field type
+                    // percent → your existing formatter
+                    if (semantic === "percent" || fmt === "%") {
+                        return formatValue(Number(value), "%", /*abbrev*/ false);
+                    }
+
+                    // time-ish fields → show raw/narrow
+                    const fieldName = String(params.field).toLowerCase();
                     const isTimeDimension = isTimeField(fieldName, value);
-
-                    // Apply formatting based on data type and backend semantics
-                    if (typeof value === 'number' || (typeof value === 'string' && !isNaN(Number(value)))) {
-                        const numValue = Number(value);
-
-                        // Handle time dimensions (no formatting)
-                        if (isTimeDimension) {
-                            return Number.isInteger(numValue) ? numValue.toString() : numValue.toFixed(0);
-                        }
-
-                        // Handle monetary values (with $ format)
-                        if (columnFormat === "$") {
-                            return `$ ${numValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-                        }
-
-                        // Handle percentage values (with % format)
-                        if (columnFormat === "%") {
-                            return formatValue(numValue, "%", /*abbrev*/ false);
-                        }
-
-                        // Regular number formatting: Apply standard formatting
-                        if (Number.isInteger(numValue) && numValue < 1000) {
-                            return numValue.toLocaleString("en-US");
-                        }
-
-                        if (Number.isInteger(numValue)) {
-                            return numValue.toLocaleString("en-US");
-                        }
-
-                        return numValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    if (isTimeDimension) {
+                        const n = Number(value);
+                        return Number.isFinite(n)
+                            ? (Number.isInteger(n) ? n.toString() : n.toFixed(0))
+                            : String(value);
                     }
 
-                    // Return non-numeric values as-is
+                    // generic number
+                    if (typeof value === "number" || (typeof value === "string" && !isNaN(Number(value)))) {
+                        const n = Number(value);
+                        return Number.isInteger(n)
+                            ? n.toLocaleString("en-IN")
+                            : n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    }
+
+                    // everything else
                     return value;
                 }
             };
-
-            return column;
         });
-        // }, [results, domoResult.columns]);
     }, [results, domoResult?.columns]);
+
+
     const rowsDG = useMemo(
         () => results.map((row, index) => ({ id: index, ...row })),
         [results]

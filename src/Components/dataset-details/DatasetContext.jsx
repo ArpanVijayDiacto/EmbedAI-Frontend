@@ -13,14 +13,11 @@ function getCurrentEntry(assetType, raw, activeTable) {
 
     if ((assetType || '').toLowerCase() === 'single') {
         const platform = raw.asset.platform;
-        const section =
-            platform === 'Snowflake' ? raw.snowflake :
-                platform === 'MySQL' ? raw.mysql :
-                    platform === 'MSSQL' ? raw.mssql :
-                        platform === 'Excel' ? raw.excel :
-                            platform === 'Lakehouse' ? raw.lakehouse :
-                                null;
-
+        const section = platform === 'Snowflake' ? raw.snowflake :
+            platform === 'MySQL' ? raw.mysql :
+                platform === 'MSSQL' ? raw.mssql :
+                    platform === 'Excel' ? raw.excel :
+                        platform === 'Lakehouse' ? raw.lakehouse : null;
 
         const tList = section?.tables || [];
         const table = tList.find(t => t.tableName === activeTable) || tList[0] || null;
@@ -33,27 +30,19 @@ function getCurrentEntry(assetType, raw, activeTable) {
         if (!item) return { platform: '', table: null, childId: null };
 
         const platform = item.platform;
-        // const table =
-        //     platform === 'Snowflake' ? item.snowflake?.tables?.[0] :
-        //         platform === 'MySQL' ? item.mysql?.tables?.[0] :
-        //             platform === 'MSSQL' ? item.mssql?.tables?.[0] :
-        //                 platform === 'Excel' ? item.excel?.tables?.[0] : null;
-
-        const table =
-            platform === 'Snowflake' ? item.snowflake?.tables?.[0] :
-                platform === 'MySQL' ? item.mysql?.tables?.[0] :
-                    platform === 'MSSQL' ? item.mssql?.tables?.[0] :
-                        platform === 'Excel' ? item.excel?.tables?.[0] :
-                            platform === 'Lakehouse' ? item.lakehouse?.tables?.[0] :
-                                null;
-
+        const table = platform === 'Snowflake' ? item.snowflake?.tables?.[0] :
+            platform === 'MySQL' ? item.mysql?.tables?.[0] :
+                platform === 'MSSQL' ? item.mssql?.tables?.[0] :
+                    platform === 'Excel' ? item.excel?.tables?.[0] :
+                        platform === 'Lakehouse' ? item.lakehouse?.tables?.[0] : null;
 
         return { platform, table, childId: item.assetId };
     }
+
     return { platform: '', table: null, childId: null };
 }
 
-export default function DatasetContext({ activeTable, assetType, data }) {
+export default function DatasetContext({ activeTable, assetType, data, onDataUpdate }) {
     const { enqueueSnackbar } = useSnackbar();
     const { id, assetId: assetIdParam } = useParams();
     const parentAssetId = assetIdParam || id;
@@ -62,6 +51,11 @@ export default function DatasetContext({ activeTable, assetType, data }) {
         () => getCurrentEntry(assetType, data, activeTable),
         [assetType, data, activeTable]
     );
+
+    // Resolve a usable metadata id from various possible API shapes
+    const metadataId = useMemo(() => {
+        return table?.metadataId ?? table?.id ?? table?.metaId ?? table?.tableId ?? null;
+    }, [table]);
 
     const isCombined = (assetType || '').toLowerCase() === 'combined';
 
@@ -83,13 +77,46 @@ export default function DatasetContext({ activeTable, assetType, data }) {
         setQueryPrompt(table?.queryPrompt || '');
     }, [table?.tableName, table?.tableDescription, table?.summaryPrompt, table?.queryPrompt]);
 
+    // const isDirty = tableDescription.trim().length > 0 ||
+    //     summaryPrompt.trim().length > 0 ||
+    //     queryPrompt.trim().length > 0;
+
+    // Compare against current table values to avoid false "dirty"
+    const original = useMemo(() => ({
+        tableDescription: table?.tableDescription || '',
+        summaryPrompt: table?.summaryPrompt || '',
+        queryPrompt: table?.queryPrompt || ''
+    }), [table?.tableDescription, table?.summaryPrompt, table?.queryPrompt]);
+
     const isDirty =
-        tableDescription.trim().length > 0 ||
-        summaryPrompt.trim().length > 0 ||
-        queryPrompt.trim().length > 0;
+        tableDescription !== original.tableDescription ||
+        summaryPrompt !== original.summaryPrompt ||
+        queryPrompt !== original.queryPrompt;
 
     // API helper function
     const withTarget = (body) => (isCombined ? { targetAssetId: childId, ...body } : body);
+
+    // Helper function to update the table object in the parent data
+    // const updateTableInData = (updatedFields) => {
+    //     if (!table?.id || !onDataUpdate) return;
+
+    const updateTableInData = (updatedFields) => {
+        if (!onDataUpdate) return;
+
+        // Create updated table object
+        const updatedTable = {
+            ...table,
+            ...updatedFields
+        };
+
+        // Call parent's update function if available
+        onDataUpdate(updatedTable, {
+            platform,
+            childId,
+            assetType,
+            activeTable
+        });
+    };
 
     const resetAll = () => {
         setTableDescription(table?.tableDescription || '');
@@ -97,16 +124,30 @@ export default function DatasetContext({ activeTable, assetType, data }) {
         setQueryPrompt(table?.queryPrompt || '');
     };
 
+    // const saveAll = async () => {
+    //     if (!table?.id || !platform) return;
+
     const saveAll = async () => {
-        if (!table?.id || !platform) return;
+        if (!metadataId || !platform) return;
+
         try {
             await axios.put(`${baseURL}/dataset/${parentAssetId}/context`, withTarget({
                 platform,
-                metadataId: table.id,
+                // metadataId: table.id,
+                
+                metadataId,
                 tableDescription,
                 summaryPrompt,
                 queryPrompt,
             }));
+
+            // Update the table object with the saved data
+            updateTableInData({
+                tableDescription,
+                summaryPrompt,
+                queryPrompt
+            });
+
             enqueueSnackbar('Dataset context saved.', { variant: 'success' });
         } catch (e) {
             console.error('saveAll failed', e);
@@ -115,17 +156,30 @@ export default function DatasetContext({ activeTable, assetType, data }) {
     };
 
     const clearAll = async () => {
-        if (!table?.id || !platform) return;
+        // if (!table?.id || !platform) return;
+        if (!metadataId || !platform) return;
+
         try {
             await axios.delete(`${baseURL}/dataset/${parentAssetId}/context`, {
                 data: withTarget({
                     platform,
-                    metadataId: table.id,
+                    // metadataId: table.id,
+                    metadataId,
                 })
             });
+
+            // Update local state
             setTableDescription('');
             setSummaryPrompt('');
             setQueryPrompt('');
+
+            // Update the table object with cleared data
+            updateTableInData({
+                tableDescription: '',
+                summaryPrompt: '',
+                queryPrompt: ''
+            });
+
             enqueueSnackbar('Dataset context cleared.', { variant: 'success' });
         } catch (e) {
             console.error('clearAll failed', e);
@@ -165,7 +219,6 @@ export default function DatasetContext({ activeTable, assetType, data }) {
                 e.preventDefault();
                 const newValue = value.substring(0, cursorPosition - 2) + value.substring(cursorPosition);
                 setValue(newValue);
-
                 setTimeout(() => {
                     e.target.selectionStart = e.target.selectionEnd = cursorPosition - 2;
                 }, 0);
@@ -216,13 +269,18 @@ export default function DatasetContext({ activeTable, assetType, data }) {
                         <button
                             onClick={saveAll}
                             disabled={!isDirty}
-                            className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${isDirty ? 'bg-blue-500 hover:bg-blue-600 text-white' : 'bg-gray-300 text-white cursor-not-allowed'}`}
+                            className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${isDirty
+                                ? 'bg-blue-500 hover:bg-blue-600 text-white'
+                                : 'bg-gray-300 text-white cursor-not-allowed'
+                                }`}
                         >
                             Save
                         </button>
                     </div>
                 </div>
-                <p className="text-gray-500 text-sm mt-1">Describe the dataset and provide prompts to help Embed AI tasks.</p>
+                <p className="text-gray-500 text-sm mt-1">
+                    Describe the dataset and provide prompts to help Embed AI tasks.
+                </p>
             </div>
 
             <div className="2xl:grid 2xl:grid-cols-3 2xl:gap-6 2xl:mb-6">
@@ -261,6 +319,7 @@ export default function DatasetContext({ activeTable, assetType, data }) {
                             />
                         </div>
                     </div>
+
                     <div className="border border-gray-300 rounded-md bg-gray-50 shadow-sm flex flex-col">
                         <div className="px-4 py-3 border-b border-gray-300 bg-gray-600 rounded-t-md">
                             <label className="block text-sm font-medium text-white">Insights Prompt</label>
@@ -277,8 +336,6 @@ export default function DatasetContext({ activeTable, assetType, data }) {
                             />
                         </div>
                     </div>
-
-                    
                 </div>
             </div>
         </section>
