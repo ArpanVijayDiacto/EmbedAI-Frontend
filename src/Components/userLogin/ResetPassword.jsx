@@ -59,9 +59,10 @@ const ResetPassword = () => {
         e.preventDefault();
         if (verifyData.email) {
             setFormError({});
+            const domain = window.location.hostname;
             axios
                 .post(`${baseURL}/generate-otp`, {
-                    org: verifyData.email == "r.h@d.com" ? "diacto-support" : "diacto",
+                    domain: domain,
                     email: verifyData.email
                 })
                 .then(function (response) {
@@ -151,9 +152,10 @@ const ResetPassword = () => {
             resetPassData.newPassword === resetPassData.confirmPassword;
         if (validated) {
             setFormError({});
+            const domain = window.location.hostname;
             axios
                 .post(`${baseURL}/verify-otp`, {
-                    org: verifyData.email == "r.h@d.com" ? "diacto-support" : "diacto",
+                    domain: domain,
                     email: verifyData.email,
                     otp: resetPassData.otp,
                     password: resetPassData.newPassword
@@ -212,7 +214,7 @@ const ResetPassword = () => {
     const handleResendOTP = () => {
         axios
             .post(`${baseURL}/generate-otp`, {
-                org: verifyData.email == "r.h@d.com" ? "diacto-support" : "diacto",
+                domain: window.location.hostname,
                 email: verifyData.email
             })
             .then(function (response) {

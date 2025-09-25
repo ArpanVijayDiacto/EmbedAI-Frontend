@@ -25,6 +25,9 @@ const FeaturesModal = ({
   setAiUserLimit,
   editAiUserLimit,
   editUserLimit,
+  handleLandingPageImageChange,
+  uploadLandingPageImage,
+  landingPageImage
 }) => {
   const limitOptions = ["No Limit", 50, 100, 150, 200, 300, 400, 500];
 
@@ -93,7 +96,7 @@ const FeaturesModal = ({
         </div>
 
         {/* Body */}
-        <div className="mt-4">
+        <div className="mt-4 h-[500px] overflow-auto">
           {activeTab === "orgTab" && (
             <>
               <form className="flex flex-col items-start">
@@ -172,6 +175,48 @@ const FeaturesModal = ({
                     />
                   </div>
                 </div>
+                {/* Landing Page Image */}
+                <div className="mt-4 w-full">
+                  <div className="flex gap-2">
+                    <label htmlFor="landingPageImage" className="text-gray-700">
+                      Landing Page Image
+                    </label>
+                    <IconProgressCheck
+                      style={{ cursor: "pointer" }}
+                      onClick={uploadLandingPageImage}
+                    />
+                  </div>
+                  <div className="mt-2 relative w-40 h-40 border border-gray-300 rounded-md">
+                    {landingPageImage && (
+                      <img
+                        src={landingPageImage} // pass from parent state
+                        alt="Landing Page"
+                        className="object-cover w-full h-full rounded-md"
+                      />
+                    )}
+                    {
+                      !landingPageImage && <div>
+                        Upload Image
+                      </div>
+                    }
+                    <label
+                      htmlFor="landingPageImgInput"
+                      className="absolute bottom-0 right-0 p-1 bg-gray-200 rounded-tl-md cursor-pointer"
+                    >
+                      <FiEdit size={15} className="text-gray-500" />
+                    </label>
+                    <input
+                      type="file"
+                      style={{ visibility: "hidden" }}
+                      accept=".jpg, .jpeg, .png"
+                      id="landingPageImgInput"
+                      onChange={(e) =>
+                        handleLandingPageImageChange(e)
+                      }
+                    />
+                  </div>
+                </div>
+
                 {/* User Limit */}
                 <div className="mt-4 w-full">
                   <div className="flex gap-2">
