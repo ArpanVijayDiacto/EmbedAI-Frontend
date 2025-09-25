@@ -46,6 +46,8 @@ const OrgEdit = () => {
   const [formError, setFormError] = useState({});
 const [userLimit, setUserLimit] = useState("No Limit");
 const [aiUserLimit, setAiUserLimit] = useState("No Limit");
+const [landingPageFile , setLandingPageFile ] = useState(null);
+const [landingPageImage , setLandingPageImage] = useState("");
 
 const limitOptions = ["No Limit", 50, 100, 150, 200, 300, 400, 500];
 
@@ -194,6 +196,7 @@ const editAiUserLimit = () => {
 
   useEffect(() => {
     getOrgIcon();
+    getLandingPageImage()
   }, []);
 
   const getOrgIcon = () => {
@@ -211,7 +214,57 @@ const editAiUserLimit = () => {
         });
     });
   };
+ const getLandingPageImage = async ( ) => {
+  try {
+    const response = await axios.post(`${baseURL}/retrieveLandingPageImage`, {
+      orgId,
+    });
 
+    if (response.status === 200 && response.data?.dataUrl) {
+      console.log("response from the backend" , response);
+      setLandingPageImage(response.data.dataUrl);
+    } else {
+      console.warn("No landing page image found for org/domain");
+      setLandingPageImage(null);
+    }
+  } catch (error) {
+    console.error("Error fetching landing page image:", error);
+    setLandingPageImage(null);
+  }
+};
+
+const uploadLandingPageImage = async () => {
+  if (!landingPageFile) {
+    return toast.error("No image file is present to upload");
+  }
+
+  const formData = new FormData();
+  formData.append("image", landingPageFile);
+  formData.append("orgId", orgId); // ✅ include orgId
+
+  try {
+    const response = await axios.post(`${baseURL}/uploadLandingPageImage`, formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+
+    if (response.status === 200) {
+      toast.success("Landing page image updated successfully!");
+    }
+  } catch (error) {
+    console.error("Error uploading landing page image:", error);
+    toast.error("Failed to upload landing page image");
+  }
+};
+ const handleLandingPageImageChange = async (event) => {
+  const image = event.target.files[0];
+
+  setLandingPageFile(image);
+  const imageUrl = URL.createObjectURL(image)
+  setLandingPageImage(imageUrl);
+  event.target.value = null;
+ }
   const handleOrgIconChange = (event) => {
     const iconValue = event.target.files[0];
     setIconFile(iconValue);
@@ -448,6 +501,10 @@ const editAiUserLimit = () => {
 
           editAiUserLimit={editAiUserLimit}
           editUserLimit={editUserLimit}
+
+          handleLandingPageImageChange={handleLandingPageImageChange}
+          uploadLandingPageImage={uploadLandingPageImage}
+          landingPageImage={landingPageImage}
         />
       )}
 
