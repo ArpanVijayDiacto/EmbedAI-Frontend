@@ -214,7 +214,7 @@ const ResetPassword = () => {
     const handleResendOTP = () => {
         axios
             .post(`${baseURL}/generate-otp`, {
-                org: verifyData.email == "r.h@d.com" ? "diacto-support" : "diacto",
+                domain: window.location.hostname,
                 email: verifyData.email
             })
             .then(function (response) {
