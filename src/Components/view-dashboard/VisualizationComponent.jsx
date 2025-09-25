@@ -270,10 +270,7 @@ export default function VisualizationComponent({
         console.log("Data received:", data);
     }, [chartsLoading, data])
 
-    /* if chatHistory finished loading later and we now know it was saved */
-    // useEffect(() => {
-    //     if (initialSaved && !isSavedQuery) setIsSavedQuery(true);
-    // }, [initialSaved]);
+
 
     /* 1. build table rows & insight lists --------------- */
     useEffect(() => {
@@ -291,12 +288,6 @@ export default function VisualizationComponent({
             setResults([]);
         }
 
-        // const insightArr = Array.isArray(insights)
-        //     ? insights
-        //     : typeof insights === "string"
-        //         ? insights.split("\n")
-        //         : [];
-        // setInsightPoints(insightArr.filter(Boolean).map((s) => s.trim()));
 
         const insightArr = Array.isArray(insights)
             ? insights
@@ -308,10 +299,7 @@ export default function VisualizationComponent({
         const moneyCol =
             domoResult?.columns?.find(c => c.semanticType === "money" || c.format === "$") || null;
 
-        // const normalized = insightArr
-        //     .filter(Boolean)
-        //     .map(s => s.trim())
-        //     .map(s => normalizeCurrencyInText(s, moneyCol));
+
 
         const normalized = insightArr
             .filter(Boolean)
@@ -428,44 +416,7 @@ export default function VisualizationComponent({
     }
 
 
-    // // ---- currency helpers for insights ----
-    // function getCurrencySymbolFromMeta(colMeta) {
-    //     if (!colMeta) return null;
-    //     if (colMeta.currencySymbol) return colMeta.currencySymbol; // e.g. ₹
-    //     if (colMeta.currencyCode) {
-    //         try {
-    //             // extract symbol from Intl by removing digits, punctuation & spaces
-    //             const sample = (0).toLocaleString('en-IN', { style: 'currency', currency: colMeta.currencyCode });
-    //             const symbol = sample.replace(/[\d.,\s]/g, '').trim();
-    //             return symbol || null;
-    //         } catch { /* ignore */ }
-    //     }
-    //     return null;
-    // }
 
-    // /**
-    //  * Rewrites occurrences like $9975.07 → ₹ 9,975.07 (en-IN grouping)
-    //  * Uses the column's precision if provided.
-    //  */
-    // function normalizeCurrencyInText(text, colMeta) {
-    //     const symbol = getCurrencySymbolFromMeta(colMeta);
-    //     if (!symbol) return text;
-
-    //     const precision = typeof colMeta?.precision === 'number' ? colMeta.precision : 2;
-
-    //     // match $ <number> or $<number> (with optional commas/decimals)
-    //     const moneyRegex = /\$\s*(-?\d{1,3}(?:,\d{3})*(?:\.\d+)?|-?\d+(?:\.\d+)?)/g;
-
-    //     return text.replace(moneyRegex, (_, amt) => {
-    //         const num = Number(String(amt).replace(/,/g, ''));
-    //         if (!Number.isFinite(num)) return `${symbol} ${amt}`; // fallback
-    //         const pretty = num.toLocaleString('en-IN', {
-    //             minimumFractionDigits: precision,
-    //             maximumFractionDigits: precision
-    //         });
-    //         return `${symbol} ${pretty}`;
-    //     });
-    // }
 
     function getCurrencySymbolFromMeta(colMeta) {
         if (!colMeta) return null;
@@ -515,6 +466,84 @@ export default function VisualizationComponent({
     }
 
 
+    /* ───────────────────── field classification helpers ───────────────────── */
+    const ID_LIKE_NAME = /(^(?:id|pk|key)$|(?:^|_)(?:id|code|sku|asin|imei|msisdn|vin|iban|ifsc|account|cust|emp|txn)(?:_|$))/i;
+    const PHONE_ZIP_NAME = /(phone|mobile|zip|postal|pincode|pin|ssn)/i;
+
+    function isIdentifierField(fieldName, colMeta) {
+        const name = String(fieldName || '');
+        const sem = String(colMeta?.semanticType || '').toLowerCase();
+        const fmt = String(colMeta?.format || '').toLowerCase();
+        const dtype = String(colMeta?.dataType || '').toLowerCase();
+
+        // Strong hints from metadata
+        if (['id', 'identifier', 'key', 'code'].includes(sem)) return true;
+        if (['id', 'identifier', 'key', 'code'].includes(fmt)) return true;
+
+        // Strings that are actually IDs/codes should never be number-formatted
+        if (dtype === 'string' || dtype === 'varchar' || dtype === 'char' || dtype === 'text') {
+            if (ID_LIKE_NAME.test(name) || PHONE_ZIP_NAME.test(name)) return true;
+        }
+
+        // Name-based heuristics
+        if (ID_LIKE_NAME.test(name) || PHONE_ZIP_NAME.test(name)) return true;
+
+        return false;
+    }
+
+    function isDateLikeValue(v) {
+        if (v == null) return false;
+        // ISO-like date/time or anything Date.parse can handle reliably
+        const s = String(v).trim();
+        if (!s) return false;
+        // quick patterns
+        if (/^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+\-]\d{2}:?\d{2})?)?$/.test(s)) return true;
+        if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) return true;         // US style
+        if (/^\d{2}-\d{2}-\d{4}$/.test(s)) return true;           // common dash style
+        // parseable?
+        const t = Date.parse(s);
+        return Number.isFinite(t);
+    }
+
+    function isDateTimeField(fieldName, colMeta, sampleValue) {
+        const name = String(fieldName || '').toLowerCase();
+        const sem = String(colMeta?.semanticType || '').toLowerCase();
+        const fmt = String(colMeta?.format || '').toLowerCase();
+        const dtype = String(colMeta?.dataType || '').toLowerCase();
+
+        if (['date', 'datetime', 'timestamp', 'time'].includes(sem)) return true;
+        if (['date', 'datetime', 'timestamp', 'time'].includes(fmt)) return true;
+        if (['date', 'datetime', 'timestamp'].includes(dtype)) return true;
+
+        // name hints
+        if (
+            name.includes('date') ||
+            name.includes('time') ||
+            name.includes('created') ||
+            name.includes('updated') ||
+            name.includes('dt')
+        ) {
+            // verify by value shape
+            if (isDateLikeValue(sampleValue)) return true;
+        }
+        return false;
+    }
+
+    /** measure-like: when we *do* want number formatting */
+    function isMeasureField(colMeta) {
+        const sem = String(colMeta?.semanticType || '').toLowerCase();
+        const fmt = String(colMeta?.format || '').toLowerCase();
+        const dtype = String(colMeta?.dataType || '').toLowerCase();
+
+        if (['money', 'percent', 'measure', 'metric', 'count', 'quantity', 'number'].includes(sem)) return true;
+        if (['$', '%', 'number'].includes(fmt)) return true;
+        // numeric types from source
+        if (['number', 'numeric', 'decimal', 'float', 'double', 'int', 'integer', 'bigint'].includes(dtype)) return true;
+
+        return false;
+    }
+
+
 
 
     const columnsDG = useMemo(() => {
@@ -527,46 +556,89 @@ export default function VisualizationComponent({
                 headerName,
                 flex: 1,
                 minWidth: 140,
+                // renderCell: (params) => {
+                //     const value = params.value;
+                //     const meta =
+                //         domoResult?.columns?.find((c) => c.name === params.field) || {};
+                //     const fmt = meta.format;               // "$" | "%" | "number" | etc.
+                //     const semantic = meta.semanticType;    // "money" | "percent" | "count" | ...
+
+                //     if (value === null || value === undefined || value === "") return "";
+
+                //     // money → use currencySymbol / currencyCode (NO $ fallback)
+                //     if (semantic === "money" || fmt === "$") {
+                //         return formatMoneyCell(value, meta);
+                //     }
+
+                //     // percent → your existing formatter
+                //     if (semantic === "percent" || fmt === "%") {
+                //         return formatValue(Number(value), "%", /*abbrev*/ false);
+                //     }
+
+                //     // time-ish fields → show raw/narrow
+                //     const fieldName = String(params.field).toLowerCase();
+                //     const isTimeDimension = isTimeField(fieldName, value);
+                //     if (isTimeDimension) {
+                //         const n = Number(value);
+                //         return Number.isFinite(n)
+                //             ? (Number.isInteger(n) ? n.toString() : n.toFixed(0))
+                //             : String(value);
+                //     }
+
+                //     // generic number
+                //     if (typeof value === "number" || (typeof value === "string" && !isNaN(Number(value)))) {
+                //         const n = Number(value);
+                //         return Number.isInteger(n)
+                //             ? n.toLocaleString("en-IN")
+                //             : n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                //     }
+
+                //     // everything else
+                //     return value;
+                // }
+
                 renderCell: (params) => {
                     const value = params.value;
-                    const meta =
-                        domoResult?.columns?.find((c) => c.name === params.field) || {};
+                    const meta = domoResult?.columns?.find((c) => c.name === params.field) || {};
                     const fmt = meta.format;               // "$" | "%" | "number" | etc.
                     const semantic = meta.semanticType;    // "money" | "percent" | "count" | ...
 
                     if (value === null || value === undefined || value === "") return "";
 
-                    // money → use currencySymbol / currencyCode (NO $ fallback)
+                    const fieldName = String(params.field);
+
+                    // 1) IDs / codes / keys → show raw (no commas/decimals)
+                    if (isIdentifierField(fieldName, meta)) {
+                        return String(value);
+                    }
+
+                    // 2) date/time → show raw (or format if you want)
+                    if (isDateTimeField(fieldName, meta, value)) {
+                        return String(value); // or format to a preferred display
+                    }
+
+                    // 3) money → currency-aware
                     if (semantic === "money" || fmt === "$") {
                         return formatMoneyCell(value, meta);
                     }
 
-                    // percent → your existing formatter
+                    // 4) percent → keep percent logic
                     if (semantic === "percent" || fmt === "%") {
                         return formatValue(Number(value), "%", /*abbrev*/ false);
                     }
 
-                    // time-ish fields → show raw/narrow
-                    const fieldName = String(params.field).toLowerCase();
-                    const isTimeDimension = isTimeField(fieldName, value);
-                    if (isTimeDimension) {
-                        const n = Number(value);
-                        return Number.isFinite(n)
-                            ? (Number.isInteger(n) ? n.toString() : n.toFixed(0))
-                            : String(value);
-                    }
-
-                    // generic number
-                    if (typeof value === "number" || (typeof value === "string" && !isNaN(Number(value)))) {
+                    // 5) true numeric measures → format nicely
+                    if (isMeasureField(meta) && (typeof value === "number" || (typeof value === "string" && !isNaN(Number(value))))) {
                         const n = Number(value);
                         return Number.isInteger(n)
                             ? n.toLocaleString("en-IN")
                             : n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     }
 
-                    // everything else
+                    // 6) everything else → show as-is
                     return value;
                 }
+
             };
         });
     }, [results, domoResult?.columns]);
@@ -770,56 +842,6 @@ export default function VisualizationComponent({
         return labels.some(label => String(label).length > 10);
     }
 
-    // Fix 3: Make sure chart grid settings are consistent across all charts
-    // const getStandardGridConfig = (rotateLabels, chartType) => {
-    //     // Base grid config
-    //     const baseConfig = {
-    //         containLabel: true,
-    //     };
-
-    //     // Adjust based on chart type
-    //     if (chartType.includes("Horizontal")) {
-    //         return {
-    //             ...baseConfig,
-    //             left: '10%',
-    //             right: '8%',
-    //             top: 60,
-    //             bottom: '10%',
-    //         };
-    //     } else if (chartType.includes("Vertical") || chartType === "Basic Line Chart") {
-    //         return {
-    //             ...baseConfig,
-    //             left: '10%',
-    //             right: '8%',
-    //             top: 60,
-    //             // bottom: rotateLabels ? '10%' : '15%',
-    //             bottom: rotateLabels ? `calc(${AXIS_LABEL_PAD * 6}px)`   // 72 px on rotation
-    //                 : `calc(${AXIS_LABEL_PAD * 5}px)`, // 60 px otherwise
-    //         };
-    //     } else if (chartType === "Pie Chart") {
-    //         return {
-    //             ...baseConfig,
-    //             top: 50,
-    //             bottom: 10,
-    //         };
-    //     } else if (chartType === "Mixed Chart") {
-    //         return {
-    //             ...baseConfig,
-    //             left: '10%',
-    //             right: '10%',
-    //             top: 80,
-    //             bottom: '10%',
-    //         };
-    //     } else {
-    //         return {
-    //             ...baseConfig,
-    //             left: '8%',
-    //             right: '8%',
-    //             top: 60,
-    //             bottom: '12%',
-    //         };
-    //     }
-    // };
 
     const getStandardGridConfig = (rotateLabels, chartType, categories = [], hasDataZoom = false) => {
         // Base grid config
@@ -1936,46 +1958,7 @@ export default function VisualizationComponent({
     };
 
 
-    // const saveQuery = async () => {
-    //     // Prevent saving if the query is empty
-    //     // if (!data.query || !data.query.trim()) {
-    //     //     return;
-    //     // }
-    //     if (isSavedQuery || !data.query?.trim()) return;
 
-    //     setIsSaving(true); // Set the saving state to true to show loading state
-
-    //     try {
-    //         const response = await axios.post(`${baseURL}/saveQuery`, {
-    //             userDetails: { adminId: decoded?.adminId },
-    //             dashboardId: id,
-    //             question: data.question, // Include the question here
-    //             query: data.query,
-    //         });
-
-
-    //         setIsSavedQuery(true);
-    //         setIsCopiedIns(false);          // keep copy-insight flag separate
-
-    //         /* let parent drawer know (first response or duplicate) */
-    //         if (onHistoryAdd && response.data?.historyItem) {
-    //             onHistoryAdd(response.data.historyItem);
-    //         } else {
-    //             // fallback while the API rolls out
-    //             onHistoryAdd?.({
-    //                 id: Date.now(),                // temp key
-    //                 title: data.question,
-    //                 query: data.query,
-    //                 timestamp: Date.now()
-    //             });
-    //         }
-    //     } catch (error) {
-    //         console.error('Error saving query:', error);
-    //         // Handle error, for example, show a notification to the user
-    //     } finally {
-    //         setIsSaving(false); // Reset saving state
-    //     }
-    // };
     /* ---------------------------- guards --------------------------------- */
 
     if (!domoResult) {
@@ -2011,13 +1994,7 @@ export default function VisualizationComponent({
                     {/* <Tooltip title={isSavedQuery ? "Saved" : "Save Query"}> */}
                     <Tooltip title={isSaved ? "Saved" : "Save Query"}>
                         <button
-                            // onClick={saveQuery} // Trigger the saveQuery function on click
-                            // // className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
-                            // disabled={isSavedQuery}
-                            // className={`p-1.5 border rounded-md ${isSavedQuery
-                            //     ? "text-white bg-green-600 cursor-not-allowed"
-                            //     : "text-gray-600 hover:text-blue-600 hover:bg-blue-50"
-                            //     }`}
+
                             onClick={() => onSaveQuery?.(messageId, data)}
                             disabled={isSaved}
                             className={`p-1.5 border rounded-md ${isSaved

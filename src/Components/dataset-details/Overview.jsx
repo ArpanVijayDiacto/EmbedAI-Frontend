@@ -251,32 +251,7 @@ const Overview = ({ activeTable, assetType, data }) => {
             {/* DataGrid */}
             <div className="flex-1 bg-white overflow-hidden">
                 <div className="h-full p-2">
-                    {/* <Box
-                        sx={{
-                            border: 'none',
-                            height: '100%',
-                            '& .MuiDataGrid-main': { height: '100%' },
-                            '& .MuiDataGrid-virtualScroller': { overflowY: 'auto', overflowX: 'auto' },
-                            '& .MuiDataGrid-columnHeaders': { backgroundColor: '#e5e7eb', borderBottom: '1px solid #d1d5db' },
-                            '& .MuiDataGrid-columnHeaderTitle': { fontWeight: 700, color: '#111827' },
-                            '& .MuiDataGrid-cell': { borderBottom: '1px solid #f1f5f9', fontSize: '0.775rem' },
-                            '& .MuiDataGrid-row:hover': { backgroundColor: '#f8fafc' },
-                            '& .MuiDataGrid-columnSeparator': { display: 'none' },
-                            '& .MuiDataGrid-footerContainer': { borderTop: '1px solid #e5e7eb', backgroundColor: '#fafafa' },
-                        }}
-                    >
-                        <DataGrid
-                            rows={gridRows}
-                            columns={gridColumns}
-                            pagination
-                            pageSizeOptions={[25, 50, 100]}
-                            initialState={{ pagination: { paginationModel: { page: 0, pageSize: 25 } } }}
-                            disableSelectionOnClick
-                            disableRowSelectionOnClick
-                            rowHeight={40}
-                            columnHeaderHeight={48}
-                        />
-                    </Box> */}
+                 
                     <Box
                         sx={{
                             border: 'none',
