@@ -21,11 +21,6 @@ function getCurrentTable(assetType, raw, activeTable) {
 
     if ((assetType || '').toLowerCase() === 'single') {
         const platform = raw.asset.platform;
-        // const section =
-        //     platform === 'Snowflake' ? raw.snowflake :
-        //         platform === 'MySQL' ? raw.mysql :
-        //             platform === 'MSSQL' ? raw.mssql :
-        //                 platform === 'Excel' ? raw.excel : null;
 
         const section =
             platform === 'Snowflake' ? raw.snowflake :
@@ -47,11 +42,7 @@ function getCurrentTable(assetType, raw, activeTable) {
         if (!item) return { platform: '', table: null, item: null };
 
         const platform = item.platform;
-        // const table =
-        //     platform === 'Snowflake' ? item.snowflake?.tables?.[0] :
-        //         platform === 'MySQL' ? item.mysql?.tables?.[0] :
-        //             platform === 'MSSQL' ? item.mssql?.tables?.[0] :
-        //                 platform === 'Excel' ? item.excel?.tables?.[0] : null;
+        platform === 'Excel' ? item.excel?.tables?.[0] : null;
 
         const table =
             platform === 'Snowflake' ? item.snowflake?.tables?.[0] :
@@ -119,8 +110,7 @@ export default function SchemaContext({ activeTable, assetType, data }) {
         }));
     }, [table]);
 
-    // const [rowsState, setRowsState] = useState(initialRows);
-    // useEffect(() => { setRowsState(initialRows); }, [initialRows]);
+
 
     // ADD: compute rows from cache (fallback to initialRows)
     const computeRowsForKey = () => {
@@ -152,13 +142,30 @@ export default function SchemaContext({ activeTable, assetType, data }) {
         return first ? Object.keys(first) : [];
     }, [table]);
 
+
+    // map of column name -> datatype coming from backend schema (preferred source)
+    const columnTypeMap = useMemo(() => {
+        const pairs = (table?.columns || []).map(c => [String(c.name), String(c.dataType)]);
+        return Object.fromEntries(pairs);
+    }, [table]);
+
+    // optional: normalizer to display types neatly (matches Overview's uppercase feel)
+    const displayType = (t) => (t ? String(t).toUpperCase() : '');
+
     // ── ADD modal candidates = available - already-in-db
     const existingNames = useMemo(() => new Set(rowsState.map(r => r.columnName)), [rowsState]);
     const addCandidates = useMemo(
         () => availableColumnNames
             .filter(name => !existingNames.has(name))
-            .map(name => ({ id: name, name, dataType: inferDataType(name) })),
-        [availableColumnNames, existingNames]
+            //     .map(name => ({ id: name, name, dataType: inferDataType(name) })),
+            // [availableColumnNames, existingNames]
+            .map(name => ({
+                id: name,
+                name,
+                // prefer backend-provided datatype; fall back to old heuristic only if missing
+                dataType: displayType(columnTypeMap[name]) || inferDataType(name)
+            })),
+        [availableColumnNames, existingNames, columnTypeMap]
     );
 
     // ── search/filter/selection
