@@ -332,7 +332,7 @@ const DatasetDetails = () => {
 
             {/* Tab Content */}
             {/* <div className={`flex-1 ${activeTab === 'overview' || activeTab === 'data' ? 'overflow-hidden' : 'overflow-auto'}`}> */}
-             <div className={`flex-1 ${activeTab === 'overview' || activeTab === 'aireadiness' ? 'overflow-hidden' : 'overflow-auto'}`}>
+             <div className={`flex-1 overflow-auto`}>
                 {renderTabContent()}
             </div>
         </div>
