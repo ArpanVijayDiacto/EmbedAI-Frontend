@@ -260,7 +260,7 @@ const Datasets = () => {
       const d = jwt_decode(token);
       console.log('d' , d)
       return {
-        adminId: d.admin_id ?? d.id ?? d.userId ?? d.user_id,
+        adminId: d.adminId ?? d.id ?? d.userId ?? d.user_id,
         organisationId:
           d.organisationId ?? d.orgId ?? d.organisation_id ?? d.org_id,
       };
@@ -1829,18 +1829,7 @@ const Datasets = () => {
 
           <div className="flex items-center space-x-3 mb-3">
             {/* Platform filter */}
-            <div className="w-56">
-              <Select
-                options={platformFilterOptions}
-                value={platformFilter}
-                onChange={(opt) => setPlatformFilter(opt)}
-                className="react-select-container"
-                classNamePrefix="react-select"
-                placeholder="Filter by platform…"
-                isClearable={false}
-              />
-            </div>
-            <div className="flex items-center gap-3">
+             <div className="flex items-center gap-3">
               {/* Toggle switch */}
               <div
                 className="relative flex items-center cursor-pointer group"
@@ -1865,6 +1854,18 @@ const Datasets = () => {
                 </span>
               </div>
             </div>
+            <div className="w-56">
+              <Select
+                options={platformFilterOptions}
+                value={platformFilter}
+                onChange={(opt) => setPlatformFilter(opt)}
+                className="react-select-container"
+                classNamePrefix="react-select"
+                placeholder="Filter by platform…"
+                isClearable={false}
+              />
+            </div>
+           
             {/* Combine assets (secondary) */}
             <button
               type="button"
