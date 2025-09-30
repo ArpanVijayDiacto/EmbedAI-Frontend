@@ -126,12 +126,12 @@ const Sidebar = ({ reRenderSidebar }) => {
       label: "Settings",
       roles: [ROLES.ADMIN],
     },
-    // {
-    //   id: "analytics",
-    //   icon: IoAnalytics,
-    //   label: "Analytics",
-    //   roles: [ROLES.ADMIN], // admins only
-    // },
+    {
+      id: "analytics",
+      icon: IoAnalytics,
+      label: "Analytics",
+      roles: [ROLES.ADMIN], // admins only
+    },
     {
       id: "manage",
       icon: IoSettingsOutline,

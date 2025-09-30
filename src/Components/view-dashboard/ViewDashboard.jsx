@@ -570,13 +570,15 @@ const ViewDashboard = () => {
       if (iframeRef.current) {
         iframeRef.current.setAttribute("src", urlObject);
       }
-
       if (decoded) {
-        await axios.post(`${baseURL}/logEvent`, {
+        const eventPayload = {
           eventType: "View Dashboard",
           dashboardId: id,
           userId: decoded.adminId,
-        });
+          organisationId: decoded.organisationId,
+        };
+        console.log("Logging event payload:", eventPayload);
+        await axios.post(`${baseURL}/logEvent`, eventPayload);
       }
     } catch (error) {
       setLoadingDashboard(false);
@@ -584,40 +586,100 @@ const ViewDashboard = () => {
     }
   };
 
+  // const getPowerBiToken = async () => {
+  //   try {
+  //     setMessages([
+  //       {
+  //         role: "ai",
+  //         content: "Hello, I'm your AI assistant. How can I help you today?",
+  //       },
+  //     ]);
+
+  //     const res = await axios.get(`${baseURL}/getEmbedToken/${id}`);
+  //     setPowerBiAccessToken(res.data.accessToken);
+  //     setpowerBiEmbedUrl(res.data.embedUrl[0].embedUrl);
+  //     setPowerBiReportId(res.data.embedUrl[0].reportId);
+  //   } catch (error) {
+  //     console.error("Error fetching Power BI token:", error);
+  //   }
+  // };
+
+  // const getTableauToken = async () => {
+  //   try {
+  //     setMessages([
+  //       {
+  //         role: "ai",
+  //         content: "Hello, I'm your AI assistant. How can I help you today?",
+  //       },
+  //     ]);
+
+  //     const res = await axios.get(`${baseURL}/getTableauToken/${id}`);
+  //     setEmbedToken(res.data.token);
+  //     setEmbedLink(res.data.embedLink);
+  //   } catch (error) {
+  //     console.error("Error fetching Tableau token:", error);
+  //   }
+  // };
+
+
   const getPowerBiToken = async () => {
-    try {
-      setMessages([
-        {
-          role: "ai",
-          content: "Hello, I'm your AI assistant. How can I help you today?",
-        },
-      ]);
+  try {
+    setMessages([
+      {
+        role: "ai",
+        content: "Hello, I'm your AI assistant. How can I help you today?",
+      },
+    ]);
 
-      const res = await axios.get(`${baseURL}/getEmbedToken/${id}`);
-      setPowerBiAccessToken(res.data.accessToken);
-      setpowerBiEmbedUrl(res.data.embedUrl[0].embedUrl);
-      setPowerBiReportId(res.data.embedUrl[0].reportId);
-    } catch (error) {
-      console.error("Error fetching Power BI token:", error);
+    const res = await axios.get(`${baseURL}/getEmbedToken/${id}`);
+    setPowerBiAccessToken(res.data.accessToken);
+    setpowerBiEmbedUrl(res.data.embedUrl[0].embedUrl);
+    setPowerBiReportId(res.data.embedUrl[0].reportId);
+
+    // Log the event
+    if (decoded) {
+      const eventPayload = {
+        eventType: "View Dashboard",
+        dashboardId: id,
+        userId: decoded.adminId,
+        organisationId: decoded.organisationId,
+      };
+      console.log("Logging event payload:", eventPayload);
+      await axios.post(`${baseURL}/logEvent`, eventPayload);
     }
-  };
+  } catch (error) {
+    console.error("Error fetching Power BI token:", error);
+  }
+};
 
-  const getTableauToken = async () => {
-    try {
-      setMessages([
-        {
-          role: "ai",
-          content: "Hello, I'm your AI assistant. How can I help you today?",
-        },
-      ]);
+const getTableauToken = async () => {
+  try {
+    setMessages([
+      {
+        role: "ai",
+        content: "Hello, I'm your AI assistant. How can I help you today?",
+      },
+    ]);
 
-      const res = await axios.get(`${baseURL}/getTableauToken/${id}`);
-      setEmbedToken(res.data.token);
-      setEmbedLink(res.data.embedLink);
-    } catch (error) {
-      console.error("Error fetching Tableau token:", error);
+    const res = await axios.get(`${baseURL}/getTableauToken/${id}`);
+    setEmbedToken(res.data.token);
+    setEmbedLink(res.data.embedLink);
+
+    // Log the event
+    if (decoded) {
+      const eventPayload = {
+        eventType: "View Dashboard",
+        dashboardId: id,
+        userId: decoded.adminId,
+        organisationId: decoded.organisationId,
+      };
+      console.log("Logging event payload:", eventPayload);
+      await axios.post(`${baseURL}/logEvent`, eventPayload);
     }
-  };
+  } catch (error) {
+    console.error("Error fetching Tableau token:", error);
+  }
+};
 
   /* helper – turn a DOMRect into our “bottom/right” record */
   const toBottomRight = (rect) => ({
