@@ -258,7 +258,7 @@ const Datasets = () => {
       console.log("token", token);
       if (!token) return {};
       const d = jwt_decode(token);
-      console.log('d' , d)
+      console.log('d', d)
       return {
         adminId: d.adminId ?? d.id ?? d.userId ?? d.user_id,
         organisationId:
@@ -324,10 +324,10 @@ const Datasets = () => {
     Array.isArray(v)
       ? v
       : typeof v === "string"
-      ? JSON.parse(v || "[]")
-      : v == null
-      ? []
-      : [v];
+        ? JSON.parse(v || "[]")
+        : v == null
+          ? []
+          : [v];
 
   /** Normalise rows from /getUserAssets (centralized schema) */
   const normalise = (rows) =>
@@ -493,18 +493,18 @@ const Datasets = () => {
       );
     }
 
-    if(showMyAssetsOnly) {
+    if (showMyAssetsOnly) {
 
       const loggedInAdminId = getUserDetails().adminId;
       list = list.filter((asset) => {
         // console.log(asset ,asset.adminId , loggedInAdminId , asset.adminId === loggedInAdminId )
         return asset.adminId === loggedInAdminId
       }
-        
+
       );
     }
     return list;
-  }, [databaseAssets, debouncedSearchText, platformFilter , showMyAssetsOnly]);
+  }, [databaseAssets, debouncedSearchText, platformFilter, showMyAssetsOnly]);
 
   /* ──────────────────────────────  SNOWFLAKE CHAIN  ───────────────────────── */
   const acctId = selectedAccount?.value?.accountId || null;
@@ -693,8 +693,8 @@ const Datasets = () => {
     const cfg = mysqlConfig?.id
       ? mysqlConfig
       : mysqlConfig?.value?.id
-      ? mysqlConfig.value
-      : null;
+        ? mysqlConfig.value
+        : null;
 
     if (!cfg || !database) {
       console.error("Missing required parameters for MySQL tables fetch:", {
@@ -931,8 +931,8 @@ const Datasets = () => {
     const next = Array.isArray(nextOptions)
       ? nextOptions
       : nextOptions
-      ? [nextOptions]
-      : [];
+        ? [nextOptions]
+        : [];
     setSelected(next);
 
     const names = next.map(getItemTableName).filter(Boolean);
@@ -1430,7 +1430,18 @@ const Datasets = () => {
 
   const combineDbOptions = useMemo(() => {
     const map = new Map();
-    (databaseAssets || []).forEach((a) => {
+    let list = databaseAssets || [];
+
+
+
+    const loggedInAdminId = getUserDetails().adminId;
+    list = list.filter((asset) => {
+      // console.log(asset ,asset.adminId , loggedInAdminId , asset.adminId === loggedInAdminId )
+      return asset.adminId === loggedInAdminId
+    });
+
+
+    list.forEach((a) => {
       if (a.platform === "Excel") return; // Excel not supported
       if (!isSingleAsset(a)) return; // only single assets can be combined
       // const key = a.platform === 'MSSQL'
@@ -1440,8 +1451,8 @@ const Datasets = () => {
         a.platform === "MSSQL"
           ? `${a.platform}|${a.database}|${a.schema}`
           : a.platform === "Lakehouse"
-          ? `${a.platform}|(no-db)|${a.schema || ""}`
-          : `${a.platform}|${a.database}`;
+            ? `${a.platform}|(no-db)|${a.schema || ""}`
+            : `${a.platform}|${a.database}`;
       if (!map.has(key)) {
         // const text = a.platform === 'MSSQL'
         //   ? `${a.platform}: ${a.database}.${a.schema}`
@@ -1450,8 +1461,8 @@ const Datasets = () => {
           a.platform === "MSSQL"
             ? `${a.platform}: ${a.database}.${a.schema}`
             : a.platform === "Lakehouse"
-            ? `${a.platform}: schema ${a.schema || "(unknown)"}`
-            : `${a.platform}: ${a.database}`;
+              ? `${a.platform}: schema ${a.schema || "(unknown)"}`
+              : `${a.platform}: ${a.database}`;
         const iconSrc = platformIcon(a.platform);
         map.set(key, {
           text, // keep plain text for sorting/search if needed
@@ -1829,22 +1840,20 @@ const Datasets = () => {
 
           <div className="flex items-center space-x-3 mb-3">
             {/* Platform filter */}
-             <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3">
               {/* Toggle switch */}
               <div
                 className="relative flex items-center cursor-pointer group"
                 onClick={() => setShowMyAssetsOnly(!showMyAssetsOnly)}
-              > 
-              {console.log("toggle state " , showMyAssetsOnly)}
+              >
+                {console.log("toggle state ", showMyAssetsOnly)}
                 <div
-                  className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${
-                    showMyAssetsOnly ? `bg-${selectedColor}-500` : "bg-gray-300"
-                  }`}
+                  className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${showMyAssetsOnly ? `bg-${selectedColor}-500` : "bg-gray-300"
+                    }`}
                 >
                   <div
-                    className={`bg-white w-5 h-5 rounded-full shadow-md transform transition-transform ${
-                      showMyAssetsOnly ? "translate-x-5" : "translate-x-0"
-                    }`}
+                    className={`bg-white w-5 h-5 rounded-full shadow-md transform transition-transform ${showMyAssetsOnly ? "translate-x-5" : "translate-x-0"
+                      }`}
                   />
                 </div>
 
@@ -1865,7 +1874,7 @@ const Datasets = () => {
                 isClearable={false}
               />
             </div>
-           
+
             {/* Combine assets (secondary) */}
             <button
               type="button"
@@ -1906,17 +1915,15 @@ const Datasets = () => {
                 <div
                   key={asset.id}
                   className={`relative bg-white rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden group
-                    border ${
-                      asset.isCombined
-                        ? "border-amber-300 ring-1 ring-amber-200"
-                        : "border-gray-100"
+                    border ${asset.isCombined
+                      ? "border-amber-300 ring-1 ring-amber-200"
+                      : "border-gray-100"
                     }`}
                 >
                   {/* Header */}
                   <div
-                    className={`${
-                      asset.isCombined ? "bg-amber-50" : "bg-gray-50"
-                    } p-3 border-b flex items-center justify-between`}
+                    className={`${asset.isCombined ? "bg-amber-50" : "bg-gray-50"
+                      } p-3 border-b flex items-center justify-between`}
                   >
                     <div className="flex items-center space-x-3">
                       <div className="bg-white p-1.5 border border-gray-200 rounded-md flex items-center justify-center w-9 h-9 shadow-sm">
@@ -2124,11 +2131,10 @@ const Datasets = () => {
                           <button
                             key={btn}
                             onClick={() => goToPage(btn)}
-                            className={`relative inline-flex items-center px-4 py-2 text-sm font-semibold focus:z-20 ${
-                              btn === page
+                            className={`relative inline-flex items-center px-4 py-2 text-sm font-semibold focus:z-20 ${btn === page
                                 ? "z-10 bg-indigo-600 text-white"
                                 : "text-gray-900 ring-1 ring-gray-300 ring-inset hover:bg-gray-50"
-                            }`}
+                              }`}
                           >
                             {btn}
                           </button>
@@ -2481,7 +2487,7 @@ const Datasets = () => {
                                         Array.isArray(selectedTables) &&
                                         Array.isArray(snowflakeTables) &&
                                         selectedTables.length ===
-                                          snowflakeTables.length &&
+                                        snowflakeTables.length &&
                                         snowflakeTables.length > 0
                                       }
                                       onChange={(e) => {
@@ -2670,7 +2676,7 @@ const Datasets = () => {
                                         Array.isArray(selectedMysqlTables) &&
                                         Array.isArray(mysqlTables) &&
                                         selectedMysqlTables.length ===
-                                          mysqlTables.length &&
+                                        mysqlTables.length &&
                                         mysqlTables.length > 0
                                       }
                                       onChange={(e) => {
@@ -2904,7 +2910,7 @@ const Datasets = () => {
                                     id="selectAllMssqlTables"
                                     checked={
                                       selectedMssqlTables.length ===
-                                        mssqlTables.length &&
+                                      mssqlTables.length &&
                                       mssqlTables.length > 0
                                     }
                                     onChange={(e) => {
@@ -3166,7 +3172,7 @@ const Datasets = () => {
                                       Array.isArray(selectedLakehouseTables) &&
                                       Array.isArray(lakehouseTables) &&
                                       selectedLakehouseTables.length ===
-                                        lakehouseTables.length &&
+                                      lakehouseTables.length &&
                                       lakehouseTables.length > 0
                                     }
                                     onChange={(e) => {
@@ -3496,8 +3502,8 @@ const Datasets = () => {
                                 {row.platform === "MSSQL"
                                   ? `${row.database}.${row.schema}`
                                   : row.platform === "Lakehouse"
-                                  ? row.schema || "-"
-                                  : row.database || "-"}
+                                    ? row.schema || "-"
+                                    : row.database || "-"}
                               </td>
                             </tr>
                           );
@@ -3534,11 +3540,10 @@ const Datasets = () => {
                   Close
                 </button>
                 <button
-                  className={`px-6 py-2 rounded text-white ${
-                    selectedCombineIds.size >= 2 && combineDatasetName.trim()
+                  className={`px-6 py-2 rounded text-white ${selectedCombineIds.size >= 2 && combineDatasetName.trim()
                       ? `bg-${selectedColor}-500 hover:bg-${selectedColor}-600`
                       : "bg-gray-300 cursor-not-allowed"
-                  }`}
+                    }`}
                   disabled={
                     selectedCombineIds.size < 2 ||
                     !combineDatasetName.trim() ||

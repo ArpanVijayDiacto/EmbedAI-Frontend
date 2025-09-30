@@ -1,3 +1,5 @@
+
+
 // ViewAnalyticsDashboard.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
@@ -20,6 +22,10 @@ import ReactECharts from "echarts-for-react";
 // word cloud plugin
 import "echarts-wordcloud";
 
+// USE THIS FOR API CALLS
+import { baseURL } from "../../constants";
+import axios from "axios";
+
 /* ------------------------------------------
    Shared palettes (single source of truth)
 -------------------------------------------*/
@@ -35,6 +41,25 @@ const PALETTE = {
   ],
 };
 
+// normalize cells for the table & charts
+const fmtCell = (v) =>
+  v === null
+    ? "null"
+    : typeof v === "string"
+      ? v.trim() === ""
+        ? "-"
+        : v
+      : v === undefined
+        ? "-"
+        : v;
+
+const normDept = (v) => {
+  if (v === null || v === undefined) return "Not Defined";
+  const s = String(v).trim();
+  if (!s || s.toLowerCase() === "other") return "Not Defined";
+  return s;
+};
+
 
 const ViewAnalyticsDashboard = () => {
   // zoom state
@@ -43,43 +68,164 @@ const ViewAnalyticsDashboard = () => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const wrapperRef = useRef(null);
 
-  
+  // KPIs (skeleton values while loading)
+  const [kpis, setKpis] = useState([
+    { label: "TOTAL USERS", value: "—" },
+    { label: "TOTAL DASHBOARDS", value: "—" },
+    { label: "TOTAL DASHBOARD VIEWS", value: "—" },
+    { label: "TOTAL DATASETS", value: "—" },
+    { label: "TOTAL AI INTERACTIONS", value: "—" },
+  ]);
 
-  // ----- Dummy data (inline)
-  const kpis = [
-    { label: "TOTAL USERS", value: 60 },
-    { label: "TOTAL VIEWS", value: 450 },
-    { label: "TOTAL Dashboards", value: 24 },
-    { label: "TOTAL Datasets", value: 8 },
-  ];
+  // Dept-wise + Users table
+  const [deptWise, setDeptWise] = useState([]);
+  const [usersRows, setUsersRows] = useState([]);
 
-  const deptWise = [
-    { dept: "Panin Dai-ichi Life", users: 8 },
-    { dept: "PT CHUBB LIFE", users: 6 },
-    { dept: "PT PANIN DAI-ICHI INSURANCE (GROUP)", users: 3 },
-    { dept: "Enterprise Partnership", users: 2 },
-    { dept: "C Suite", users: 2 },
-    { dept: "BC LIFE INSURANCE", users: 2 },
-    { dept: "PT SUNLIFE INDONESIA", users: 2 },
-    { dept: "PT ASURANSI TAKAFUL KELUARGA", users: 2 },
-    { dept: "ACA ASURANSI", users: 2 },
-    { dept: "Dana Insurance", users: 2 },
-    { dept: "UPMO INSURANCE", users: 2 },
-    { dept: "Other", users: 11 },
-  ];
+  // Dataset Configured (pie)
+  const [datasetConfigured, setDatasetConfigured] = useState([]);
 
-  const rows = [
-    { id: 1, name: "DIACTO Admin", email: "emredabadmin@diacto.com", phone: "9875653210", department: "admin", role: "Super Admin", jobTitle: "admin", location: "pune" },
-    { id: 308, name: "Diacto Support", email: "rajat.harbola@diacto.com", phone: "3432432", department: "change", role: "Admin", jobTitle: "test", location: "Nagpur" },
-    { id: 324, name: "Dieter Werwath", email: "dieter.verwaarth@gooddoctor.co.id", phone: "747842", department: "Analytics", role: "Admin", jobTitle: "COO", location: "Jakarta" },
-    { id: 328, name: "Muhammad Husni", email: "muhammad.husni@gooddoctor.co.id", phone: "", department: "Management", role: "User", jobTitle: "SVP Technology", location: "jakarta" },
-    { id: 330, name: "Santi Santy", email: "santy@gooddoctor.com.sg", phone: "", department: "Enterprise Partnership", role: "User", jobTitle: "Head of Enterprise Ops", location: "Jakarta" },
-    { id: 338, name: "Danu Wicaksana", email: "danu.wicaksana@gooddoctor.co.id", phone: "", department: "C Suite", role: "User", jobTitle: "CEO", location: "Jakarta" },
-    { id: 340, name: "Yandi Nopri", email: "nopri.yandi@gooddoctor.co.id", phone: "08567115101", department: "Customer Excellence", role: "User", jobTitle: "CS Lead", location: "Jakarta" },
-    { id: 341, name: "Randi Saputra", email: "randi.saputra@gooddoctor.co.id", phone: "", department: "TM", role: "User", jobTitle: "TM Lead", location: "Jakarta" },
-    { id: 357, name: "Mohammadi Wildan", email: "wildan.wildarta@gooddoctor.co.id", phone: "", department: "DATA", role: "User", jobTitle: "Data Analyst", location: "Jakarta" },
-    { id: 358, name: "Ahmad Zenaal", email: "ahmad.zeenal@gooddoctor.co.id", phone: "", department: "DA", role: "Admin", jobTitle: "Lead", location: "Jakarta" },
-  ];
+  // Dashboard Activity + Top Viewed Dashboards
+  const [activityLogs, setActivityLogs] = useState([]); // full table from backend
+  const [topDashboards, setTopDashboards] = useState([]); // [{name, views}]
+
+  // Top interacted datasets table
+  const [datasetsTop, setDatasetsTop] = useState([]); // [{name, databaseType, assetType, interactions}]
+
+    const totalInteractions = useMemo(
+    () => datasetsTop.reduce((s, d) => s + (Number(d.interactions) || 0), 0),
+    [datasetsTop]
+  );
+
+  useEffect(() => {
+    // KPIs
+    axios
+      .post(`${baseURL}/getKPIInformation`)
+      .then(({ data }) => {
+        const d = data?.data || {};
+        setKpis([
+          { label: "TOTAL USERS", value: d.totalUsers ?? 0 },
+          { label: "TOTAL DASHBOARDS", value: d.totalDashboards ?? 0 },
+          { label: "TOTAL DASHBOARD VIEWS", value: d.totalDashboardViews ?? 0 },
+          { label: "TOTAL DATASETS", value: d.totalAssets ?? 0 },
+          { label: "TOTAL AI INTERACTIONS", value: "—" }, // placeholder, will update after datasetsTop loads
+        ]);
+      })
+      .catch((e) => console.error("KPI load failed:", e));
+
+    // Users info + Dept-wise  (accepts both departmentWise and deptWise)
+    axios
+      .post(`${baseURL}/getAllUsersInfo`)
+      .then(({ data }) => {
+        const payload = data?.data || {};
+
+        // users table
+        const users = Array.isArray(payload.users) ? payload.users : [];
+        const ROLE_MAP = { 0: "super admin", 1: "admin", 2: "user" };
+        setUsersRows(
+          users.map((u, index) => ({
+            id: index + 1,
+            name: fmtCell(`${u.first_name || ""} ${u.last_name || ""}`.trim()),
+            email: fmtCell(u.work_email),
+            phone: fmtCell(u.phone),
+            department: normDept(u.department),
+            role:
+              typeof u.role === "number"
+                ? (ROLE_MAP[u.role] ?? String(u.role))
+                : (u.role?.toString().toLowerCase() || "user"),
+            jobTitle: fmtCell(u.job_title),
+            location: fmtCell(u.location),
+          }))
+        );
+
+        // dept-wise: handle both keys
+        const deptRaw =
+          payload.departmentWise ??
+          payload.deptWise ??
+          [];
+
+        const dept = Array.isArray(deptRaw)
+          ? deptRaw.map((d) => ({
+              dept: normDept(d.dept ?? d.department ?? d.name),
+              users: Number(d.users ?? d.count ?? d.total ?? d.value ?? 0),
+            }))
+          : [];
+
+        setDeptWise(dept);
+      })
+      .catch((e) => console.error("Users load failed:", e));
+
+    // Dataset Configured pie
+    axios
+      .post(`${baseURL}/getDatasetConfigured`)
+      .then(({ data }) => {
+        // backend shape: { message, data: { datasets: [ { datasetType, count }, ... ] } }
+        const list = data?.data?.datasets ?? [];
+        const normalized = list.map((r) => ({
+          name: r.datasetType ?? r.database_type ?? r.name ?? "Unknown",
+          value: Number(r.count ?? r.total ?? r.value ?? 0),
+        }));
+        setDatasetConfigured(normalized);
+      })
+      .catch((e) => console.error("Dataset config load failed:", e));
+
+    // Dashboard activity + Top viewed dashboards
+    axios
+      .post(`${baseURL}/getDashboardActivityLog`)
+      .then(({ data }) => {
+        const logs = Array.isArray(data?.data?.activityLogs)
+          ? data.data.activityLogs
+          : [];
+        setActivityLogs(
+          logs.map((r) => ({
+            id: r.id,
+            created_at: r.created_at,
+            event_type: r.event_type,
+            dashboard_id: r.dashboard_id ?? "-",
+            user_id: r.user_id ?? "-",
+            user_name: r.user_name || "-",
+          }))
+        );
+
+        const tops = Array.isArray(data?.data?.topDashboards)
+          ? data.data.topDashboards
+          : [];
+        setTopDashboards(
+          tops.map((t, i) => ({
+            id: i + 1,
+            name: t.dashboard_name || `#${t.dashboard_id}`,
+            views: Number(t.views ?? 0),
+          }))
+        );
+      })
+      .catch((e) => console.error("Dashboard activity load failed:", e));
+
+    // Top Interacted Datasets (table)
+    axios
+      .post(`${baseURL}/getTopInteractedDatasets`)
+      .then(({ data }) => {
+        const list = Array.isArray(data?.data?.datasets)
+          ? data.data.datasets
+          : [];
+        const datasets = list.map((d, i) => ({
+          id: i + 1,
+          name: d.name ?? "-",
+          databaseType: d.databaseType ?? "-",
+          assetType: d.assetType ?? "-",
+          interactions: Number(d.interactions ?? 0),
+        }));
+        setDatasetsTop(datasets);
+
+        // Update KPI for TOTAL AI INTERACTIONS after datasetsTop loads
+        setKpis(prev =>
+          prev.map(k =>
+            k.label === "TOTAL AI INTERACTIONS"
+              ? { ...k, value: datasets.reduce((s, d) => s + (Number(d.interactions) || 0), 0) }
+              : k
+          )
+        );
+      })
+      .catch((e) => console.error("Top interacted datasets load failed:", e));
+  }, []);
 
   // extra names for the word cloud (>= 20 total)
   const extraActiveNames = [
@@ -101,6 +247,7 @@ const ViewAnalyticsDashboard = () => {
     { field: "location", headerName: "Location", width: 120 },
   ], []);
 
+  // dummy activity list (only used for word cloud ranking "admin/user" names)
   const activityRows = [
     { id: 1, timestamp: "2024-03-27 17:18:34", event: "user updated", user: "—", admin: "Diacto Support" },
     { id: 2, timestamp: "2024-04-01 16:52:43", event: "user deleted", user: "Shubham Sagdeo", admin: "Diacto Support" },
@@ -113,52 +260,50 @@ const ViewAnalyticsDashboard = () => {
     { id: 9, timestamp: "2024-09-03 15:14:59", event: "user deleted", user: "Said Faisal", admin: "Dieter Werwath" },
     { id: 10, timestamp: "2024-09-03 15:15:03", event: "user deleted", user: "Lyvia Vanessia", admin: "Dieter Werwath" },
   ];
-  const activityColumns = useMemo(() => [
-    { field: "timestamp", headerName: "Event Timestamp", flex: 1.2, minWidth: 180 },
-    { field: "event", headerName: "Event", flex: 1, minWidth: 160 },
-    { field: "user", headerName: "User Name", flex: 1, minWidth: 160 },
-    { field: "admin", headerName: "Admin Name", flex: 1, minWidth: 160 },
-  ], []);
 
   // ---- ECharts options
 
-  // A) Heatmap (dept x role) with mixed values
+  // A) Heatmap (dept x role) — pure counts
   const deptRoleHeatmapOption = useMemo(() => {
-    const roleOrder = ["User", "Admin", "Super Admin"];
-    const rolesPresent = Array.from(new Set(rows.map((r) => r.role || "User")))
-      .filter((r) => roleOrder.includes(r));
+    // fixed role order (lowercase to match table)
+    const roleOrder = ["user", "admin", "super admin"];
+
+    // which roles are actually present anywhere
+    const rolesPresent = Array.from(
+      new Set(usersRows.map((r) => (r.role || "user")))
+    ).filter((r) => roleOrder.includes(r));
+
     const roles = roleOrder.filter((r) => rolesPresent.includes(r));
 
-    // departments sorted by total users desc
+    // department totals (using normalized names)
     const deptCounts = new Map();
-    rows.forEach((r) => {
-      const d = r.department || "Unknown";
+    usersRows.forEach((r) => {
+      const d = normDept(r.department);
       deptCounts.set(d, (deptCounts.get(d) || 0) + 1);
     });
+
+    // y-axis order: departments by total desc
     const departments = Array.from(deptCounts.entries())
       .sort((a, b) => b[1] - a[1])
       .map(([d]) => d);
 
-    // base counts
-    const base = new Map(); // dept|role -> count
-    rows.forEach((r) => {
-      const d = r.department || "Unknown";
-      const role = r.role || "User";
+    // exact counts per (dept, role)
+    const base = new Map(); // key: `${dept}|${role}` -> count
+    usersRows.forEach((r) => {
+      const d = normDept(r.department);
+      const role = (r.role || "user");
       const key = `${d}|${role}`;
       base.set(key, (base.get(key) || 0) + 1);
     });
 
-    const roleMult = { User: 1, Admin: 2, "Super Admin": 3 };
-
+    // build series data with PURE counts
     const data = [];
     let maxVal = 0;
     departments.forEach((dept, y) => {
       roles.forEach((role, x) => {
         const key = `${dept}|${role}`;
-        // mix: base count * role multiplier + small deterministic bump
-        const bump = ((y + 1) * (x + 2)) % 3; // 0..2
-        const val = (base.get(key) || 0) * roleMult[role] + bump;
-        maxVal = Math.max(maxVal, val);
+        const val = base.get(key) || 0; // <-- pure count
+        if (val > maxVal) maxVal = val;
         data.push([x, y, val]);
       });
     });
@@ -190,7 +335,7 @@ const ViewAnalyticsDashboard = () => {
       },
       visualMap: {
         min: 0,
-        max: Math.max(3, maxVal),
+        max: Math.max(1, maxVal), // keep legend sensible
         orient: "horizontal",
         left: "center",
         bottom: 10,
@@ -212,7 +357,7 @@ const ViewAnalyticsDashboard = () => {
         },
       ],
     };
-  }, [rows]);
+  }, [usersRows]);
 
   // B) Department-wise totals bar (with dataZoom when long)
   const deptBarOption = useMemo(() => {
@@ -263,8 +408,8 @@ const ViewAnalyticsDashboard = () => {
     };
   }, [deptWise]);
 
-  // C) Company/Group pie
-  const companyPieOption = useMemo(
+  // C) Dataset Configured pie
+  const datasetPieOption = useMemo(
     () => ({
       tooltip: { trigger: "item", formatter: "{b}: {c} ({d}%)" },
       legend: {
@@ -281,7 +426,7 @@ const ViewAnalyticsDashboard = () => {
           type: "pie",
           radius: "70%",
           center: ["65%", "50%"],
-          data: deptWise.map((d) => ({ name: d.dept, value: d.users })),
+          data: datasetConfigured.length ? datasetConfigured : [{ name: "No Data", value: 0 }],
           label: { show: false },
           labelLine: { show: false },
           emphasis: {
@@ -295,12 +440,12 @@ const ViewAnalyticsDashboard = () => {
         },
       ],
     }),
-    [deptWise]
+    [datasetConfigured]
   );
 
   // D) Word Cloud — rank by activity only (no role weighting)
   const wordCloudOption = useMemo(() => {
-    const baseNames = rows.map((r) => r.name);
+    const baseNames = usersRows.map((r) => r.name);
     const allNames = new Set([...baseNames, ...extraActiveNames]);
 
     const counts = new Map();
@@ -357,32 +502,14 @@ const ViewAnalyticsDashboard = () => {
         },
       ],
     };
-  }, [rows, extraActiveNames, activityRows]);
+  }, [usersRows, extraActiveNames, activityRows]);
 
   /* ------------------------------------------
      Dashboard Stats (new section)
   -------------------------------------------*/
-  const dashboards = [
-    { name: "Client Portal - Corporate", views: 128 },
-    { name: "Client Checker", views: 61 },
-    { name: "Year To Date", views: 31 },
-    { name: "Call Overview", views: 28 },
-    { name: "Excess Claims", views: 20 },
-    { name: "Fraud Flagging", views: 15 },
-    { name: "Demo - Client Portal (GD HTS DEMO - Corporate)", views: 14 },
-    { name: "KAM Performance", views: 13 },
-    { name: "User Cohorts", views: 7 },
-    { name: "Client Portal - Broker", views: 2 },
-  ];
-
-  const totalDashboardViews = dashboards.reduce((s, d) => s + d.views, 0);
-
-  const topDashboards = [...dashboards].sort((a, b) => b.views - a.views).slice(0, 10);
-
   const dashboardBarOption = useMemo(() => {
     const cats = topDashboards.map((d) => d.name);
     const vals = topDashboards.map((d) => d.views);
-
     const many = cats.length > 8;
 
     return {
@@ -418,44 +545,27 @@ const ViewAnalyticsDashboard = () => {
     };
   }, [topDashboards]);
 
-  const dashboardViewsColumns = useMemo(
+  // Right panel: Top Interacted Datasets
+  const datasetsTopColumns = useMemo(
     () => [
-      { field: "name", headerName: "Dashboard Name", flex: 1.4, minWidth: 220 },
-      { field: "views", headerName: "Total Views", width: 140 },
+      { field: "name", headerName: "Dataset Name", flex: 1.4, minWidth: 220 },
+      { field: "databaseType", headerName: "Platform", width: 140 },
+      { field: "assetType", headerName: "Type", width: 120 },
+      { field: "interactions", headerName: "Interactions", width: 140 },
     ],
     []
   );
 
-  const dashboardViewsRows = useMemo(
-    () =>
-      dashboards.map((d, i) => ({
-        id: i + 1,
-        name: d.name,
-        views: d.views,
-      })),
-    [dashboards]
-  );
 
-  const dashboardActivityRows = [
-    { id: 1, timestamp: "2023-09-13 11:06:16", event: "dashboard deleted", dashboard: "Client Checker", user: "", admin: "Dieter Werwath" },
-    { id: 2, timestamp: "2023-09-13 11:06:59", event: "dashboard deleted", dashboard: "Fraud Flagging", user: "", admin: "Dieter Werwath" },
-    { id: 3, timestamp: "2023-09-13 11:07:04", event: "dashboard deleted", dashboard: "YTD Summary", user: "", admin: "Dieter Werwath" },
-    { id: 4, timestamp: "2023-09-13 11:08:05", event: "dashboard saved", dashboard: "Client Checker", user: "", admin: "Dieter Werwath" },
-    { id: 5, timestamp: "2023-09-13 11:08:50", event: "dashboard saved", dashboard: "Fraud Flagging", user: "", admin: "Dieter Werwath" },
-    { id: 6, timestamp: "2023-09-13 11:09:37", event: "dashboard saved", dashboard: "Excess Claims", user: "", admin: "Dieter Werwath" },
-    { id: 7, timestamp: "2023-09-13 11:10:04", event: "dashboard shared", dashboard: "Client Checker", user: "Santy Santy", admin: "Dieter Werwath" },
-    { id: 8, timestamp: "2023-09-13 11:11:05", event: "dashboard shared", dashboard: "Client Checker", user: "Santy Santy", admin: "Dieter Werwath" },
-    { id: 9, timestamp: "2023-09-13 11:11:06", event: "dashboard shared", dashboard: "Client Checker", user: "Santy Santy", admin: "Dieter Werwath" },
-    { id: 10, timestamp: "2023-09-13 11:12:41", event: "dashboard shared", dashboard: "Client Checker", user: "", admin: "Dieter Werwath" },
-  ];
 
-  const dashboardActivityColumns = useMemo(
+  // Activity log grid (use backend shape "as-is")
+  const activityGridColumns = useMemo(
     () => [
-      { field: "timestamp", headerName: "Event Timestamp", flex: 1.2, minWidth: 170 },
-      { field: "event", headerName: "Event", flex: 1, minWidth: 150 },
-      { field: "dashboard", headerName: "Dashboard Name", flex: 1.4, minWidth: 220 },
-      { field: "user", headerName: "User Name", flex: 1, minWidth: 140 },
-      { field: "admin", headerName: "Admin Name", flex: 1, minWidth: 140 },
+      { field: "created_at", headerName: "Event Timestamp", flex: 1.2, minWidth: 180 },
+      { field: "event_type", headerName: "Event Type", flex: 1, minWidth: 160 },
+      { field: "dashboard_id", headerName: "Dashboard ID", flex: 1, minWidth: 140 },
+      { field: "user_id", headerName: "User ID", flex: 1, minWidth: 140 },
+      // { field: "user_name", headerName: "User Name", flex: 1, minWidth: 140 },
     ],
     []
   );
@@ -523,7 +633,7 @@ const ViewAnalyticsDashboard = () => {
       <div ref={wrapperRef} className="flex-1 overflow-auto bg-gray-50 px-4 md:px-8 py-6">
         <div className="mx-auto max-w-[1400px]" style={{ transform: `scale(${scale})`, transformOrigin: "top center" }}>
           {/* KPI row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
             {kpis.map((k) => (
               <div key={k.label} className="rounded-md text-white py-6 px-6 flex flex-col items-center justify-center shadow-lg transition-transform bg-gradient-to-br from-blue-900 to-blue-500">
                 <div className="text-sm font-medium opacity-90 mb-2">{k.label}</div>
@@ -548,8 +658,8 @@ const ViewAnalyticsDashboard = () => {
               </div>
 
               <div className="rounded-lg bg-gray-50 border border-gray-100 p-6">
-                <div className="text-lg font-semibold text-gray-800 mb-4 text-center">Company / Group Distribution</div>
-                <ReactECharts option={companyPieOption} style={{ height: 400, width: "100%" }} />
+                <div className="text-lg font-semibold text-gray-800 mb-4 text-center">Dataset Configured</div>
+                <ReactECharts option={datasetPieOption} style={{ height: 400, width: "100%" }} />
               </div>
             </div>
 
@@ -561,7 +671,7 @@ const ViewAnalyticsDashboard = () => {
                 "& .MuiDataGrid-columnHeaders": { backgroundColor: "#f8fafc", borderBottom: "2px solid #e2e8f0" },
               }}>
                 <DataGrid
-                  rows={rows}
+                  rows={usersRows}
                   columns={columns}
                   pageSizeOptions={[5, 10, 25]}
                   initialState={{ pagination: { paginationModel: { page: 0, pageSize: 10 } } }}
@@ -614,12 +724,12 @@ const ViewAnalyticsDashboard = () => {
                 <ReactECharts option={dashboardBarOption} style={{ height: 400, width: "100%" }} />
               </div>
 
-              {/* Right: Dashboard Views table */}
+              {/* Right: Top Interacted Datasets table */}
               <div className="rounded-lg bg-gray-50 border border-gray-100 p-6">
                 <div className="flex items-baseline justify-between mb-3">
-                  <div className="text-lg font-semibold text-gray-800">Dashboard Views</div>
+                  <div className="text-lg font-semibold text-gray-800">Top Interacted Datasets</div>
                   <div className="text-sm text-gray-600">
-                    <span className="font-semibold">{totalDashboardViews}</span> Total Views
+                    <span className="font-semibold">{totalInteractions}</span> Total Interactions
                   </div>
                 </div>
                 <Box sx={{
@@ -627,8 +737,8 @@ const ViewAnalyticsDashboard = () => {
                   "& .MuiDataGrid-columnHeaders": { backgroundColor: "#f8fafc", borderBottom: "2px solid #e2e8f0" },
                 }}>
                   <DataGrid
-                    rows={dashboardViewsRows}
-                    columns={dashboardViewsColumns}
+                    rows={datasetsTop}
+                    columns={datasetsTopColumns}
                     hideFooterSelectedRowCount
                     pageSizeOptions={[5, 10]}
                     initialState={{ pagination: { paginationModel: { page: 0, pageSize: 10 } } }}
@@ -659,8 +769,8 @@ const ViewAnalyticsDashboard = () => {
                 "& .MuiDataGrid-columnHeaders": { backgroundColor: "#f8fafc", borderBottom: "2px solid #e2e8f0" },
               }}>
                 <DataGrid
-                  rows={dashboardActivityRows}
-                  columns={dashboardActivityColumns}
+                  rows={activityLogs}
+                  columns={activityGridColumns}
                   pageSizeOptions={[5, 10, 25]}
                   initialState={{ pagination: { paginationModel: { page: 0, pageSize: 10 } } }}
                   disableSelectionOnClick
