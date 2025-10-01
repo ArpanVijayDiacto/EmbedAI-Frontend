@@ -26,6 +26,8 @@ import "echarts-wordcloud";
 import { baseURL } from "../../constants";
 import axios from "axios";
 
+import { useTheme } from "../../ThemeContext.jsx";
+
 /* ------------------------------------------
    Shared palettes (single source of truth)
 -------------------------------------------*/
@@ -62,6 +64,7 @@ const normDept = (v) => {
 
 
 const ViewAnalyticsDashboard = () => {
+    const { selectedColor } = useTheme();
   // zoom state
   const [scale, setScale] = useState(1);
   const [fitMode, setFitMode] = useState(false);
@@ -660,17 +663,7 @@ const ViewAnalyticsDashboard = () => {
 
 
 
-  // Activity log grid (use backend shape "as-is")
-  // const activityGridColumns = useMemo(
-  //   () => [
-  //     { field: "created_at", headerName: "Event Timestamp", flex: 1.2, minWidth: 180 },
-  //     { field: "event_type", headerName: "Event Type", flex: 1, minWidth: 160 },
-  //     { field: "dashboard_id", headerName: "Dashboard ID", flex: 1, minWidth: 140 },
-  //     { field: "user_id", headerName: "User ID", flex: 1, minWidth: 140 },
-  //     // { field: "user_name", headerName: "User Name", flex: 1, minWidth: 140 },
-  //   ],
-  //   []
-  // );
+
 
   // Activity log grid (use backend shape "as-is")
   const activityGridColumns = useMemo(
@@ -753,7 +746,7 @@ const ViewAnalyticsDashboard = () => {
               <button onClick={zoomIn} className="p-2 hover:bg-white hover:shadow-sm rounded-md transition-all" aria-label="Zoom in" title="Zoom in"><IconPlus size={16} /></button>
             </div>
             <div className="flex items-center space-x-2">
-              <button onClick={fitToScreen} className={`p-2.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all ${fitMode ? "ring-2 ring-blue-200" : ""}`} title="Reset (100%)">
+              <button onClick={fitToScreen} className={`p-2.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all ${fitMode ? `ring-2 ring-${selectedColor}-200` : ""}`} title="Reset (100%)">
                 <IconArrowsHorizontal size={18} />
               </button>
               <button onClick={requestFs} className="p-2.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all" title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}>
@@ -770,7 +763,7 @@ const ViewAnalyticsDashboard = () => {
           {/* KPI row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
             {kpis.map((k) => (
-              <div key={k.label} className="rounded-md text-white py-6 px-6 flex flex-col items-center justify-center shadow-lg transition-transform bg-gradient-to-br from-blue-900 to-blue-500">
+              <div key={k.label} className={`rounded-md text-white py-6 px-6 flex flex-col items-center justify-center shadow-lg transition-transform bg-gradient-to-br from-${selectedColor}-900 to-${selectedColor}-500`}>
                 <div className="text-sm font-medium opacity-90 mb-2">{k.label}</div>
                 <div className="text-3xl font-bold">{k.value}</div>
               </div>
@@ -779,7 +772,7 @@ const ViewAnalyticsDashboard = () => {
 
           {/* Title */}
           <div className="mb-8">
-            <div className="w-full rounded-md text-white bg-gradient-to-br from-blue-900 to-blue-500 py-4 px-8 shadow-lg text-center">
+            <div className={`w-full rounded-md text-white bg-gradient-to-br from-${selectedColor}-900 to-${selectedColor}-500 py-4 px-8 shadow-lg text-center`}>
               <h2 className="text-2xl font-bold tracking-wide">USER ANALYTICS OVERVIEW</h2>
             </div>
           </div>
@@ -846,7 +839,7 @@ const ViewAnalyticsDashboard = () => {
 
           {/* ===================== Dashboard Stats ===================== */}
           <div className="mt-10 mb-8">
-            <div className="w-full rounded-md text-white bg-gradient-to-br from-blue-900 to-blue-500 py-4 px-8 shadow-lg text-center">
+            <div className={`w-full rounded-md text-white bg-gradient-to-br from-${selectedColor}-900 to-${selectedColor}-500 py-4 px-8 shadow-lg text-center`}>
               <h2 className="text-2xl font-bold tracking-wide">Dashboard Stats</h2>
             </div>
           </div>
