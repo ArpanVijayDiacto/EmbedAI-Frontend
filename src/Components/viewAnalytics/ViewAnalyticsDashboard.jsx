@@ -91,7 +91,10 @@ const ViewAnalyticsDashboard = () => {
   // Top interacted datasets table
   const [datasetsTop, setDatasetsTop] = useState([]); // [{name, databaseType, assetType, interactions}]
 
-    const totalInteractions = useMemo(
+  // Most Active Users (word cloud)
+  const [activeUsers, setActiveUsers] = useState([]);
+
+  const totalInteractions = useMemo(
     () => datasetsTop.reduce((s, d) => s + (Number(d.interactions) || 0), 0),
     [datasetsTop]
   );
@@ -145,9 +148,9 @@ const ViewAnalyticsDashboard = () => {
 
         const dept = Array.isArray(deptRaw)
           ? deptRaw.map((d) => ({
-              dept: normDept(d.dept ?? d.department ?? d.name),
-              users: Number(d.users ?? d.count ?? d.total ?? d.value ?? 0),
-            }))
+            dept: normDept(d.dept ?? d.department ?? d.name),
+            users: Number(d.users ?? d.count ?? d.total ?? d.value ?? 0),
+          }))
           : [];
 
         setDeptWise(dept);
@@ -224,16 +227,32 @@ const ViewAnalyticsDashboard = () => {
           )
         );
       })
+
       .catch((e) => console.error("Top interacted datasets load failed:", e));
+    // Most Active Users (word cloud source)
+    axios
+      .post(`${baseURL}/getMostActiveUsers`)
+      .then(({ data }) => {
+        const list = Array.isArray(data?.data?.users) ? data.data.users : [];
+        // normalize now so the chart can be a pure mapping
+        const normalized = list.map((u) => ({
+          name:
+            (u.fullName && String(u.fullName).trim()) ||
+            `${u.firstName || ""} ${u.lastName || ""}`.trim() ||
+            `User #${u.userId}`,
+          totals: {
+            dashboardViews: Number(u.dashboardViews || 0),
+            aiInteractions: Number(u.aiInteractions || 0),
+            assetEvents: Number(u.assetEvents || 0),
+          },
+          totalActivity: Number(u.totalActivity || 0),
+        }));
+        setActiveUsers(normalized);
+      })
+      .catch((e) => console.error("Most active users load failed:", e));
   }, []);
 
-  // extra names for the word cloud (>= 20 total)
-  const extraActiveNames = [
-    "Emmilia Hapsari", "Julian Chan", "Iqbal Ambardy", "Olivia Ardaputri", "Try Zico",
-    "Rinela Agrippina", "Siska Tamba", "Michael Gunawan", "Test MIH", "Fenty Nur Ariawati",
-    "Randi Saputra", "Danu Wicaksana", "Olivia Ardaputri", "Andrie Yogatama", "Novi Herawati",
-    "Insurer Demo", "Corporate Demo", "Diacto Support 2", "Test GoodDoctor", "Shekinah Sherry"
-  ];
+
 
   // ----- DataGrid columns
   const columns = useMemo(() => [
@@ -247,19 +266,7 @@ const ViewAnalyticsDashboard = () => {
     { field: "location", headerName: "Location", width: 120 },
   ], []);
 
-  // dummy activity list (only used for word cloud ranking "admin/user" names)
-  const activityRows = [
-    { id: 1, timestamp: "2024-03-27 17:18:34", event: "user updated", user: "—", admin: "Diacto Support" },
-    { id: 2, timestamp: "2024-04-01 16:52:43", event: "user deleted", user: "Shubham Sagdeo", admin: "Diacto Support" },
-    { id: 3, timestamp: "2024-04-01 20:08:26", event: "user created", user: "—", admin: "Diacto Support" },
-    { id: 4, timestamp: "2024-04-01 20:09:29", event: "user deleted", user: "shubham user-2", admin: "Diacto Support" },
-    { id: 5, timestamp: "2024-04-01 20:09:33", event: "user deleted", user: "Shubham Sagdeo", admin: "Diacto Support" },
-    { id: 6, timestamp: "2024-04-30 17:13:00", event: "user created", user: "—", admin: "Dieter Werwath" },
-    { id: 7, timestamp: "2024-09-03 15:14:48", event: "user deleted", user: "Adhiatma Gunawan", admin: "Dieter Werwath" },
-    { id: 8, timestamp: "2024-09-03 15:15:44", event: "user deleted", user: "Viona Pardede", admin: "Dieter Werwath" },
-    { id: 9, timestamp: "2024-09-03 15:14:59", event: "user deleted", user: "Said Faisal", admin: "Dieter Werwath" },
-    { id: 10, timestamp: "2024-09-03 15:15:03", event: "user deleted", user: "Lyvia Vanessia", admin: "Dieter Werwath" },
-  ];
+
 
   // ---- ECharts options
 
@@ -396,9 +403,9 @@ const ViewAnalyticsDashboard = () => {
       ],
       dataZoom: many
         ? [
-            { type: "slider", show: true, height: 18, bottom: 10, start: 0, end: 100 },
-            { type: "inside" },
-          ]
+          { type: "slider", show: true, height: 18, bottom: 10, start: 0, end: 100 },
+          { type: "inside" },
+        ]
         : [],
       tooltip: {
         trigger: "axis",
@@ -443,66 +450,161 @@ const ViewAnalyticsDashboard = () => {
     [datasetConfigured]
   );
 
-  // D) Word Cloud — rank by activity only (no role weighting)
+  //  // D) Word Cloud — Most Active Users (from /getMostActiveUsers)
+  // const wordCloudOption = useMemo(() => {
+  //   // take top N by activity
+  //   const topN = 50;
+  //   const sorted = [...activeUsers]
+  //     .filter((u) => u.totalActivity > 0)
+  //     .sort((a, b) => b.totalActivity - a.totalActivity)
+  //     .slice(0, topN);
+
+  //   // scale size [16..96] by relative activity
+  //   const maxVal = Math.max(1, ...sorted.map((u) => u.totalActivity));
+  //   const minFont = 16;
+  //   const maxFont = 96;
+  //   const data = sorted.map((u) => {
+  //     const ratio = u.totalActivity / maxVal; // 0..1
+  //     const value = Math.round(minFont + ratio * (maxFont - minFont));
+  //     return {
+  //       name: u.name || "Unknown",
+  //       value,
+  //       _meta: u, // keep for tooltip
+  //     };
+  //   });
+
+  //   return {
+  //     tooltip: {
+  //       show: true,
+  //       formatter: (p) => {
+  //         const m = p.data?._meta;
+  //         if (!m) return p.name;
+  //         return [
+  //           `<b>${p.name}</b>`,
+  //           `Activity: ${m.totalActivity}`,
+  //           `• Dashboard Views: ${m.totals.dashboardViews}`,
+  //           `• AI Interactions: ${m.totals.aiInteractions}`,
+  //           `• Asset Events: ${m.totals.assetEvents}`,
+  //         ].join("<br/>");
+  //       },
+  //     },
+  //     series: [
+  //       {
+  //         type: "wordCloud",
+  //         left: "center",
+  //         top: "center",
+  //         width: "90%",
+  //         height: "90%",
+  //         gridSize: 6,
+  //         rotationRange: [0, 0],
+  //         sizeRange: [16, 96],
+  //         layoutAnimation: false,
+  //         textStyle: {
+  //           fontFamily:
+  //             "Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+  //           color: (params) =>
+  //             PALETTE.chartVibrant[params.dataIndex % PALETTE.chartVibrant.length],
+  //           fontWeight: 700,
+  //         },
+  //         emphasis: {
+  //           focus: "self",
+  //           textStyle: { textShadowBlur: 8, textShadowColor: "rgba(0,0,0,0.25)" },
+  //         },
+  //         data: data.length ? data : [{ name: "No Activity", value: 24 }],
+  //       },
+  //     ],
+  //   };
+  // }, [activeUsers]);
+// D) Word Cloud — Most Active Users (from /getMostActiveUsers)
   const wordCloudOption = useMemo(() => {
-    const baseNames = usersRows.map((r) => r.name);
-    const allNames = new Set([...baseNames, ...extraActiveNames]);
+    // if (!activeUsers || activeUsers.length === 0) {
+    //   return {
+    //     title: {
+    //       text: "No user data available",
+    //       left: "center",
+    //       top: "center",
+    //       textStyle: { color: "#94a3b8", fontSize: 14 }
+    //     },
+    //     series: []
+    //   };
+    // }
 
-    const counts = new Map();
-    const bump = (name) => {
-      if (!name || name === "—") return;
-      counts.set(name, (counts.get(name) || 0) + 1);
-    };
-    activityRows.forEach((a) => {
-      bump(a.user);
-      bump(a.admin);
+    // Sort by activity
+    const sorted = [...activeUsers].sort((a, b) => b.totalActivity - a.totalActivity);
+    
+    // Create word cloud data with proper scaling
+    const maxActivity = Math.max(...sorted.map(u => u.totalActivity), 1);
+    
+    const data = sorted.map((u) => {
+      // Scale: inactive users get weight 1, active users scaled 1-20
+      let weight;
+      if (u.totalActivity === 0) {
+        weight = 1;
+      } else {
+        weight = 1 + Math.floor((u.totalActivity / maxActivity) * 19);
+      }
+      
+      return {
+        name: u.name,
+        value: weight,
+        totalActivity: u.totalActivity,
+        dashboardViews: u.totals.dashboardViews,
+        aiInteractions: u.totals.aiInteractions,
+        assetEvents: u.totals.assetEvents,
+      };
     });
-    allNames.forEach((n) => {
-      if (!counts.has(n)) counts.set(n, 1);
-    });
-    const nudge = (s) =>
-      (s.charCodeAt(0) + (s.charCodeAt(1) || 0) + s.length) % 3;
-    Array.from(counts.keys()).forEach((n) =>
-      counts.set(n, counts.get(n) + nudge(n) * 0.1)
-    );
-
-    const ranked = Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 30);
-
-    const data = ranked.map(([name], idx) => ({
-      name,
-      value: Math.max(18, Math.round(100 * Math.pow(0.87, idx))),
-    }));
 
     return {
-      tooltip: { show: true, formatter: (p) => `#${p.dataIndex + 1} ${p.name}` },
+      tooltip: {
+        show: true,
+        backgroundColor: "rgba(0, 0, 0, 0.85)",
+        borderColor: "#4b5563",
+        borderWidth: 1,
+        textStyle: { color: "#fff" },
+        formatter: (p) => {
+          if (!p.data) return "";
+          const isActive = p.data.totalActivity > 0;
+          return [
+            `<b>${p.name}</b>`,
+            `<span style="color: ${isActive ? '#10b981' : '#ef4444'}">Total Activity: ${p.data.totalActivity}</span>`,
+            `• Dashboard Views: ${p.data.dashboardViews}`,
+            `• AI Interactions: ${p.data.aiInteractions}`,
+            `• Asset Events: ${p.data.assetEvents}`,
+          ].join("<br/>");
+        },
+      },
       series: [
         {
           type: "wordCloud",
+          shape: "circle",
           left: "center",
           top: "center",
-          width: "90%",
-          height: "90%",
-          gridSize: 6,
+          width: "100%",
+          height: "100%",
+          right: null,
+          bottom: null,
+          sizeRange: [12, 60],
           rotationRange: [0, 0],
-          sizeRange: [16, 96],
-          layoutAnimation: false,
+          rotationStep: 0,
+          gridSize: 8,
+          drawOutOfBound: false,
+          layoutAnimation: true,
           textStyle: {
-            fontFamily:
-              "Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
-            color: (params) => PALETTE.chartVibrant[params.dataIndex % PALETTE.chartVibrant.length],
-            fontWeight: 700,
+            fontFamily: "Inter, system-ui, sans-serif",
+            fontWeight: "bold",
           },
           emphasis: {
             focus: "self",
-            textStyle: { textShadowBlur: 8, textShadowColor: "rgba(0,0,0,0.25)" },
+            textStyle: {
+              textShadowBlur: 10,
+              textShadowColor: "rgba(0,0,0,0.3)",
+            },
           },
           data,
         },
       ],
     };
-  }, [usersRows, extraActiveNames, activityRows]);
+  }, [activeUsers]);
 
   /* ------------------------------------------
      Dashboard Stats (new section)
@@ -537,9 +639,9 @@ const ViewAnalyticsDashboard = () => {
       ],
       dataZoom: many
         ? [
-            { type: "slider", show: true, height: 18, bottom: 10, start: 0, end: 100 },
-            { type: "inside" },
-          ]
+          { type: "slider", show: true, height: 18, bottom: 10, start: 0, end: 100 },
+          { type: "inside" },
+        ]
         : [],
       tooltip: { trigger: "axis" },
     };
@@ -549,9 +651,9 @@ const ViewAnalyticsDashboard = () => {
   const datasetsTopColumns = useMemo(
     () => [
       { field: "name", headerName: "Dataset Name", flex: 1.4, minWidth: 220 },
-      { field: "databaseType", headerName: "Platform", width: 140 },
-      { field: "assetType", headerName: "Type", width: 120 },
-      { field: "interactions", headerName: "Interactions", width: 140 },
+      { field: "databaseType", headerName: "Platform", width: 120 },
+      { field: "assetType", headerName: "Type", width: 100 },
+      { field: "interactions", headerName: "Interactions", width: 120 },
     ],
     []
   );
@@ -559,9 +661,42 @@ const ViewAnalyticsDashboard = () => {
 
 
   // Activity log grid (use backend shape "as-is")
+  // const activityGridColumns = useMemo(
+  //   () => [
+  //     { field: "created_at", headerName: "Event Timestamp", flex: 1.2, minWidth: 180 },
+  //     { field: "event_type", headerName: "Event Type", flex: 1, minWidth: 160 },
+  //     { field: "dashboard_id", headerName: "Dashboard ID", flex: 1, minWidth: 140 },
+  //     { field: "user_id", headerName: "User ID", flex: 1, minWidth: 140 },
+  //     // { field: "user_name", headerName: "User Name", flex: 1, minWidth: 140 },
+  //   ],
+  //   []
+  // );
+
+  // Activity log grid (use backend shape "as-is")
   const activityGridColumns = useMemo(
     () => [
-      { field: "created_at", headerName: "Event Timestamp", flex: 1.2, minWidth: 180 },
+      { 
+        field: "created_at", 
+        headerName: "Event Timestamp", 
+        flex: 1.2, 
+        minWidth: 180,
+        valueFormatter: (value) => {
+          if (!value) return "-";
+          try {
+            const date = new Date(value);
+            if (isNaN(date.getTime())) return "-";
+            const day = String(date.getDate()).padStart(2, '0');
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const year = date.getFullYear();
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+            const seconds = String(date.getSeconds()).padStart(2, '0');
+            return `${day}-${month}-${year} ${hours}:${minutes}:${seconds}`;
+          } catch (e) {
+            return "-";
+          }
+        }
+      },
       { field: "event_type", headerName: "Event Type", flex: 1, minWidth: 160 },
       { field: "dashboard_id", headerName: "Dashboard ID", flex: 1, minWidth: 140 },
       { field: "user_id", headerName: "User ID", flex: 1, minWidth: 140 },
@@ -686,7 +821,7 @@ const ViewAnalyticsDashboard = () => {
                     "& .MuiDataGrid-columnHeaders, & .MuiDataGrid-columnHeader": { backgroundColor: "#f8fafc", borderBottom: "2px solid #e2e8f0" },
                     "& .MuiDataGrid-pinnedColumnHeaders": { backgroundColor: "#f8fafc" },
                     "& .MuiDataGrid-columnHeaderTitle": { fontWeight: 600, color: "#1f2937", fontSize: "0.875rem" },
-                    "& .MuiDataGrid-cell": { borderBottom: "1px solid #f1f5f9", fontSize: "0.8rem", padding: "8px 16px" },
+                    "& .MuiDataGrid-cell": { borderBottom: "1px solid #f1f5f9", fontSize: "0.8rem", padding: "4px 16px" },
                     "& .MuiDataGrid-row:hover": { backgroundColor: "#f8fafc" },
                     "& .MuiDataGrid-columnSeparator": { display: "none" },
                     "& .MuiDataGrid-footerContainer": { borderTop: "2px solid #e5e7eb", backgroundColor: "#fafafa", minHeight: "60px" },
@@ -751,7 +886,7 @@ const ViewAnalyticsDashboard = () => {
                       "& .MuiDataGrid-main": { minHeight: 0, overflow: "hidden" },
                       "& .MuiDataGrid-virtualScroller": { overflowY: "auto", height: "calc(400px - 110px)" },
                       "& .MuiDataGrid-columnHeaderTitle": { fontWeight: 600, color: "#1f2937", fontSize: "0.875rem" },
-                      "& .MuiDataGrid-cell": { borderBottom: "1px solid #f1f5f9", fontSize: "0.85rem", padding: "8px 16px" },
+                      "& .MuiDataGrid-cell": { borderBottom: "1px solid #f1f5f9", fontSize: "0.85rem", padding: "4px 16px" },
                       "& .MuiDataGrid-row:hover": { backgroundColor: "#f8fafc" },
                       "& .MuiDataGrid-columnSeparator": { display: "none" },
                       "& .MuiDataGrid-footerContainer": { borderTop: "2px solid #e5e7eb", backgroundColor: "#fafafa", minHeight: "58px" },
@@ -783,7 +918,7 @@ const ViewAnalyticsDashboard = () => {
                     "& .MuiDataGrid-virtualScroller": { overflowY: "auto", overflowX: "auto", height: "calc(480px - 120px)" },
                     "& .MuiDataGrid-columnHeaders, & .MuiDataGrid-columnHeader": { backgroundColor: "#f8fafc", borderBottom: "2px solid #e2e8f0" },
                     "& .MuiDataGrid-columnHeaderTitle": { fontWeight: 600, color: "#1f2937", fontSize: "0.875rem" },
-                    "& .MuiDataGrid-cell": { borderBottom: "1px solid #f1f5f9", fontSize: "0.8rem", padding: "8px 16px" },
+                    "& .MuiDataGrid-cell": { borderBottom: "1px solid #f1f5f9", fontSize: "0.8rem", padding: "4px 16px" },
                     "& .MuiDataGrid-row:hover": { backgroundColor: "#f8fafc" },
                     "& .MuiDataGrid-columnSeparator": { display: "none" },
                     "& .MuiDataGrid-footerContainer": { borderTop: "2px solid #e5e7eb", backgroundColor: "#fafafa", minHeight: "60px" },
