@@ -45,6 +45,8 @@ import {
 import { AiOutlineMinusCircle, AiOutlinePlusCircle } from "react-icons/ai";
 import { FeatureContext } from "../../context/FeatureContext.jsx";
 
+
+
 const Datasets = () => {
   /* ─────────────── Theme & outlet context ─────────────── */
   const { selectedColor } = useTheme();
@@ -53,6 +55,8 @@ const Datasets = () => {
 
   const navigate = useNavigate();
   const [showMyAssetsOnly, setShowMyAssetsOnly] = useState(false);
+
+
 
   /* ─────────────── Snowflake connection ─────────────── */
   const [snowflakeAccounts, setSnowflakeAccounts] = useState([]);
@@ -268,6 +272,54 @@ const Datasets = () => {
       return {};
     }
   };
+
+  const getAuthDetails = () => {
+    try {
+      const token = localStorage.getItem("auth");
+      if (!token) return {};
+      const d = jwt_decode(token);
+      return {
+        userId: d.adminId ?? d.id ?? d.userId ?? d.user_id,
+        organisationId:
+          d.organisationId ?? d.orgId ?? d.organisation_id ?? d.org_id,
+      };
+    } catch {
+      return {};
+    }
+  };
+
+  const ASSET_EVENTS = {
+    ADD: "Add Dataset",
+    DELETE: "Delete Dataset",
+    SHARE_USER: "Share Dataset - User",
+    SHARE_GROUP: "Share Dataset - Group",
+    INTERACT: "Interact Dataset",
+    UNSHARE_USER: "Unshare Dataset - User",
+    UNSHARE_GROUP: "Unshare Dataset - Group",
+  };
+
+  const logAssetEvent = async (eventType, assetId = null) => {
+    try {
+      const { userId, organisationId } = getAuthDetails();
+      if (!userId || !organisationId) {
+        // don’t hard-fail UX; just warn so you can diagnose
+        console.warn("logAssetEvent: missing user/org in JWT");
+      }
+      await axios.post(
+        `${baseURL}/logAssetEvent`,
+        {
+          eventType,           // exact labels you requested
+          assetId,             // db/asset id when we have it
+          userId,
+          organisationId,
+        },
+        
+      );
+    } catch (e) {
+      console.warn("logAssetEvent failed", e?.response?.data || e.message);
+    }
+  };
+
 
   /* ─────────────── Constants ─────────────── */
   const tablePlatforms = Object.entries(datasetsObject)
@@ -828,7 +880,7 @@ const Datasets = () => {
     try {
       const { data } = await axios.get(`${baseURL}/api/lakehouse/configs`);
       const opts = (data.configs || []).map((c) => ({
-        label: `${c.sql_server} • ${c.sql_database} (org ${c.org_id})`,
+        label: `${c.sql_server} • ${c.sql_database}`,
         value: {
           id: c.id,
           orgId: c.org_id,
@@ -1018,232 +1070,319 @@ const Datasets = () => {
 
   /* ──────────────────────────────  Snowflake Save / Update / Delete ────────────────────────────── */
 
-  function saveSnowflakeCredentials() {
+  // function saveSnowflakeCredentials() {
+  async function saveSnowflakeCredentials() {
     const payload = buildDbPayload();
     const singleSelection =
       Array.isArray(selectedTables) && selectedTables.length === 1;
 
-    axios
-      .post(`${baseURL}/saveSnowflakeTableAssetCredentials`, payload)
-      .then(({ data }) => {
-        // close + refresh (same for single/multi)
-        handleCloseModal();
-        handleDashboardModalClose();
-        fetchUserAssets();
+    // axios
+    //   .post(`${baseURL}/saveSnowflakeTableAssetCredentials`, payload)
+    //   .then(({ data }) => {
+    //     // close + refresh (same for single/multi)
+    //     handleCloseModal();
+    //     handleDashboardModalClose();
+    //     fetchUserAssets();
 
-        // feedback unchanged
-        const { insertedCount = 0, skippedCount = 0 } = data || {};
-        if (insertedCount && skippedCount) {
-          enqueueSnackbar(
-            `Saved ${insertedCount} tables; ${skippedCount} already existed.`,
-            { variant: "info" }
-          );
-        } else if (insertedCount) {
-          enqueueSnackbar(`Saved ${insertedCount} table(s) successfully.`, {
-            variant: "success",
-          });
-        } else {
-          enqueueSnackbar(`All selected tables already exist.`, {
-            variant: "warning",
-          });
-        }
+    try {
+      const { data } = await axios.post(
+        `${baseURL}/saveSnowflakeTableAssetCredentials`,
+        payload
+      );
+      handleCloseModal();
+      handleDashboardModalClose();
+      fetchUserAssets();
 
-        // only navigate when saving exactly one table AND we got a new id back
-        if (singleSelection) {
-          const newId = getCreatedAssetId(data);
-          if (newId) navigate(`view/${newId}`);
-        }
-      })
-      .catch((error) => {
-        if (error.response && error.response.status === 409) {
-          enqueueSnackbar(`Dataset already exists.`, { variant: "warning" });
-        } else {
-          console.error("Error saving credentials:", error);
-          enqueueSnackbar(`Failed to save credentials. Please try again.`, {
-            variant: "error",
-          });
-        }
-      });
+      // feedback unchanged
+      const { insertedCount = 0, skippedCount = 0 } = data || {};
+      if (insertedCount && skippedCount) {
+        enqueueSnackbar(
+          `Saved ${insertedCount} tables; ${skippedCount} already existed.`,
+          { variant: "info" }
+        );
+      } else if (insertedCount) {
+        enqueueSnackbar(`Saved ${insertedCount} table(s) successfully.`, {
+          variant: "success",
+        });
+      } else {
+        enqueueSnackbar(`All selected tables already exist.`, {
+          variant: "warning",
+        });
+      }
+
+      // only navigate when saving exactly one table AND we got a new id back
+      if (singleSelection) {
+        const newId = getCreatedAssetId(data);
+        if (newId) navigate(`view/${newId}`);
+      }
+      // })
+      // .catch((error) => {
+    } catch (error) {
+      if (error.response && error.response.status === 409) {
+        enqueueSnackbar(`Dataset already exists.`, { variant: "warning" });
+      } else {
+        console.error("Error saving credentials:", error);
+        enqueueSnackbar(`Failed to save credentials. Please try again.`, {
+          variant: "error",
+        });
+      }
+      // });
+    }
   }
 
-  const saveMysqlCredentials = () => {
+  // const saveMysqlCredentials = () => {
+  const saveMysqlCredentials = async () => {
     const singleSelection =
       Array.isArray(selectedMysqlTables) && selectedMysqlTables.length === 1;
 
-    axios
-      .post(`${baseURL}/saveMysqlTableAsset`, buildDbPayload())
-      .then(({ data }) => {
-        handleCloseModal();
-        handleDashboardModalClose();
-        fetchUserAssets();
-        enqueueSnackbar("MySQL Configuration Saved Successfully", {
-          variant: "success",
-        });
-
-        if (singleSelection) {
-          const newId = getCreatedAssetId(data);
-          if (newId) navigate(`view/${newId}`);
-        }
-      })
-      .catch((error) => {
-        const status = error.response?.status;
-        const errorMessage =
-          error.response?.data?.message ||
-          error.response?.data?.error ||
-          "Failed to save MySQL configuration";
-
-        if (
-          (status === 400 || status === 409) &&
-          errorMessage.includes("Dataset already exists")
-        ) {
-          enqueueSnackbar(
-            "Dataset already exists! Please choose a different table or check existing datasets.",
-            { variant: "warning" }
-          );
-          return;
-        }
-
-        if (error.response) {
-          enqueueSnackbar(errorMessage, { variant: "error" });
-        } else if (error.request) {
-          enqueueSnackbar("Network error. Please check your connection.", {
-            variant: "error",
-          });
-        } else {
-          enqueueSnackbar("An unexpected error occurred. Please try again.", {
-            variant: "error",
-          });
-        }
+    // axios
+    //   .post(`${baseURL}/saveMysqlTableAsset`, buildDbPayload())
+    //   .then(({ data }) => {
+    try {
+      const { data } = await axios.post(`${baseURL}/saveMysqlTableAsset`, buildDbPayload());
+      handleCloseModal();
+      handleDashboardModalClose();
+      fetchUserAssets();
+      enqueueSnackbar("MySQL Configuration Saved Successfully", {
+        variant: "success",
       });
+      const newId = singleSelection ? getCreatedAssetId(data) : null;
+      await logAssetEvent(ASSET_EVENTS.ADD, newId);
+
+      if (singleSelection) {
+        const newId = getCreatedAssetId(data);
+        if (newId) navigate(`view/${newId}`);
+      }
+      // })
+      // .catch((error) => {
+    } catch (error) {
+      const status = error.response?.status;
+      const errorMessage =
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        "Failed to save MySQL configuration";
+
+      if (
+        (status === 400 || status === 409) &&
+        errorMessage.includes("Dataset already exists")
+      ) {
+        enqueueSnackbar(
+          "Dataset already exists! Please choose a different table or check existing datasets.",
+          { variant: "warning" }
+        );
+        return;
+      }
+
+      if (error.response) {
+        enqueueSnackbar(errorMessage, { variant: "error" });
+      } else if (error.request) {
+        enqueueSnackbar("Network error. Please check your connection.", {
+          variant: "error",
+        });
+      } else {
+        enqueueSnackbar("An unexpected error occurred. Please try again.", {
+          variant: "error",
+        });
+      }
+      // });
+    }
   };
 
-  const deleteSnowflakeAsset = (assetId) => {
-    axios
-      .post(`${baseURL}/deleteSnowflakeTableAssetCredentials`, { assetId })
-      .then(() => {
-        enqueueSnackbar("Dataset deleted", { variant: "success" });
+  // const deleteSnowflakeAsset = (assetId) => {
+  //   axios
+  //     .post(`${baseURL}/deleteSnowflakeTableAssetCredentials`, { assetId })
+  //     .then(() => {
+  //       enqueueSnackbar("Dataset deleted", { variant: "success" });
 
-        fetchUserAssets();
-      })
-      .catch(() => enqueueSnackbar("Failed to delete", { variant: "error" }));
+  //       fetchUserAssets();
+  //     })
+  //     .catch(() => enqueueSnackbar("Failed to delete", { variant: "error" }));
+  // };
+
+  // const deleteMysqlAsset = (assetId) => {
+  //   axios
+  //     .post(`${baseURL}/deleteMysqlTableAsset`, { assetId })
+  //     .then(() => {
+  //       enqueueSnackbar("Dataset deleted", { variant: "success" });
+  //       fetchUserAssets();
+  //     })
+  //     .catch(() => enqueueSnackbar("Failed to delete", { variant: "error" }));
+  // };
+
+  const deleteSnowflakeAsset = async (assetId) => {
+    try {
+      await axios.post(`${baseURL}/deleteSnowflakeTableAssetCredentials`, { assetId });
+      enqueueSnackbar("Dataset deleted", { variant: "success" });
+      fetchUserAssets();
+
+      await logAssetEvent(ASSET_EVENTS.DELETE, assetId);
+    } catch {
+      enqueueSnackbar("Failed to delete", { variant: "error" });
+    }
   };
 
-  // const deleteMysqlAsset = (id) => {
-  //   axios.post(`${baseURL}/deleteMysqlTableAsset`, { id })
-  const deleteMysqlAsset = (assetId) => {
-    axios
-      .post(`${baseURL}/deleteMysqlTableAsset`, { assetId })
-      .then(() => {
-        enqueueSnackbar("Dataset deleted", { variant: "success" });
-        fetchUserAssets();
-      })
-      .catch(() => enqueueSnackbar("Failed to delete", { variant: "error" }));
+  const deleteMysqlAsset = async (assetId) => {
+    try {
+      await axios.post(`${baseURL}/deleteMysqlTableAsset`, { assetId });
+      enqueueSnackbar("Dataset deleted", { variant: "success" });
+      fetchUserAssets();
+      await logAssetEvent(ASSET_EVENTS.DELETE, assetId);
+    } catch {
+      enqueueSnackbar("Failed to delete", { variant: "error" });
+    }
   };
 
   /* ───────────────────────── MSSQL  SAVE / UPDATE / DELETE ───────────────────── */
 
-  function saveMssqlCredentials() {
+  // function saveMssqlCredentials() {
+  async function saveMssqlCredentials() {
     const singleSelection =
       Array.isArray(selectedMssqlTables) && selectedMssqlTables.length === 1;
 
-    axios
-      .post(`${baseURL}/saveMssqlTableAssetCredentials`, buildDbPayload())
-      .then(({ data }) => {
-        handleCloseModal();
-        handleDashboardModalClose();
-        fetchUserAssets();
-        enqueueSnackbar("MSSQL Configuration Saved Successfully", {
-          variant: "success",
-        });
-
-        if (singleSelection) {
-          const newId = getCreatedAssetId(data);
-          if (newId) navigate(`view/${newId}`);
-        }
-      })
-      .catch((error) => {
-        console.error("Error saving MSSQL credentials:", error);
-        if (error.response && error.response.status === 409) {
-          enqueueSnackbar("Dataset already exists", { variant: "warning" });
-        } else {
-          const msg =
-            error.response?.data?.message || "Failed to save configuration";
-          enqueueSnackbar(msg, { variant: "error" });
-        }
+    // axios
+    //   .post(`${baseURL}/saveMssqlTableAssetCredentials`, buildDbPayload())
+    //   .then(({ data }) => {
+    try {
+      const { data } = await axios.post(`${baseURL}/saveMssqlTableAssetCredentials`, buildDbPayload());
+      handleCloseModal();
+      handleDashboardModalClose();
+      fetchUserAssets();
+      enqueueSnackbar("MSSQL Configuration Saved Successfully", {
+        variant: "success",
       });
+
+      const newId = singleSelection ? getCreatedAssetId(data) : null;
+      await logAssetEvent(ASSET_EVENTS.ADD, newId)
+
+      if (singleSelection) {
+        const newId = getCreatedAssetId(data);
+        if (newId) navigate(`view/${newId}`);
+      }
+      // })
+      // .catch((error) => {
+    } catch (error) {
+      console.error("Error saving MSSQL credentials:", error);
+      if (error.response && error.response.status === 409) {
+        enqueueSnackbar("Dataset already exists", { variant: "warning" });
+      } else {
+        const msg =
+          error.response?.data?.message || "Failed to save configuration";
+        enqueueSnackbar(msg, { variant: "error" });
+      }
+      // });
+    };
   }
 
-  const deleteMssqlAsset = (assetId) => {
-    axios
-      .post(`${baseURL}/deleteMssqlTableAssetCredentials`, { assetId })
-      .then(() => {
-        enqueueSnackbar("Dataset deleted", { variant: "success" });
-        fetchUserAssets();
-      })
-      .catch(() => enqueueSnackbar("Failed to delete", { variant: "error" }));
+  // const deleteMssqlAsset = (assetId) => {
+  //   axios
+  //     .post(`${baseURL}/deleteMssqlTableAssetCredentials`, { assetId })
+  //     .then(() => {
+  //       enqueueSnackbar("Dataset deleted", { variant: "success" });
+  //       fetchUserAssets();
+  //     })
+  //     .catch(() => enqueueSnackbar("Failed to delete", { variant: "error" }));
+  // };
+
+  const deleteMssqlAsset = async (assetId) => {
+    try {
+      axios
+        .post(`${baseURL}/deleteMssqlTableAssetCredentials`, { assetId })
+        .then(() => {
+          enqueueSnackbar("Dataset deleted", { variant: "success" });
+          fetchUserAssets();
+        })
+      await logAssetEvent(ASSET_EVENTS.DELETE, assetId);
+    } catch (error) {
+      console.error("Error logging delete event for MSSQL asset:", error);
+    }
+
   };
 
-  function saveLakehouseCredentials() {
+
+  // function saveLakehouseCredentials() {
+  async function saveLakehouseCredentials() {
     const singleSelection =
       Array.isArray(selectedLakehouseTables) &&
       selectedLakehouseTables.length === 1;
 
     axios
-      .post(`${baseURL}/saveLakehouseTableAssetCredentials`, buildDbPayload())
-      .then(({ data }) => {
-        handleCloseModal();
-        handleDashboardModalClose();
-        fetchUserAssets();
+    // .post(`${baseURL}/saveLakehouseTableAssetCredentials`, buildDbPayload())
+    // .then(({ data }) => {
+    try {
+      const { data } = await axios.post(`${baseURL}/saveLakehouseTableAssetCredentials`, buildDbPayload());
+      handleCloseModal();
+      handleDashboardModalClose();
+      fetchUserAssets();
 
-        const { insertedCount = 0, skippedCount = 0 } = data || {};
-        if (insertedCount && skippedCount) {
-          enqueueSnackbar(
-            `Saved ${insertedCount} tables; ${skippedCount} already existed.`,
-            { variant: "info" }
-          );
-        } else if (insertedCount) {
-          enqueueSnackbar(`Saved ${insertedCount} table(s) successfully.`, {
-            variant: "success",
-          });
-        } else {
-          enqueueSnackbar(`All selected tables already exist.`, {
+      const { insertedCount = 0, skippedCount = 0 } = data || {};
+      if (insertedCount && skippedCount) {
+        enqueueSnackbar(
+          `Saved ${insertedCount} tables; ${skippedCount} already existed.`,
+          { variant: "info" }
+        );
+      } else if (insertedCount) {
+        enqueueSnackbar(`Saved ${insertedCount} table(s) successfully.`, {
+          variant: "success",
+        });
+      } else {
+        enqueueSnackbar(`All selected tables already exist.`, {
+          variant: "warning",
+        });
+      }
+
+      const newId = singleSelection ? getCreatedAssetId(data) : null;
+      await logAssetEvent(ASSET_EVENTS.ADD, newId);
+
+      if (singleSelection) {
+        const newId = getCreatedAssetId(data);
+        if (newId) navigate(`view/${newId}`);
+      }
+      // })
+      // .catch((error) => {
+    } catch (error) {
+      if (error.response?.status === 409) {
+        const candidates = error.response?.data?.candidateConfigIds;
+        if (Array.isArray(candidates) && candidates.length) {
+          enqueueSnackbar("Multiple Lakehouse configs. Please choose one.", {
             variant: "warning",
           });
-        }
-
-        if (singleSelection) {
-          const newId = getCreatedAssetId(data);
-          if (newId) navigate(`view/${newId}`);
-        }
-      })
-      .catch((error) => {
-        if (error.response?.status === 409) {
-          const candidates = error.response?.data?.candidateConfigIds;
-          if (Array.isArray(candidates) && candidates.length) {
-            enqueueSnackbar("Multiple Lakehouse configs. Please choose one.", {
-              variant: "warning",
-            });
-          } else {
-            enqueueSnackbar("Dataset already exists.", { variant: "warning" });
-          }
         } else {
-          console.error("Error saving Lakehouse credentials:", error);
-          enqueueSnackbar("Failed to save credentials. Please try again.", {
-            variant: "error",
-          });
+          enqueueSnackbar("Dataset already exists.", { variant: "warning" });
         }
-      });
+      } else {
+        console.error("Error saving Lakehouse credentials:", error);
+        enqueueSnackbar("Failed to save credentials. Please try again.", {
+          variant: "error",
+        });
+      }
+      // });
+    };
   }
 
-  const deleteLakehouseAsset = (assetId) => {
-    axios
-      .post(`${baseURL}/deleteLakehouseTableAssetCredentials`, { assetId })
-      .then(() => {
-        enqueueSnackbar("Dataset deleted", { variant: "success" });
-        fetchUserAssets();
-      })
-      .catch(() => enqueueSnackbar("Failed to delete", { variant: "error" }));
+  const deleteLakehouseAsset = async (assetId) => {
+    try {
+      axios
+        .post(`${baseURL}/deleteLakehouseTableAssetCredentials`, { assetId })
+        .then(() => {
+          enqueueSnackbar("Dataset deleted", { variant: "success" });
+          fetchUserAssets();
+        })
+      await logAssetEvent(ASSET_EVENTS.DELETE, assetId);
+    } catch (error) {
+      console.error("Error logging delete event for Lakehouse asset:", error);
+    }
+
   };
+
+  // const deleteLakehouseAsset = (assetId) => {
+  //   axios
+  //     .post(`${baseURL}/deleteLakehouseTableAssetCredentials`, { assetId })
+  //     .then(() => {
+  //       enqueueSnackbar("Dataset deleted", { variant: "success" });
+  //       fetchUserAssets();
+  //     })
+  //     .catch(() => enqueueSnackbar("Failed to delete", { variant: "error" }));
+  // };
 
   const handleDelete = (asset) => {
     setDeleteTarget(asset);
@@ -1282,7 +1421,8 @@ const Datasets = () => {
   };
 
   /* ───────────────────────── Excel SAVE / DELETE ───────────────────── */
-  function saveExcelDataset() {
+  // function saveExcelDataset() {
+  async function saveExcelDataset() {
     if (excelFiles.length === 0) {
       enqueueSnackbar("Choose at least one file", { variant: "warning" });
       return;
@@ -1298,49 +1438,63 @@ const Datasets = () => {
     const fd = new FormData();
     excelFiles.forEach((f) => fd.append("excelFiles", f));
     fd.append("platform", "Excel");
-    axios
-      .post(`${baseURL}/uploadExcelFile`, fd)
-      .then((res) => {
-        const dups = res.data?.duplicates || [];
-        if (dups.length) {
-          enqueueSnackbar(`Skipped ${dups.length} duplicate file(s)`, {
-            variant: "warning",
-          });
-        } else {
-          enqueueSnackbar("Excel dataset(s) saved", { variant: "success" });
-        }
-        handleCloseModal();
-        handleDashboardModalClose();
-        fetchUserAssets();
-        setExcelFiles([]);
-      })
-      .catch((error) => {
-        const status = error.response?.status;
-        const dups = error.response?.data?.duplicates || [];
-        if (status === 400 && dups.length) {
-          enqueueSnackbar(`File(s) already exist: ${dups.join(", ")}`, {
-            variant: "warning",
-          });
-        } else {
-          const msg =
-            error.response?.data?.message ||
-            error.response?.data?.error ||
-            "Failed to upload Excel file(s)";
-          enqueueSnackbar(msg, { variant: "error" });
-        }
-      })
-      .finally(() => setIsUploading(false));
+    // axios
+    //   .post(`${baseURL}/uploadExcelFile`, fd)
+    //   .then((res) => {
+    //     const dups = res.data?.duplicates || [];
+    try {
+      const res = await axios.post(`${baseURL}/uploadExcelFile`, fd);
+      const dups = res.data?.duplicates || [];
+      if (dups.length) {
+        enqueueSnackbar(`Skipped ${dups.length} duplicate file(s)`, {
+          variant: "warning",
+        });
+      } else {
+        enqueueSnackbar("Excel dataset(s) saved", { variant: "success" });
+      }
+      handleCloseModal();
+      handleDashboardModalClose();
+      fetchUserAssets();
+      setExcelFiles([]);
+      await logAssetEvent(ASSET_EVENTS.ADD, null); // bulk create → no single id
+      // })
+      // .catch((error) => {
+    } catch (error) {
+      const status = error.response?.status;
+      const dups = error.response?.data?.duplicates || [];
+      if (status === 400 && dups.length) {
+        enqueueSnackbar(`File(s) already exist: ${dups.join(", ")}`, {
+          variant: "warning",
+        });
+      } else {
+        const msg =
+          error.response?.data?.message ||
+          error.response?.data?.error ||
+          "Failed to upload Excel file(s)";
+        enqueueSnackbar(msg, { variant: "error" });
+      }
+      // })
+      // .finally(() => setIsUploading(false));
+    } finally {
+      setIsUploading(false);
+    }
   }
 
-  function deleteExcelAsset(id) {
-    axios
-      .post(`${baseURL}/deleteExcelDataset`, { id })
-      .then(() => {
-        enqueueSnackbar("Dataset deleted", { variant: "success" });
-        fetchUserAssets();
-      })
-      .catch(() => enqueueSnackbar("Failed to delete", { variant: "error" }));
+  async function deleteExcelAsset(id) {
+
+    try { await axios.post(`${baseURL}/deleteExcelDataset`, { id }); enqueueSnackbar("Dataset deleted", { variant: "success" }); fetchUserAssets(); await logAssetEvent(ASSET_EVENTS.DELETE, id); }
+    catch { enqueueSnackbar("Failed to delete", { variant: "error" }); }
+
   }
+  // function deleteExcelAsset(id) {
+  //   axios
+  //     .post(`${baseURL}/deleteExcelDataset`, { id })
+  //     .then(() => {
+  //       enqueueSnackbar("Dataset deleted", { variant: "success" });
+  //       fetchUserAssets();
+  //     })
+  //     .catch(() => enqueueSnackbar("Failed to delete", { variant: "error" }));
+  // }
 
   /* ──────────────────────────────  MODAL CONTROL  ─────────────────────────── */
   const handleShow = () => setShow(true);
@@ -1639,83 +1793,140 @@ const Datasets = () => {
       .catch(console.error);
   };
 
-  const handleShareAsset = (selectedUsers, asset) => {
+  // const handleShareAsset = (selectedUsers, asset) => {
+  const handleShareAsset = async (selectedUsers, asset) => {
     const { dbId, platform } = asset; // ← Snowflake/MySQL info
     console.log("Asset details:", { dbId, platform });
 
-    axios
-      .post(`${baseURL}/shareAsset`, {
-        assetId: dbId,
-        platform: platform,
-        users: [{ id: selectedUsers.id }],
-      })
-      .then(() => {
-        fetchUserAssets();
-        handleShareAssetClick(asset);
+    // axios
+    //   .post(`${baseURL}/shareAsset`, {
+    //     assetId: dbId,
+    //     platform: platform,
+    //     users: [{ id: selectedUsers.id }],
+    //   })
+    //   .then(() => {
+    //     fetchUserAssets();
+    //     handleShareAssetClick(asset);
+    //   });
+    try {
+      await axios.post(`${baseURL}/shareAsset`, {
+        assetId: dbId, platform, users: [{ id: selectedUsers.id }],
       });
+      await logAssetEvent(ASSET_EVENTS.SHARE_USER, dbId);
+      fetchUserAssets();
+      handleShareAssetClick(asset);
+    } catch (e) {
+      enqueueSnackbar("Failed to share with user", { variant: "error" });
+    }
   };
 
-  const handleGroupShare = (selectedGroup, asset) => {
+  // const handleGroupShare = (selectedGroup, asset) => {
+  const handleGroupShare = async (selectedGroup, asset) => {
     if (!selectedGroup) return;
     const { dbId, platform } = asset; // ← Snowflake/MySQL info
     console.log("Asset details:", { dbId, platform });
 
-    axios
-      .post(`${baseURL}/shareAssetToGroups`, {
-        assetId: dbId,
-        platform: platform,
-        groupId: selectedGroup.id,
-      })
-      .then(() => {
-        /* optimistic UI flip so the group moves instantly */
-        setGroupDetails((prev) =>
-          prev.map((g) =>
-            g.id === selectedGroup.id ? { ...g, filter_id: Date.now() } : g
-          )
-        );
-
-        fetchUserAssets(); // still refresh lists from server
-        handleShareAssetClick(asset);
+    // axios
+    //   .post(`${baseURL}/shareAssetToGroups`, {
+    //     assetId: dbId,
+    //     platform: platform,
+    //     groupId: selectedGroup.id,
+    //   })
+    //   .then(() => {
+    try {
+      await axios.post(`${baseURL}/shareAssetToGroups`, {
+        assetId: dbId, platform, groupId: selectedGroup.id,
       });
+      await logAssetEvent(ASSET_EVENTS.SHARE_GROUP, dbId);
+      /* optimistic UI flip so the group moves instantly */
+      setGroupDetails((prev) =>
+        prev.map((g) =>
+          g.id === selectedGroup.id ? { ...g, filter_id: Date.now() } : g
+        )
+      );
+
+      fetchUserAssets(); // still refresh lists from server
+      handleShareAssetClick(asset);
+      // });
+    } catch (e) {
+      enqueueSnackbar("Failed to share with group", { variant: "error" });
+    }
   };
 
-  const handleUnshareUserFromAsset = (userId, asset) => {
+  // const handleUnshareUserFromAsset = (userId, asset) => {
+  //   if (!userId) return;
+
+  //   const { dbId: assetId } = asset; // <— db primary key of the asset
+
+  //   axios
+  //     .delete(`${baseURL}/unshareAsset/${assetId}/${userId}`)
+  //     .then(() => {
+  //       /* ↓ optional: instant UI feedback */
+  //       setUserDetails(
+  //         (prev) => prev.filter((u) => u.id !== userId) // remove from list
+  //       );
+
+  //       fetchUserAssets(); // refresh grids
+  //       handleShareAssetClick(asset); // reload share modal data
+  //     })
+  //     .catch(console.error);
+  // };
+
+  // const handleUnshareGroupFromAsset = (groupObject, asset) => {
+  //   if (!groupObject) return;
+
+  //   const { dbId: assetId } = asset;
+  //   const { id: groupId } = groupObject;
+
+  //   axios
+  //     .delete(`${baseURL}/unshareAssetFromGroup/${assetId}/${groupId}`)
+  //     .then(() => {
+  //       /* optimistic UI: flip the flag so it re-appears in “shareable” list */
+  //       setGroupDetails((prev) =>
+  //         prev.map((g) => (g.id === groupId ? { ...g, filter_id: null } : g))
+  //       );
+
+  //       fetchUserAssets();
+  //       handleShareAssetClick(asset);
+  //     })
+  //     .catch(console.error);
+  // };
+
+  const handleUnshareUserFromAsset = async (userId, asset) => {
     if (!userId) return;
-
-    const { dbId: assetId } = asset; // <— db primary key of the asset
-
-    axios
-      .delete(`${baseURL}/unshareAsset/${assetId}/${userId}`)
-      .then(() => {
-        /* ↓ optional: instant UI feedback */
-        setUserDetails(
-          (prev) => prev.filter((u) => u.id !== userId) // remove from list
-        );
-
-        fetchUserAssets(); // refresh grids
-        handleShareAssetClick(asset); // reload share modal data
-      })
-      .catch(console.error);
+    const { dbId: assetId } = asset; // db primary key of the asset
+    try {
+      await axios.delete(`${baseURL}/unshareAsset/${assetId}/${userId}`);
+      // log the unshare action
+      await logAssetEvent(ASSET_EVENTS.UNSHARE_USER, assetId);
+      // instant UI feedback
+      setUserDetails((prev) => prev.filter((u) => u.id !== userId));
+      fetchUserAssets(); // refresh grids
+      handleShareAssetClick(asset); // reload share modal data
+    } catch (e) {
+      console.error(e);
+      enqueueSnackbar("Failed to unshare from user", { variant: "error" });
+    }
   };
 
-  const handleUnshareGroupFromAsset = (groupObject, asset) => {
+  const handleUnshareGroupFromAsset = async (groupObject, asset) => {
     if (!groupObject) return;
-
     const { dbId: assetId } = asset;
     const { id: groupId } = groupObject;
-
-    axios
-      .delete(`${baseURL}/unshareAssetFromGroup/${assetId}/${groupId}`)
-      .then(() => {
-        /* optimistic UI: flip the flag so it re-appears in “shareable” list */
-        setGroupDetails((prev) =>
-          prev.map((g) => (g.id === groupId ? { ...g, filter_id: null } : g))
-        );
-
-        fetchUserAssets();
-        handleShareAssetClick(asset);
-      })
-      .catch(console.error);
+    try {
+      await axios.delete(`${baseURL}/unshareAssetFromGroup/${assetId}/${groupId}`);
+      // log the unshare action
+      await logAssetEvent(ASSET_EVENTS.UNSHARE_GROUP, assetId);
+      // optimistic UI: flip the flag so it re-appears in “shareable” list
+      setGroupDetails((prev) =>
+        prev.map((g) => (g.id === groupId ? { ...g, filter_id: null } : g))
+      );
+      fetchUserAssets();
+      handleShareAssetClick(asset);
+    } catch (e) {
+      console.error(e);
+      enqueueSnackbar("Failed to unshare from group", { variant: "error" });
+    }
   };
 
   const handleShareCancel = () => {
@@ -1727,12 +1938,19 @@ const Datasets = () => {
   //    OTHER HANDLERS
   // ~~~~~~~~~~~~~~~~~~~~~
 
-  const handleToggleInteract = (asset) => {
+  // const handleToggleInteract = (asset) => {
+  const handleToggleInteract = async (asset) => {
     // asset.id is now ALWAYS a UUID-like string
     console.log("Selected asset UUID:", asset.id); // <- more precise log
     console.log("Numeric row id:", asset.dbId); // single or combined PK
 
-    navigate("/dashboard/interact", { state: { asset } });
+    // navigate("/dashboard/interact", { state: { asset } });
+    try {
+      await logAssetEvent(ASSET_EVENTS.INTERACT, asset.dbId);
+    } finally {
+      // don’t block navigation on logging failures
+      navigate("/dashboard/interact", { state: { asset } });
+    }
   };
 
   const removeExtensionAndTruncate = (filename) => {
@@ -2132,8 +2350,8 @@ const Datasets = () => {
                             key={btn}
                             onClick={() => goToPage(btn)}
                             className={`relative inline-flex items-center px-4 py-2 text-sm font-semibold focus:z-20 ${btn === page
-                                ? "z-10 bg-indigo-600 text-white"
-                                : "text-gray-900 ring-1 ring-gray-300 ring-inset hover:bg-gray-50"
+                              ? "z-10 bg-indigo-600 text-white"
+                              : "text-gray-900 ring-1 ring-gray-300 ring-inset hover:bg-gray-50"
                               }`}
                           >
                             {btn}
@@ -3541,8 +3759,8 @@ const Datasets = () => {
                 </button>
                 <button
                   className={`px-6 py-2 rounded text-white ${selectedCombineIds.size >= 2 && combineDatasetName.trim()
-                      ? `bg-${selectedColor}-500 hover:bg-${selectedColor}-600`
-                      : "bg-gray-300 cursor-not-allowed"
+                    ? `bg-${selectedColor}-500 hover:bg-${selectedColor}-600`
+                    : "bg-gray-300 cursor-not-allowed"
                     }`}
                   disabled={
                     selectedCombineIds.size < 2 ||

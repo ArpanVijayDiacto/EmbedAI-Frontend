@@ -133,7 +133,7 @@ const Dashboards = () => {
   /* Feature toggles */
   const [hasDomo, setHasDomo] = useState(false);
   const [hasPowerBI, setHasPowerBI] = useState(false);
-  const [hasTableau, setHasTableau] = useState(false);  
+  const [hasTableau, setHasTableau] = useState(false);
 
   /* ─────────────── DB-platform choice ─────────────── */
   const [selectedDbPlatform, setSelectedDbPlatform] = useState("");
@@ -186,31 +186,34 @@ const Dashboards = () => {
 
   const featureObject = useContext(FeatureContext)
 
-// Extract Embed features
-const embedFeatures = featureObject?.Embed || {};
 
-// Build options dynamically
-const platformOptions = Object.entries(embedFeatures)
-  .filter(([_, isEnabled]) => isEnabled) // only true values
-  .map(([key]) => ({
-    value: key.replace(/\s+/g, ""), // e.g. "Power BI" → "PowerBI"
-    label: key,                     // e.g. "Power BI"
-  }));
-  // console.log("featureObject" ,featureObject)
-  // // Prepare options array
-  // const platformOptions = [
-  //   ...(hasDomo ? [{ value: "DOMO", label: "DOMO" }] : []),
-  //   ...(hasPowerBI ? [{ value: "PowerBi", label: "PowerBi" }] : []),
-  //   ...(hasTableau ? [{ value: "Tableau", label: "Tableau" }] : []),
-  // ];
+  const datasetsObject = featureObject["AI Chat"];
+
+  const defaultValues = Object.entries(datasetsObject)
+    .filter(([_, value]) => value);
+
+  console.log("defaultValues", defaultValues);
 
   /* ─────────────── Constants ─────────────── */
-  const tablePlatforms = [
-    { value: "Snowflake", label: "Snowflake" },
-    { value: "MySQL", label: "MySQL" },
-    { value: "MSSQL", label: "MSSQL" },
-    { value: "Excel", label: "Excel" },
-  ];
+  // Build tablePlatforms from defaultValues
+  const tablePlatforms = defaultValues.map(([key]) => ({
+    value: key,
+    label: key,
+  }));
+
+  // Extract Embed features
+  const embedFeatures = featureObject?.Embed || {};
+
+  // Build options dynamically
+  const platformOptions = Object.entries(embedFeatures)
+    .filter(([_, isEnabled]) => isEnabled) // only true values
+    .map(([key]) => ({
+      value: key.replace(/\s+/g, ""), // e.g. "Power BI" → "PowerBI"
+      label: key,                     // e.g. "Power BI"
+    }));
+
+
+  
 
   const rolesMapping = [
     {
@@ -229,7 +232,7 @@ const platformOptions = Object.entries(embedFeatures)
       : null;
     flag = decodedToken.platformFlag;
     // platformVisibility(flag);\
-    console.log("platformOptions[0].value" ,platformOptions[0].value)
+    console.log("platformOptions[0].value", platformOptions[0].value)
     setSelectedPlatform(platformOptions[0].value)
     getDashboards();
     getAllUsers();
@@ -580,7 +583,7 @@ const platformOptions = Object.entries(embedFeatures)
     }
 
     if (Object.keys(err).length) {
-      console.log("setting error" , err)
+      console.log("setting error", err)
       setFormError(err);
       return;
     }
@@ -665,22 +668,22 @@ const platformOptions = Object.entries(embedFeatures)
     }
   }
 
-   const updateDashboard = () => {
+  const updateDashboard = () => {
     const err = {};
     if (isAiEnabled && !selectedDbPlatform) {
       console.log("in selectedDbPlatform error")
       err.selectedDbPlatform = "Datasource is mandatory"
     }
     if (isTrustedChecked && !trustedAttributeColumnName)
-        err.trustedAttributeColumnName =
-          "Trusted Attribute Column Name is mandatory";
-    if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
+      err.trustedAttributeColumnName =
+        "Trusted Attribute Column Name is mandatory";
+    if (isAiEnabled && selectedDbPlatform && !selectedAsset) {
       console.log("in selectedAsset error")
       err.selectedAsset = "Asset is mandatory"
     }
 
     if (Object.keys(err).length) {
-      console.log("setting error" , err)
+      console.log("setting error", err)
       setFormError(err);
       return;
     }
@@ -720,33 +723,33 @@ const platformOptions = Object.entries(embedFeatures)
             setAction({ action: "Dashboard Edited", value: dashboardEmbedId });
           }
         });
-    } 
+    }
   };
- 
+
 
   /* ──────────────────────────────  TABLEAU CRUD  ─────────────────────────── */
   const saveTableauDashboardInfo = () => {
-  
-const err = {};
-      if (!tableauDashboardName)
-        err.tableauDashboardName = "Dashboard Name is mandatory";
-      if (!tableauDashboardEmbedLink)
-        err.tableauDashboardEmbedLink = "Dashboard Embed Link is mandatory";
-    
+
+    const err = {};
+    if (!tableauDashboardName)
+      err.tableauDashboardName = "Dashboard Name is mandatory";
+    if (!tableauDashboardEmbedLink)
+      err.tableauDashboardEmbedLink = "Dashboard Embed Link is mandatory";
+
     if (isAiEnabled && !selectedDbPlatform) {
       console.log("in selectedDbPlatform error")
       err.selectedDbPlatform = "Datasource is mandatory"
     }
-    if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
+    if (isAiEnabled && selectedDbPlatform && !selectedAsset) {
       console.log("in selectedAsset error")
       err.selectedAsset = "Asset is mandatory"
     }
     if (Object.keys(err).length) {
-      console.log("setting error" , err)
+      console.log("setting error", err)
       setFormError(err);
       return;
     }
-    
+
 
     /* ─────────── Attribute / Non-attribute paths ─────────── */
     if (isTableauTrustedChecked) {
@@ -823,12 +826,12 @@ const err = {};
       console.log("in selectedDbPlatform error")
       err.selectedDbPlatform = "Datasource is mandatory"
     }
-    if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
+    if (isAiEnabled && selectedDbPlatform && !selectedAsset) {
       console.log("in selectedAsset error")
       err.selectedAsset = "Asset is mandatory"
     }
     if (Object.keys(err).length) {
-      console.log("setting error" , err)          
+      console.log("setting error", err)
       setFormError(err);
       return;
     }
@@ -889,12 +892,12 @@ const err = {};
       console.log("in selectedDbPlatform error")
       err.selectedDbPlatform = "Datasource is mandatory"
     }
-    if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
+    if (isAiEnabled && selectedDbPlatform && !selectedAsset) {
       console.log("in selectedAsset error")
       err.selectedAsset = "Asset is mandatory"
     }
     if (Object.keys(err).length) {
-      console.log("setting error" , err)
+      console.log("setting error", err)
       setFormError(err);
       return;
     }
@@ -995,13 +998,13 @@ const err = {};
       console.log("in selectedDbPlatform error")
       err.selectedDbPlatform = "Datasource is mandatory"
     }
-    if (isAiEnabled && selectedDbPlatform && !selectedAsset ) {
+    if (isAiEnabled && selectedDbPlatform && !selectedAsset) {
       console.log("in selectedAsset error")
       err.selectedAsset = "Asset is mandatory"
     }
 
     if (Object.keys(err).length) {
-      console.log("setting error" , err)
+      console.log("setting error", err)
       setFormError(err);
       return;
     }
@@ -1200,6 +1203,35 @@ const err = {};
     }
   };
 
+  // ──────────────────────────────  DOWNLOAD ROLES EXCEL  ──────────────────────────
+
+  const downloadPowerbiRoles = async (dashId, filename = "roles.xlsx") => {
+    if (!dashId) return;
+    try {
+      const res = await axios.get(`${baseURL}/exportPowerbiRoles/${dashId}`, {
+        responseType: "blob",
+      });
+      const blob = new Blob([res.data], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error("Download roles mapping failed:", e);
+      alert(
+        e?.response?.data?.message ||
+        "Failed to download roles mapping for this dashboard."
+      );
+    }
+  };
+
+
   /* ──────────────────────────────  FIELD SETTERS  ─────────────────────────── */
   function handleChangeDashboardName(e) {
     setDashboardName(e.target.value);
@@ -1321,7 +1353,7 @@ const err = {};
 
     setDocFileType("");
     setExcel("");
- 
+
     /* wipe prompts */
     setQueryPrompt("");
     setSummaryPrompt("");
@@ -1653,8 +1685,8 @@ const err = {};
                 role="tab"
                 type="button"
                 className={`flex items-center h-8 px-3 font-medium rounded-lg outline-none focus:ring-2 focus:ring-transparent focus:ring-inset ${viewTab === "grid"
-                    ? `text-${selectedColor}-500 shadow bg-white`
-                    : "hover:text-gray-800"
+                  ? `text-${selectedColor}-500 shadow bg-white`
+                  : "hover:text-gray-800"
                   }`}
                 aria-selected={viewTab === "grid"}
                 onClick={() => handleViewClick("grid")}
@@ -1666,8 +1698,8 @@ const err = {};
                 role="tab"
                 type="button"
                 className={`flex items-center h-8 px-3 font-medium rounded-lg outline-none focus:ring-2 focus:ring-transparent focus:ring-inset ${viewTab === "tabular"
-                    ? `text-${selectedColor}-500 shadow bg-white`
-                    : "hover:text-gray-800"
+                  ? `text-${selectedColor}-500 shadow bg-white`
+                  : "hover:text-gray-800"
                   }`}
                 aria-selected={viewTab === "tabular"}
                 onClick={() => handleViewClick("tabular")}
@@ -2339,13 +2371,38 @@ const err = {};
 
                         {isDynamicGroup && (
                           <>
-                            {isDashboardEdit && (
+                            {/* {isDashboardEdit && (
                               <div className="mb-4">
                                 <label className="text-gray-700 ">
                                   Roles Mapping Already Saved. Upload again to
                                   Re-map the roles
                                   <span className="text-red-500">*</span>
                                 </label>
+                              </div>
+                            )} */}
+
+                            {isDashboardEdit && (
+                              <div className="mb-4">
+                                <span className="text-gray-700">
+                                  Roles Mapping Already Saved. Upload again to re-map the roles.
+                                </span>
+                                <div className="mt-2">
+                                  <span className="text-gray-600 text-sm">
+                                    To see the mapped data,{" "}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        downloadPowerbiRoles(
+                                          dashboardEditId,
+                                          `${powerbiDashboardName || "roles"}.xlsx`
+                                        )
+                                      }
+                                      className={`text-${selectedColor}-600 hover:text-${selectedColor}-700 underline font-medium`}
+                                    >
+                                      click here
+                                    </button>
+                                  </span>
+                                </div>
                               </div>
                             )}
                             <div className="px-2 py-2 w-2/3">
