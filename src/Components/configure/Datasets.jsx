@@ -880,7 +880,7 @@ const Datasets = () => {
     try {
       const { data } = await axios.get(`${baseURL}/api/lakehouse/configs`);
       const opts = (data.configs || []).map((c) => ({
-        label: `${c.sql_server} • ${c.sql_database} (org ${c.org_id})`,
+        label: `${c.sql_server} • ${c.sql_database}`,
         value: {
           id: c.id,
           orgId: c.org_id,
