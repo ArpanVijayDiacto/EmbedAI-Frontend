@@ -186,6 +186,21 @@ const Dashboards = () => {
 
   const featureObject = useContext(FeatureContext)
 
+
+  const datasetsObject = featureObject["AI Chat"];
+
+  const defaultValues = Object.entries(datasetsObject)
+    .filter(([_, value]) => value);
+
+  console.log("defaultValues", defaultValues);
+
+  /* ─────────────── Constants ─────────────── */
+  // Build tablePlatforms from defaultValues
+  const tablePlatforms = defaultValues.map(([key]) => ({
+    value: key,
+    label: key,
+  }));
+
   // Extract Embed features
   const embedFeatures = featureObject?.Embed || {};
 
@@ -196,21 +211,9 @@ const Dashboards = () => {
       value: key.replace(/\s+/g, ""), // e.g. "Power BI" → "PowerBI"
       label: key,                     // e.g. "Power BI"
     }));
-  // console.log("featureObject" ,featureObject)
-  // // Prepare options array
-  // const platformOptions = [
-  //   ...(hasDomo ? [{ value: "DOMO", label: "DOMO" }] : []),
-  //   ...(hasPowerBI ? [{ value: "PowerBi", label: "PowerBi" }] : []),
-  //   ...(hasTableau ? [{ value: "Tableau", label: "Tableau" }] : []),
-  // ];
 
-  /* ─────────────── Constants ─────────────── */
-  const tablePlatforms = [
-    { value: "Snowflake", label: "Snowflake" },
-    { value: "MySQL", label: "MySQL" },
-    { value: "MSSQL", label: "MSSQL" },
-    { value: "Excel", label: "Excel" },
-  ];
+
+  
 
   const rolesMapping = [
     {
