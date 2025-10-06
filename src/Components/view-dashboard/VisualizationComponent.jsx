@@ -556,6 +556,7 @@ export default function VisualizationComponent({
                 headerName,
                 flex: 1,
                 minWidth: 140,
+                maxWidth: 400,
                 // renderCell: (params) => {
                 //     const value = params.value;
                 //     const meta =
@@ -1980,10 +1981,16 @@ export default function VisualizationComponent({
 
 
     return (
-        <div
+        // <div
+        //     ref={fullScreenRef}
+        //     key={uniqueKey}
+        //     className={`bg-gray-50 rounded-lg p-3 shadow-sm w-full relative ${isFullScreen ? "overflow-auto" : ""}`}
+        //     style={isFullScreen ? { maxHeight: '100vh' } : undefined}
+        // >
+           <div
             ref={fullScreenRef}
             key={uniqueKey}
-            className={`bg-gray-50 rounded-lg p-3 shadow-sm w-full relative ${isFullScreen ? "overflow-auto" : ""}`}
+            className={`bg-gray-50 rounded-lg p-3 shadow-sm w-full max-w-full relative ${isFullScreen ? "overflow-auto" : "overflow-hidden"}`}
             style={isFullScreen ? { maxHeight: '100vh' } : undefined}
         >
             {/* ---- header controls ---- */}
@@ -2080,7 +2087,7 @@ export default function VisualizationComponent({
 
             {/* ---- Table / Empty State ---- */}
             {isEmptyAsk ? (
-                <div className="bg-white border shadow-sm rounded mb-6 p-6 text-center">
+                <div className="bg-white border shadow-sm rounded mb-6 overflow-hidden">
                     <p className="text-gray-800 font-medium mb-1">No data available</p>
                     <p className="text-gray-600 text-sm">
                         {backendReason === "single_cell"
@@ -2089,8 +2096,8 @@ export default function VisualizationComponent({
                     </p>
                 </div>
             ) : (
-                <div className="bg-white border shadow-sm rounded mb-6">
-                    <StripedDataGrid
+                <div className="bg-white border shadow-sm rounded mb-6 overflow-hidden">
+                    {/* <StripedDataGrid
                         rows={rowsDG}
                         columns={columnsDG}
 
@@ -2107,6 +2114,47 @@ export default function VisualizationComponent({
                             '& .MuiDataGrid-main': { minHeight: 0 },
                             '& .MuiDataGrid-virtualScroller': { overflowY: 'auto', overflowX: 'auto' },
                             '& .MuiDataGrid-columnHeaders': { backgroundColor: '#e5e7eb', borderBottom: '1px solid #d1d5db' },
+                            '& .MuiDataGrid-columnHeaderTitle': { fontWeight: 700, color: '#111827' },
+                            '& .MuiDataGrid-cell': { borderBottom: '1px solid #f1f5f9', fontSize: '0.775rem' },
+                            '& .MuiDataGrid-row:hover': { backgroundColor: '#f8fafc' },
+                            '& .MuiDataGrid-columnSeparator': { display: 'none' },
+                            '& .MuiDataGrid-footerContainer': { borderTop: '1px solid #e5e7eb', backgroundColor: '#fafafa' },
+                        }}
+
+
+                    /> */}
+                    <StripedDataGrid
+                        rows={rowsDG}
+                        columns={columnsDG}
+
+                        pagination
+                        pageSizeOptions={[25, 50, 100]}
+                        initialState={{ pagination: { paginationModel: { page: 0, pageSize: 25 } } }}
+                        disableSelectionOnClick
+                        disableRowSelectionOnClick
+                        rowHeight={40}
+                        columnHeaderHeight={48}
+                        autoHeight
+                        sx={{
+                            border: 'none',
+                            width: '100%',
+                            maxWidth: '100%',
+                            overflow: 'hidden',
+                            '& .MuiDataGrid-main': { 
+                                minHeight: 0,
+                                maxWidth: '100%',
+                                overflow: 'hidden'
+                            },
+                            '& .MuiDataGrid-virtualScroller': { 
+                                overflowY: 'auto', 
+                                overflowX: 'auto',
+                                maxWidth: '100%'
+                            },
+                            '& .MuiDataGrid-columnHeaders': { 
+                                backgroundColor: '#e5e7eb', 
+                                borderBottom: '1px solid #d1d5db',
+                                maxWidth: '100%'
+                            },
                             '& .MuiDataGrid-columnHeaderTitle': { fontWeight: 700, color: '#111827' },
                             '& .MuiDataGrid-cell': { borderBottom: '1px solid #f1f5f9', fontSize: '0.775rem' },
                             '& .MuiDataGrid-row:hover': { backgroundColor: '#f8fafc' },

@@ -6,6 +6,7 @@ import axios from 'axios';
 import { baseURL } from '../../constants';
 import { useParams } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
+import Skeleton from '@mui/material/Skeleton';
 
 /** return { platform, table, childId? } so we know the platform too */
 function getCurrentEntry(assetType, raw, activeTable) {
@@ -42,7 +43,8 @@ function getCurrentEntry(assetType, raw, activeTable) {
     return { platform: '', table: null, childId: null };
 }
 
-export default function DatasetContext({ activeTable, assetType, data, onDataUpdate }) {
+// export default function DatasetContext({ activeTable, assetType, data, onDataUpdate }) {
+export default function DatasetContext({ loading = false, activeTable, assetType, data, onDataUpdate }) {
     const { enqueueSnackbar } = useSnackbar();
     const { id, assetId: assetIdParam } = useParams();
     const parentAssetId = assetIdParam || id;
@@ -134,7 +136,7 @@ export default function DatasetContext({ activeTable, assetType, data, onDataUpd
             await axios.put(`${baseURL}/dataset/${parentAssetId}/context`, withTarget({
                 platform,
                 // metadataId: table.id,
-                
+
                 metadataId,
                 tableDescription,
                 summaryPrompt,
@@ -262,16 +264,25 @@ export default function DatasetContext({ activeTable, assetType, data, onDataUpd
                     <div className="flex items-center space-x-3">
                         <button
                             onClick={clearAll}
+                            disabled={loading}
                             className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-gray-600 bg-gray-100 hover:bg-gray-200 shadow-sm"
                         >
                             Delete All
                         </button>
                         <button
                             onClick={saveAll}
-                            disabled={!isDirty}
-                            className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${isDirty
-                                ? 'bg-blue-500 hover:bg-blue-600 text-white'
-                                : 'bg-gray-300 text-white cursor-not-allowed'
+                            // disabled={!isDirty}
+                            disabled={loading || !isDirty}
+                            //     className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${isDirty
+                            //         ? 'bg-blue-500 hover:bg-blue-600 text-white'
+                            //         : 'bg-gray-300 text-white cursor-not-allowed'
+                            //         }`}
+                            // >
+                            className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${loading
+                                ? 'bg-gray-300 text-white cursor-not-allowed'
+                                : isDirty
+                                    ? 'bg-blue-500 hover:bg-blue-600 text-white'
+                                    : 'bg-gray-300 text-white cursor-not-allowed'
                                 }`}
                         >
                             Save
@@ -291,12 +302,22 @@ export default function DatasetContext({ activeTable, assetType, data, onDataUpd
                             <label className="block text-sm font-medium text-white">Table Description</label>
                         </div>
                         <div className="p-3 flex-1 min-h-0">
-                            <textarea
+                            {/* <textarea
                                 value={tableDescription}
                                 onChange={(e) => setTableDescription(e.target.value)}
                                 className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white"
                                 placeholder="Explain what this table represents, its granularity, and key fields."
-                            />
+                            /> */}
+                            {loading ? (
+                                <Skeleton variant="rounded" height={160} />
+                            ) : (
+                                <textarea
+                                    value={tableDescription}
+                                    onChange={(e) => setTableDescription(e.target.value)}
+                                    className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white"
+                                    placeholder="Explain what this table represents, its granularity, and key fields."
+                                />
+                            )}
                         </div>
                     </div>
                 </div>
@@ -308,7 +329,7 @@ export default function DatasetContext({ activeTable, assetType, data, onDataUpd
                             <label className="block text-sm font-medium text-white">Query Prompt</label>
                         </div>
                         <div className="p-3 flex-1 min-h-0">
-                            <textarea
+                            {/* <textarea
                                 value={queryPrompt}
                                 onChange={(e) => setQueryPrompt(e.target.value)}
                                 onClick={(e) => handleTextareaClick(setQueryPrompt, queryPrompt, e)}
@@ -316,7 +337,20 @@ export default function DatasetContext({ activeTable, assetType, data, onDataUpd
                                 className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white leading-relaxed"
                                 placeholder="Prompt to generate useful queries (e.g., joins, filters, groupings) for this dataset."
                                 style={{ lineHeight: '1.6' }}
-                            />
+                            /> */}
+                            {loading ? (
+                                <Skeleton variant="rounded" height={160} />
+                            ) : (
+                                <textarea
+                                    value={queryPrompt}
+                                    onChange={(e) => setQueryPrompt(e.target.value)}
+                                    onClick={(e) => handleTextareaClick(setQueryPrompt, queryPrompt, e)}
+                                    onKeyDown={(e) => handleTextareaKeyDown(e, setQueryPrompt, queryPrompt)}
+                                    className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white leading-relaxed"
+                                    placeholder="Prompt to generate useful queries (e.g., joins, filters, groupings) for this dataset."
+                                    style={{ lineHeight: '1.6' }}
+                                />
+                            )}
                         </div>
                     </div>
 
@@ -325,7 +359,7 @@ export default function DatasetContext({ activeTable, assetType, data, onDataUpd
                             <label className="block text-sm font-medium text-white">Insights Prompt</label>
                         </div>
                         <div className="p-3 flex-1 min-h-0">
-                            <textarea
+                            {/* <textarea
                                 value={summaryPrompt}
                                 onChange={(e) => setSummaryPrompt(e.target.value)}
                                 onClick={(e) => handleTextareaClick(setSummaryPrompt, summaryPrompt, e)}
@@ -333,7 +367,20 @@ export default function DatasetContext({ activeTable, assetType, data, onDataUpd
                                 className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white leading-relaxed"
                                 placeholder="Prompt to summarize or profile the dataset"
                                 style={{ lineHeight: '1.6' }}
-                            />
+                            /> */}
+                            {loading ? (
+                                <Skeleton variant="rounded" height={160} />
+                            ) : (
+                                <textarea
+                                    value={summaryPrompt}
+                                    onChange={(e) => setSummaryPrompt(e.target.value)}
+                                    onClick={(e) => handleTextareaClick(setSummaryPrompt, summaryPrompt, e)}
+                                    onKeyDown={(e) => handleTextareaKeyDown(e, setSummaryPrompt, summaryPrompt)}
+                                    className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white leading-relaxed"
+                                    placeholder="Prompt to summarize or profile the dataset"
+                                    style={{ lineHeight: '1.6' }}
+                                />
+                            )}
                         </div>
                     </div>
                 </div>

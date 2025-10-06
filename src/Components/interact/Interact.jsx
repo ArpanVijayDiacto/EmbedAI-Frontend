@@ -1097,9 +1097,10 @@ const Interact = () => {
 
     /* ─────────────────────────── Render ─────────────────────────── */
     return (
-        <div className="flex w-full h-full px-2 pt-4 pb-2">
+        <div className="flex w-full h-full px-2 pt-4 pb-2 overflow-x-hidden">
             {/* Main Section */}
-            <div className="flex-1 flex flex-col h-[99.9%]">
+            {/* <div className="flex-1 flex flex-col h-[99.9%]"> */}
+            <div className="flex-1 flex flex-col h-[99.9%] min-w-0">
                 {/* Header */}
                 <div className="bg-gray-100 p-4 mb-2 mx-4 rounded-md flex items-center justify-end mt-2">
                     <div className="flex space-x-4 items-center justify-end w-full">
@@ -1167,7 +1168,9 @@ const Interact = () => {
                 </div>
 
                 {/* Chat / Recommended Prompts */}
-                <div className="flex-1 overflow-y-auto bg-white my-4 flex flex-col">
+                {/* <div className="flex-1 overflow-y-auto bg-white my-4 flex flex-col"> */}
+                {/* <div className="flex-1 overflow-y-auto overflow-x-hidden bg-white my-4 flex flex-col max-w-full"> */}
+                <div className="flex-1 overflow-y-auto overflow-x-hidden bg-white my-4 flex flex-col max-w-full min-w-0">
                     {showRecommendedQuestions && chatMessages.length === 0 ? (
                         <div className="flex-1 p-4 flex flex-col items-center justify-center">
                             <div className="text-center mb-8">
@@ -1216,26 +1219,40 @@ const Interact = () => {
                                     msg.text === "⏹ Stopped" || msg.text === "Command stopped";
 
                                 // width classes — preserve your original vibe; special-case paused text
+                                // let widthClasses;
+                                // if (isUser) {
+                                //     widthClasses = "max-w-[80%]";
+                                // }
+                                // else if (isStopped) {
+                                //     // keep it readable and not full viz width
+                                //     widthClasses = "max-w-[70%]";
+                                // }
+                                // else if (isViz) {
+                                //     widthClasses = "min-w-[85%] max-w-[95%]";
+                                // } else {
+                                //     widthClasses = "max-w-[95%]";
+                                // }
+                                // bubble width policy:
+                                // • viz → fill row but stay clampable (flex-1  min-w-0)
+                                // • user/stopped/other → keep your previous max widths
                                 let widthClasses;
-                                if (isUser) {
+                                if (isViz) {
+                                    widthClasses = "flex-1 min-w-0";      // 👈 the fix
+                                } else if (isUser) {
                                     widthClasses = "max-w-[80%]";
-                                }
-                                else if (isStopped) {
-                                    // keep it readable and not full viz width
+                                } else if (isStopped) {
                                     widthClasses = "max-w-[70%]";
-                                }
-                                else if (isViz) {
-                                    widthClasses = "min-w-[85%] max-w-[95%]";
                                 } else {
-                                    widthClasses = "max-w-[95%]";
+                                    widthClasses = "max-w-[90%]";
                                 }
 
                                 return (
-                                    <div
-                                        key={msg.id}
-                                        className={`mb-4 flex ${isUser ? "justify-end" : "justify-start"
-                                            }`}
-                                    >
+                                    // <div
+                                    //     key={msg.id}
+                                    //     className={`mb-4 flex ${isUser ? "justify-end" : "justify-start"
+                                    //         }`}
+                                    // >
+                                    <div key={msg.id} className={`mb-4 flex items-start gap-2 ${isUser ? "justify-end" : "justify-start"} max-w-full`}>
                                         {/* AI avatar */}
                                         {!isUser && (
                                             <div className="flex-shrink-0 h-10 w-10 rounded-full bg-gradient-to-r from-blue-400 to-purple-500 flex items-center justify-center mr-2">
@@ -1258,6 +1275,7 @@ const Interact = () => {
                                                         : "bg-gray-100 text-gray-800"
                                                 }
                         ${widthClasses}
+                        overflow-hidden
                       `}
                                         >
                                             {isViz ? (
