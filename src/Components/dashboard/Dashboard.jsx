@@ -26,9 +26,15 @@ const Dashboard = ({ children }) => {
     <>
       {featureContextValue && (
         <FeatureContext.Provider value={featureContextValue}>
-          <div className="flex h-screen">
+          {/* <div className="flex h-screen">
             <Sidebar reRenderSidebar={reRenderSidebar} />
             <div className="flex-1 overflow-y-scroll bg-white">
+              <Outlet context={[action, setAction, setReRenderSidebar]} />
+            </div>
+          </div> */}
+          <div className="flex h-screen">
+            <Sidebar reRenderSidebar={reRenderSidebar} />
+            <div className="flex-1 overflow-y-auto  bg-white">
               <Outlet context={[action, setAction, setReRenderSidebar]} />
             </div>
           </div>
