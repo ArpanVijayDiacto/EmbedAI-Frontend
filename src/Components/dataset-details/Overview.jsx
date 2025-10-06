@@ -13,6 +13,7 @@ import MySQLIcon from '../../assets/mysqllogo3.png';
 import MssqlIcon from '../../assets/MsSql.png';
 import ExcelIcon from '../../assets/excel.png'
 import DatabaseIcon from '../../assets/database-icon.jpg'
+import Skeleton from '@mui/material/Skeleton';
 
 /**
  * Props:
@@ -20,7 +21,8 @@ import DatabaseIcon from '../../assets/database-icon.jpg'
  * - assetType: 'single' | 'combined'
  * - data: raw payload from GET /dataset/:assetId
  */
-const Overview = ({ activeTable, assetType, data }) => {
+// const Overview = ({ activeTable, assetType, data }) => {
+const Overview = ({ loading = false, activeTable, assetType, data }) => {
     const pretty = (s) =>
         String(s || '')
             .replace(/_/g, ' ')
@@ -115,6 +117,19 @@ const Overview = ({ activeTable, assetType, data }) => {
         gridRows,
         gridColumns,
     } = useMemo(() => {
+        // While loading, return placeholders so the grid/header can show skeletons
+        if (loading || !data) {
+            return {
+                datasetName: '',
+                platformLabel: '',
+                createdAtDisplay: '',
+                tableName: '',
+                rowsCount: 0,
+                columnsCount: 0,
+                gridRows: [],
+                gridColumns: [],
+            };
+        }
         const result = {
             datasetName: data?.asset?.name || 'DATASET',
             platformLabel: data?.asset?.platform || '',
@@ -125,6 +140,9 @@ const Overview = ({ activeTable, assetType, data }) => {
             gridRows: [],
             gridColumns: [],
         };
+       
+
+
 
         // ---------- SINGLE ----------
         if ((assetType || '').toLowerCase() === 'single') {
@@ -201,10 +219,12 @@ const Overview = ({ activeTable, assetType, data }) => {
         return result;
     }, [activeTable, assetType, data]);
 
+     const SText = ({ w = 120 }) => <Skeleton variant="text" width={w} height={20} />;
+
     return (
         <div className="h-full bg-gray-50 flex flex-col overflow-hidden">
             {/* Fixed Dataset Header */}
-            <div className="bg-white border-b border-gray-200 px-6 py-6 flex-shrink-0">
+            {/* <div className="bg-white border-b border-gray-200 px-6 py-6 flex-shrink-0">
                 <div className="flex items-start space-x-4">
                     <div className="w-16 h-16 bg-blue-100 rounded-lg flex items-center justify-center">
                         <IconDatabase size={32} className="text-blue-600" />
@@ -246,12 +266,62 @@ const Overview = ({ activeTable, assetType, data }) => {
                         </div>
                     </div>
                 </div>
+            </div> */}
+
+            <div className="bg-white border-b border-gray-200 px-6 py-6 flex-shrink-0">
+                <div className="flex items-start space-x-4">
+                    <div className="w-16 h-16 bg-blue-100 rounded-lg flex items-center justify-center">
+                        <IconDatabase size={32} className="text-blue-600" />
+                    </div>
+
+                    <div className="flex-1">
+                        <div className="flex items-center space-x-3 mb-2">
+                            <h1 className="text-2xl font-semibold text-gray-900">
+                                {loading ? <Skeleton variant="text" width={260} height={28} /> : datasetName}
+                            </h1>
+                            {loading ? (
+                                <SText w={120} />
+                            ) : tableName ? (
+                                <span className="text-sm text-gray-500">/ {tableName}</span>
+                            ) : null}
+                        </div>
+
+                        <div className="flex items-center flex-wrap gap-3 text-sm text-gray-600">
+                            <div className="flex items-center space-x-2">
+                                <div className="bg-gray-50 p-2 border border-gray-200 rounded-lg flex items-center justify-center w-8 h-8 shadow-sm">
+                                    {loading ? <Skeleton variant="circular" width={24} height={24} /> : platformIcon(platformLabel)}
+                                </div>
+                                <span>{loading ? <SText w={80} /> : (platformLabel || '—')}</span>
+                            </div>
+
+                            <span className="text-gray-400">•</span>
+
+                            <div className="flex items-center">
+                                {loading ? <SText w={90} /> : <span>{columnsCount} columns</span>}
+                            </div>
+
+                            <span className="text-gray-400">•</span>
+
+                            <div className="flex items-center">
+                                {loading ? <SText w={80} /> : <span>{rowsCount.toLocaleString()} rows</span>}
+                            </div>
+
+                            <span className="text-gray-400">•</span>
+
+                            <div className="flex items-center space-x-2">
+                                <IconClock size={16} />
+                                <span>{loading ? <SText w={140} /> : <>Created at : {createdAtDisplay}</>}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
+
 
             {/* DataGrid */}
             <div className="flex-1 bg-white overflow-hidden">
                 <div className="h-full p-2">
-                 
+
                     <Box
                         sx={{
                             border: 'none',
@@ -279,6 +349,7 @@ const Overview = ({ activeTable, assetType, data }) => {
                         }}
                     >
                         <DataGrid
+                            loading={loading}
                             rows={gridRows}
                             columns={gridColumns}
                             pagination

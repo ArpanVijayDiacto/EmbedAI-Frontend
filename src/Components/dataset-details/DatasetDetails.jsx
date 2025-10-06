@@ -16,7 +16,7 @@ import { useSnackbar } from 'notistack';
 /* ─────────────── Project modules ───────────── */
 import { useTheme } from '../../ThemeContext.jsx';
 import { baseURL } from '../../constants';
-import Loader from '../../loader/Loader.jsx';
+// import Loader from '../../loader/Loader.jsx';
 
 const DatasetDetails = () => {
     const [activeTab, setActiveTab] = useState('overview');
@@ -174,22 +174,51 @@ const DatasetDetails = () => {
         { id: 'aireadiness', label: 'AI READINESS' }
     ];
 
+    // const renderTabContent = () => {
+    //     // if (loading) {
+    //     //     return (
+    //     //         <div className="fixed inset-0 flex justify-center items-center bg-white bg-opacity-75 z-50">
+    //     //             <Loader />
+    //     //         </div>
+    //     //     );
+    //     // }
+    //     switch (activeTab) {
+    //         case 'overview':
+    //             // return <Overview activeTable={activeTableTab} assetType={assetData.asset_type} data={assetData._raw} />;
+    //             return <Overview activeTable={activeTableTab} assetType={assetData.asset_type} data={assetData._raw} />;
+    //         case 'aireadiness':
+    //             // return <AiReadiness activeTable={activeTableTab} assetType={assetData.asset_type} data={assetData._raw} />;
+    //               return (
+    //                 <AiReadiness
+    //                     activeTable={activeTableTab}
+    //                     assetType={assetData.asset_type}
+    //                     data={assetData._raw}
+    //                     onDataUpdate={handleTableMetaUpdate}
+    //                 />
+    //             );
+    //         default:
+    //             // return <Overview activeTable={activeTableTab} assetType={assetData.asset_type} data={assetData._raw} />;
+    //             return <Overview activeTable={activeTableTab} assetType={assetData.asset_type} data={assetData._raw} />;
+    //     }
+    // };
+
+    // Calculate width for each table tab based on number of tables
+
     const renderTabContent = () => {
-        if (loading) {
-            return (
-                <div className="fixed inset-0 flex justify-center items-center bg-white bg-opacity-75 z-50">
-                    <Loader />
-                </div>
-            );
-        }
         switch (activeTab) {
             case 'overview':
-                // return <Overview activeTable={activeTableTab} assetType={assetData.asset_type} data={assetData._raw} />;
-                return <Overview activeTable={activeTableTab} assetType={assetData.asset_type} data={assetData._raw} />;
+                return (
+                    <Overview
+                        loading={loading}                 // 👈 NEW
+                        activeTable={activeTableTab}
+                        assetType={assetData.asset_type}
+                        data={assetData._raw}
+                    />
+                );
             case 'aireadiness':
-                // return <AiReadiness activeTable={activeTableTab} assetType={assetData.asset_type} data={assetData._raw} />;
-                  return (
+                return (
                     <AiReadiness
+                        loading={loading}                 // 👈 NEW
                         activeTable={activeTableTab}
                         assetType={assetData.asset_type}
                         data={assetData._raw}
@@ -197,12 +226,18 @@ const DatasetDetails = () => {
                     />
                 );
             default:
-                // return <Overview activeTable={activeTableTab} assetType={assetData.asset_type} data={assetData._raw} />;
-                return <Overview activeTable={activeTableTab} assetType={assetData.asset_type} data={assetData._raw} />;
+                return (
+                    <Overview
+                        loading={loading}                 // 👈 NEW
+                        activeTable={activeTableTab}
+                        assetType={assetData.asset_type}
+                        data={assetData._raw}
+                    />
+                );
         }
     };
 
-    // Calculate width for each table tab based on number of tables
+
     const getTableTabWidth = () => {
         const tableCount = assetData.tables.length;
         if (tableCount === 2) return 'w-1/2';
@@ -332,7 +367,7 @@ const DatasetDetails = () => {
 
             {/* Tab Content */}
             {/* <div className={`flex-1 ${activeTab === 'overview' || activeTab === 'data' ? 'overflow-hidden' : 'overflow-auto'}`}> */}
-             <div className={`flex-1 overflow-auto`}>
+            <div className={`flex-1 overflow-auto`}>
                 {renderTabContent()}
             </div>
         </div>

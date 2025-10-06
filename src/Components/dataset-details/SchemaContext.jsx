@@ -73,7 +73,8 @@ const inferDataType = (name) => {
     return 'String';
 };
 
-export default function SchemaContext({ activeTable, assetType, data }) {
+// export default function SchemaContext({ activeTable, assetType, data }) {
+export default function SchemaContext({ loading = false, activeTable, assetType, data }) {
     const { enqueueSnackbar } = useSnackbar();
     // parent assetId from URL (supports /dataset/:assetId or /view/:id just like DatasetDetails.jsx)
     const { id, assetId: assetIdParam } = useParams();
@@ -453,11 +454,13 @@ export default function SchemaContext({ activeTable, assetType, data }) {
                 <div className="flex items-center justify-between mb-2">
                     <h1 className="text-2xl font-semibold text-gray-900">Schema Context</h1>
                     <div className="flex items-center space-x-3">
-                        <button onClick={() => setShowAddModal(true)} className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition bg-blue-500 hover:bg-blue-600 text-white shadow-sm">
+                        {/* <button onClick={() => setShowAddModal(true)} className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition bg-blue-500 hover:bg-blue-600 text-white shadow-sm"> */}
+                        <button disabled={loading} onClick={() => setShowAddModal(true)} className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${loading ? 'bg-gray-300 text-white cursor-not-allowed' : 'bg-blue-500 hover:bg-blue-600 text-white'}`}>
                             <IconPlus className="w-4 h-4" /><span className="font-medium">Add Columns</span>
                         </button>
 
-                        <button onClick={handleEditAll} className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-gray-600 bg-gray-100 hover:bg-gray-200 shadow-sm">
+                        {/* <button onClick={handleEditAll} className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-gray-600 bg-gray-100 hover:bg-gray-200 shadow-sm"> */}
+                        <button disabled={loading} onClick={handleEditAll} className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${loading ? 'text-gray-400 bg-gray-100 cursor-not-allowed' : 'text-gray-600 bg-gray-100 hover:bg-gray-200'}`}>
                             <IconEdit className="w-4 h-4" /><span className="font-medium">Edit All</span>
                         </button>
                     </div>
@@ -471,6 +474,7 @@ export default function SchemaContext({ activeTable, assetType, data }) {
                     <div className="relative flex-1 max-w-md">
                         <IconSearch className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2" />
                         <input
+                            disabled={loading}
                             type="text"
                             placeholder="Search"
                             value={searchTerm}
@@ -494,6 +498,7 @@ export default function SchemaContext({ activeTable, assetType, data }) {
             <div className="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm mb-8">
                 <Box sx={{ maxHeight: 500, width: '100%' }}>
                     <DataGrid
+                        loading={loading}
                         rows={filteredRows}
                         columns={columns}
                         pagination
