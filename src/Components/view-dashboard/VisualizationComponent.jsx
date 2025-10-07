@@ -555,7 +555,7 @@ function VisualizationComponent({
                 flex: 1,
                 minWidth: 140,
                 maxWidth: 400,
-                
+
 
                 renderCell: (params) => {
                     const value = params.value;
@@ -2046,7 +2046,7 @@ function VisualizationComponent({
 
             {/* ---- Table / Empty State ---- */}
             {isEmptyAsk ? (
-                <div className="bg-white border shadow-sm rounded mb-6 overflow-hidden">
+                <div className="bg-white border shadow-sm rounded mb-6 overflow-hidden p-4 text-center">
                     <p className="text-gray-800 font-medium mb-1">No data available</p>
                     <p className="text-gray-600 text-sm">
                         {backendReason === "single_cell"
@@ -2056,32 +2056,7 @@ function VisualizationComponent({
                 </div>
             ) : (
                 <div className="bg-white border shadow-sm rounded mb-6 overflow-hidden">
-                    {/* <StripedDataGrid
-                        rows={rowsDG}
-                        columns={columnsDG}
-
-                        pagination
-                        pageSizeOptions={[25, 50, 100]}
-                        initialState={{ pagination: { paginationModel: { page: 0, pageSize: 25 } } }}
-                        disableSelectionOnClick
-                        disableRowSelectionOnClick
-                        rowHeight={40}
-                        columnHeaderHeight={48}
-                        autoHeight
-                        sx={{
-                            border: 'none',
-                            '& .MuiDataGrid-main': { minHeight: 0 },
-                            '& .MuiDataGrid-virtualScroller': { overflowY: 'auto', overflowX: 'auto' },
-                            '& .MuiDataGrid-columnHeaders': { backgroundColor: '#e5e7eb', borderBottom: '1px solid #d1d5db' },
-                            '& .MuiDataGrid-columnHeaderTitle': { fontWeight: 700, color: '#111827' },
-                            '& .MuiDataGrid-cell': { borderBottom: '1px solid #f1f5f9', fontSize: '0.775rem' },
-                            '& .MuiDataGrid-row:hover': { backgroundColor: '#f8fafc' },
-                            '& .MuiDataGrid-columnSeparator': { display: 'none' },
-                            '& .MuiDataGrid-footerContainer': { borderTop: '1px solid #e5e7eb', backgroundColor: '#fafafa' },
-                        }}
-
-
-                    /> */}
+                    
                     <StripedDataGrid
                         rows={rowsDG}
                         columns={columnsDG}

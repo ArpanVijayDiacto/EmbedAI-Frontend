@@ -30,17 +30,105 @@ import { TbCornerRightDown, TbCornerRightUp } from "react-icons/tb";
 import { FeatureContext } from "../../context/FeatureContext.jsx";
 
 /* ───────────────── Error bubble ───────────────── */
+// const ErrorBubble = ({ msg, sendMessage }) => {
+//     const [isEditing, setIsEditing] = React.useState(false);
+//     const [draft, setDraft] = React.useState(msg.question);
+//     const textareaRef = React.useRef(null);
+
+//     const fakeEvt = { preventDefault() { } };
+
+//     const retry = () => sendMessage(fakeEvt, msg.question);
+//     const runEdited = () => {
+//         if (!draft.trim()) return;
+//         sendMessage(fakeEvt, draft);
+//         setIsEditing(false);
+//     };
+
+//     React.useEffect(() => {
+//         if (isEditing) textareaRef.current?.focus();
+//     }, [isEditing]);
+
+//     return (
+//         <div className="text-sm text-red-700 flex flex-col space-y-2">
+//             <div className="flex items-start">
+//                 <span className="mr-1.5">⚠️</span>
+//                 <p className="leading-snug">{msg.errorMsg}</p>
+//             </div>
+
+//             <div className="flex items-start bg-red-50 rounded px-3 py-2">
+//                 {!isEditing ? (
+//                     <>
+//                         <p className="flex-1 whitespace-pre-wrap break-words mr-3">
+//                             {msg.question}
+//                         </p>
+
+//                         <button
+//                             title="Retry"
+//                             onClick={retry}
+//                             className="p-1 hover:bg-red-100 rounded-full mr-1"
+//                         >
+//                             <FiRefreshCw className="w-4 h-4" />
+//                         </button>
+
+//                         <button
+//                             title="Edit"
+//                             onClick={() => setIsEditing(true)}
+//                             className="p-1 hover:bg-red-100 rounded-full"
+//                         >
+//                             <FiEdit2 className="w-4 h-4" />
+//                         </button>
+//                     </>
+//                 ) : (
+//                     <>
+//                         <textarea
+//                             ref={textareaRef}
+//                             value={draft}
+//                             onChange={(e) => setDraft(e.target.value)}
+//                             rows={4}
+//                             className="flex-1 min-h-[250px] max-h-[350px] resize-y bg-white border border-red-300 rounded px-2 py-1 mr-3 text-gray-800 text-sm leading-snug"
+//                         />
+
+//                         <button
+//                             title="Run"
+//                             onClick={runEdited}
+//                             className="p-1 hover:bg-green-100 rounded-full mr-1"
+//                         >
+//                             <FiCheck className="w-5 h-5 text-green-700" />
+//                         </button>
+
+//                         <button
+//                             title="Cancel"
+//                             onClick={() => setIsEditing(false)}
+//                             className="p-1 hover:bg-red-100 rounded-full"
+//                         >
+//                             <FiX className="w-5 h-5" />
+//                         </button>
+//                     </>
+//                 )}
+//             </div>
+//         </div>
+//     );
+// };
+
+/* ───────────────── Error bubble (Updated) ───────────────── */
+/* ───────────────── Error bubble (UI Fix) ───────────────── */
+/* ───────────────── Error bubble (Corrected UI Fix) ───────────────── */
 const ErrorBubble = ({ msg, sendMessage }) => {
     const [isEditing, setIsEditing] = React.useState(false);
-    const [draft, setDraft] = React.useState(msg.question);
+    const [draft, setDraft] = React.useState(msg.failedQuery || "");
     const textareaRef = React.useRef(null);
 
-    const fakeEvt = { preventDefault() { } };
+    const fakeEvt = { preventDefault() {} };
 
-    const retry = () => sendMessage(fakeEvt, msg.question);
+    const retry = () => {
+        if (msg.failedQuery?.trim()) {
+            sendMessage(fakeEvt, { sql: msg.failedQuery }, "", msg.id);
+        }
+    };
+
     const runEdited = () => {
         if (!draft.trim()) return;
-        sendMessage(fakeEvt, draft);
+        sendMessage(fakeEvt, { sql: draft }, "", msg.id);
         setIsEditing(false);
     };
 
@@ -52,50 +140,51 @@ const ErrorBubble = ({ msg, sendMessage }) => {
         <div className="text-sm text-red-700 flex flex-col space-y-2">
             <div className="flex items-start">
                 <span className="mr-1.5">⚠️</span>
-                <p className="leading-snug">{msg.errorMsg}</p>
+                <p className="leading-snug">Error executing query.</p>
             </div>
 
-            <div className="flex items-start bg-red-50 rounded px-3 py-2">
-                {!isEditing ? (
-                    <>
-                        <p className="flex-1 whitespace-pre-wrap break-words mr-3">
-                            {msg.question}
-                        </p>
+            {/* We will now use a conditional to render two different layouts */}
+            {!isEditing ? (
+                // This is the original, working layout for the non-editing state
+                <div className="flex items-start bg-red-50 rounded px-3 py-2 w-full">
+                    <pre className="flex-1 whitespace-pre-wrap break-words mr-3 font-mono text-xs">
+                        {msg.failedQuery || "No query available to edit."}
+                    </pre>
+                    <button
+                        title="Retry"
+                        onClick={retry}
+                        className="p-1 hover:bg-red-100 rounded-full mr-1"
+                    >
+                        <FiRefreshCw className="w-4 h-4" />
+                    </button>
+                    <button
+                        title="Edit SQL"
+                        onClick={() => setIsEditing(true)}
+                        className="p-1 hover:bg-red-100 rounded-full"
+                    >
+                        <FiEdit2 className="w-4 h-4" />
+                    </button>
+                </div>
+            ) : (
+                // This is the new, robust grid layout for the editing state
+                <div className="grid grid-cols-[1fr_auto] items-start gap-x-2 bg-red-50 rounded px-3 py-2 w-full">
+                    {/* Column 1: Takes all available space */}
+                    <textarea
+                        ref={textareaRef}
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        className="w-full min-h-[250px] max-h-[350px] resize-y bg-white border border-red-300 rounded px-2 py-1 text-gray-800 text-sm leading-snug font-mono"
+                    />
 
-                        <button
-                            title="Retry"
-                            onClick={retry}
-                            className="p-1 hover:bg-red-100 rounded-full mr-1"
-                        >
-                            <FiRefreshCw className="w-4 h-4" />
-                        </button>
-
-                        <button
-                            title="Edit"
-                            onClick={() => setIsEditing(true)}
-                            className="p-1 hover:bg-red-100 rounded-full"
-                        >
-                            <FiEdit2 className="w-4 h-4" />
-                        </button>
-                    </>
-                ) : (
-                    <>
-                        <textarea
-                            ref={textareaRef}
-                            value={draft}
-                            onChange={(e) => setDraft(e.target.value)}
-                            rows={4}
-                            className="flex-1 min-h-[250px] max-h-[350px] resize-y bg-white border border-red-300 rounded px-2 py-1 mr-3 text-gray-800 text-sm leading-snug"
-                        />
-
+                    {/* Column 2: Takes only the space it needs */}
+                    <div className="flex flex-col space-y-1">
                         <button
                             title="Run"
                             onClick={runEdited}
-                            className="p-1 hover:bg-green-100 rounded-full mr-1"
+                            className="p-1 hover:bg-green-100 rounded-full"
                         >
                             <FiCheck className="w-5 h-5 text-green-700" />
                         </button>
-
                         <button
                             title="Cancel"
                             onClick={() => setIsEditing(false)}
@@ -103,13 +192,12 @@ const ErrorBubble = ({ msg, sendMessage }) => {
                         >
                             <FiX className="w-5 h-5" />
                         </button>
-                    </>
-                )}
-            </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
-
 /* ───────────────── Component ───────────────── */
 const Interact = () => {
     const { enqueueSnackbar } = useSnackbar();
@@ -487,207 +575,397 @@ const Interact = () => {
          sendMessage — with Pause support + empty/single-cell guards
       --------------------------------------------------------------- */
 
-    const sendMessage = async (e, queryInput = false, title = "") => {
-        if (e?.preventDefault) e.preventDefault();
+    // const sendMessage = async (e, queryInput = false, title = "") => {
+    //     if (e?.preventDefault) e.preventDefault();
 
-        if (!selectedPlatform || !selectedAsset) {
-            enqueueSnackbar("Please select a platform and table first.", {
-                variant: "warning",
-            });
-            return;
-        }
-        if (!queryInput && !title && !message.trim()) return;
+    //     if (!selectedPlatform || !selectedAsset) {
+    //         enqueueSnackbar("Please select a platform and table first.", {
+    //             variant: "warning",
+    //         });
+    //         return;
+    //     }
+    //     if (!queryInput && !title && !message.trim()) return;
 
-        const questionContent = title || message || queryInput;
+    //     const questionContent = title || message || queryInput;
 
-        // user bubble
+    //     // user bubble
+    //     const userMsg = {
+    //         id: `user-${Date.now()}`,
+    //         type: "user",
+    //         text: questionContent,
+    //         timestamp: new Date(),
+    //     };
+    //     setChatMessages((prev) => [...prev, userMsg]);
+
+    //     // ai thinking bubble
+    //     const thinkingId = `ai-${Date.now()}`;
+    //     setChatMessages((prev) => [
+    //         ...prev,
+    //         {
+    //             id: thinkingId,
+    //             type: "ai",
+    //             thinking: true,
+    //             text: "AI is thinking...",
+    //             timestamp: new Date(),
+    //         },
+    //     ]);
+
+    //     // track which bubble is cancellable right now
+    //     currentThinkingIdRef.current = thinkingId;
+    //     wasTerminatedRef.current = false;
+
+    //     setMessage("");
+    //     setShowRecommendedQuestions(false);
+    //     setIsLoadingResponse(true);
+
+    //     // --- choose endpoint & payload (keep your existing switch) ---
+    //     let endpoint = "";
+
+    //     if (selectedPlatform.value === "Excel") {
+
+    //         endpoint = `${baseURL}/v1/ai/api/ask-question-for-excel/${selectedAsset.value}`;
+    //     }
+    //     else {
+
+    //         endpoint = `${baseURL}/v1/ai/api/ask-question/${selectedAsset.value}`;
+    //     }
+
+    //     console.log("Using endpoint:", endpoint, selectedPlatform.value);
+
+    //     const payload = {
+    //         assetId: selectedAsset.value,
+    //         table: selectedAsset.label,
+    //     };
+    //     if (typeof queryInput === "string" && queryInput.trim() !== "") {
+    //         payload.queryInput = queryInput; // edited SQL run
+    //     } else {
+    //         payload.question = questionContent; // NL question
+    //     }
+
+
+    //     const askCtrl = new AbortController();
+    //     registerController(askCtrl);
+    //     try {
+    //         const { data: ask } = await axios.post(endpoint, payload, { signal: askCtrl.signal });
+
+    //         const tableData = ask.result?.columns
+    //             ? ask.result
+    //             : toDomoResult(ask.results);
+
+    //         if (ask.error && /dataset is too large/i.test(ask.error)) {
+    //             throw new Error(ask.error);
+    //         }
+
+    //         setChatMessages((prev) =>
+    //             prev.map((m) =>
+    //                 m.id === thinkingId
+    //                     ? {
+    //                         ...m,
+    //                         thinking: false,
+    //                         data: {
+    //                             domoResult: tableData,
+    //                             query: ask.query || queryInput || "",
+    //                             question: questionContent,
+    //                         },
+    //                     }
+    //                     : m
+    //             )
+    //         );
+
+    //         if (featureObject["AI Flow"]) {
+    //             const promises = [];
+
+    //             if (featureObject["AI Flow"]["Insights"]) {
+    //                 console.log(tableData);
+    //                 const insightsP = axios.post(`${baseURL}/v1/ai/api/getInsights`, {
+    //                     question: questionContent,
+    //                     responseData: tableData,
+    //                     assetId: selectedAsset.value,
+    //                     platform: selectedPlatform.value,
+    //                 });
+
+
+
+    //                 promises.push(insightsP);
+
+    //                 insightsP
+    //                     .then(({ data }) => {
+    //                         setChatMessages((prev) =>
+    //                             prev.map((m) =>
+    //                                 m.id === thinkingId
+    //                                     ? {
+    //                                         ...m,
+    //                                         data: { ...m.data, insights: data.insights || [] },
+    //                                     }
+    //                                     : m
+    //                             )
+    //                         );
+    //                     })
+    //                     .catch(() => { });
+    //             }
+
+    //             if (featureObject["AI Flow"]["Charts"]) {
+    //                 // swap spinner → base data (and mark this bubble as loading charts)
+    //                 setChartLoadingId(thinkingId);
+    //                 // fire insights + charts in parallel (leave as you already had)
+
+    //                 const chartsP = axios.post(`${baseURL}/getCharts`, {
+    //                     question: questionContent,
+    //                     responseData: tableData,
+    //                     assetId: selectedAsset.value,
+    //                     platform: selectedPlatform.value,
+    //                 });
+
+    //                 chartsP
+    //                     .then(({ data }) => {
+    //                         setChatMessages((prev) =>
+    //                             prev.map((m) =>
+    //                                 m.id === thinkingId
+    //                                     ? {
+    //                                         ...m,
+    //                                         data: {
+    //                                             ...m.data,
+    //                                             chart_types: data.chart_types || [],
+    //                                             chart_type_mappings: data.chart_type_mappings || [],
+    //                                         },
+    //                                     }
+    //                                     : m
+    //                             )
+    //                         );
+    //                     })
+    //                     .catch(() => { });
+    //             }
+
+    //             if (promises.length > 0) {
+    //                 await Promise.allSettled(promises);
+    //             }
+
+    //             setChartLoadingId(null);
+    //         }
+    //         // fetchRecommendedQuestions();
+    //         // } catch (err) {
+    //     } catch (err) {
+    //         // If user hit Stop, axios will throw a cancel error; do not turn it into an error bubble.
+    //         // If user hit Stop, short-circuit no matter what interceptors did to the error
+    //         if (askCtrl.signal.aborted || wasTerminatedRef.current) return;
+    //         // (fallback: also ignore standard axios cancel signatures)
+    //         if (err?.code === "ERR_CANCELED" || err?.name === "CanceledError" || err?.name === "AbortError") return;
+
+    //         console.error(err);
+    //         setChatMessages((prev) =>
+    //             prev.map((m) =>
+    //                 m.id === thinkingId
+    //                     ? {
+    //                         ...m,
+    //                         thinking: false,
+    //                         type: "error",
+    //                         errorMsg: err.message || "Something went wrong.",
+    //                         question: questionContent,
+    //                     }
+    //                     : m
+    //             )
+    //         );
+    //         // } finally {
+    //         //     setIsLoadingResponse(false);
+    //         // }
+    //     } finally {
+    //         deregisterController(askCtrl);
+    //         setIsLoadingResponse(false);
+    //         currentThinkingIdRef.current = null;
+    //     }
+    // };
+
+    // Run edited SQL and update the SAME bubble
+    
+        /* ---------------------------------------------------------------
+   sendMessage — UPDATED to handle new messages and refresh existing ones
+   --------------------------------------------------------------- */
+const sendMessage = async (e, query = false, title = "", messageIdToRefresh = null) => {
+    if (e?.preventDefault) e.preventDefault();
+
+    // Guard: Ensure a platform and asset are selected
+    if (!selectedPlatform || !selectedAsset) {
+        enqueueSnackbar("Please select a platform and table first.", {
+            variant: "warning",
+        });
+        return;
+    }
+
+    const isDirectSQL = typeof query === "object" && query.sql;
+    const queryText = title || (isDirectSQL ? query.sql : query) || message;
+    if (!queryText.trim()) return;
+
+    // --- Intelligent UI Update Logic ---
+    let questionForDisplay;
+    if (messageIdToRefresh) {
+        const target = chatMessages.find((m) => m.id === messageIdToRefresh);
+        questionForDisplay = target?.data?.question || target?.question || "";
+    } else {
+        questionForDisplay = title || message || (isDirectSQL ? "Edited SQL" : query);
+    }
+    
+    const thinkingId = messageIdToRefresh || `ai-${Date.now()}`;
+    currentThinkingIdRef.current = thinkingId;
+    wasTerminatedRef.current = false;
+    
+    if (messageIdToRefresh) {
+        // REFRESH case: Transform the existing bubble into a loading state
+        setChatMessages((prev) =>
+            prev.map((m) =>
+                m.id === messageIdToRefresh
+                    ? { ...m, type: "ai", thinking: true, text: "AI is thinking..." }
+                    : m
+            )
+        );
+    } else {
+        // NEW question case: Add a new user bubble and a new thinking bubble
         const userMsg = {
             id: `user-${Date.now()}`,
             type: "user",
-            text: questionContent,
+            text: questionForDisplay,
             timestamp: new Date(),
         };
-        setChatMessages((prev) => [...prev, userMsg]);
-
-        // ai thinking bubble
-        const thinkingId = `ai-${Date.now()}`;
-        setChatMessages((prev) => [
-            ...prev,
-            {
-                id: thinkingId,
-                type: "ai",
-                thinking: true,
-                text: "AI is thinking...",
-                timestamp: new Date(),
-            },
-        ]);
-
-        // track which bubble is cancellable right now
-        currentThinkingIdRef.current = thinkingId;
-        wasTerminatedRef.current = false;
-
-        setMessage("");
-        setShowRecommendedQuestions(false);
-        setIsLoadingResponse(true);
-
-        // --- choose endpoint & payload (keep your existing switch) ---
-        let endpoint = "";
-
-        if (selectedPlatform.value === "Excel") {
-
-            endpoint = `${baseURL}/v1/ai/api/ask-question-for-excel/${selectedAsset.value}`;
-        }
-        else {
-
-            endpoint = `${baseURL}/v1/ai/api/ask-question/${selectedAsset.value}`;
-        }
-
-        console.log("Using endpoint:", endpoint, selectedPlatform.value);
-
-        const payload = {
-            assetId: selectedAsset.value,
-            table: selectedAsset.label,
+        const thinkingMsg = {
+            id: thinkingId,
+            type: "ai",
+            thinking: true,
+            text: "AI is thinking...",
+            timestamp: new Date(),
         };
-        if (typeof queryInput === "string" && queryInput.trim() !== "") {
-            payload.queryInput = queryInput; // edited SQL run
-        } else {
-            payload.question = questionContent; // NL question
-        }
+        setChatMessages((prev) => [...prev, userMsg, thinkingMsg]);
+    }
+    
+    setMessage("");
+    setShowRecommendedQuestions(false);
+    setIsLoadingResponse(true);
 
+    // --- API Call and Response Handling ---
+    let endpoint = "";
+    if (selectedPlatform.value === "Excel") {
+        endpoint = `${baseURL}/v1/ai/api/ask-question-for-excel/${selectedAsset.value}`;
+    } else {
+        endpoint = `${baseURL}/v1/ai/api/ask-question/${selectedAsset.value}`;
+    }
 
-        const askCtrl = new AbortController();
-        registerController(askCtrl);
-        try {
-            const { data: ask } = await axios.post(endpoint, payload, { signal: askCtrl.signal });
-
-            const tableData = ask.result?.columns
-                ? ask.result
-                : toDomoResult(ask.results);
-
-            if (ask.error && /dataset is too large/i.test(ask.error)) {
-                throw new Error(ask.error);
-            }
-
-            setChatMessages((prev) =>
-                prev.map((m) =>
-                    m.id === thinkingId
-                        ? {
-                            ...m,
-                            thinking: false,
-                            data: {
-                                domoResult: tableData,
-                                query: ask.query || queryInput || "",
-                                question: questionContent,
-                            },
-                        }
-                        : m
-                )
-            );
-
-            if (featureObject["AI Flow"]) {
-                const promises = [];
-
-                if (featureObject["AI Flow"]["Insights"]) {
-                    console.log(tableData);
-                    const insightsP = axios.post(`${baseURL}/v1/ai/api/getInsights`, {
-                        question: questionContent,
-                        responseData: tableData,
-                        assetId: selectedAsset.value,
-                        platform: selectedPlatform.value,
-                    });
-
-
-
-                    promises.push(insightsP);
-
-                    insightsP
-                        .then(({ data }) => {
-                            setChatMessages((prev) =>
-                                prev.map((m) =>
-                                    m.id === thinkingId
-                                        ? {
-                                            ...m,
-                                            data: { ...m.data, insights: data.insights || [] },
-                                        }
-                                        : m
-                                )
-                            );
-                        })
-                        .catch(() => { });
-                }
-
-                if (featureObject["AI Flow"]["Charts"]) {
-                    // swap spinner → base data (and mark this bubble as loading charts)
-                    setChartLoadingId(thinkingId);
-                    // fire insights + charts in parallel (leave as you already had)
-
-                    const chartsP = axios.post(`${baseURL}/getCharts`, {
-                        question: questionContent,
-                        responseData: tableData,
-                        assetId: selectedAsset.value,
-                        platform: selectedPlatform.value,
-                    });
-
-                    chartsP
-                        .then(({ data }) => {
-                            setChatMessages((prev) =>
-                                prev.map((m) =>
-                                    m.id === thinkingId
-                                        ? {
-                                            ...m,
-                                            data: {
-                                                ...m.data,
-                                                chart_types: data.chart_types || [],
-                                                chart_type_mappings: data.chart_type_mappings || [],
-                                            },
-                                        }
-                                        : m
-                                )
-                            );
-                        })
-                        .catch(() => { });
-                }
-
-                if (promises.length > 0) {
-                    await Promise.allSettled(promises);
-                }
-
-                setChartLoadingId(null);
-            }
-            // fetchRecommendedQuestions();
-            // } catch (err) {
-        } catch (err) {
-            // If user hit Stop, axios will throw a cancel error; do not turn it into an error bubble.
-            // If user hit Stop, short-circuit no matter what interceptors did to the error
-            if (askCtrl.signal.aborted || wasTerminatedRef.current) return;
-            // (fallback: also ignore standard axios cancel signatures)
-            if (err?.code === "ERR_CANCELED" || err?.name === "CanceledError" || err?.name === "AbortError") return;
-
-            console.error(err);
-            setChatMessages((prev) =>
-                prev.map((m) =>
-                    m.id === thinkingId
-                        ? {
-                            ...m,
-                            thinking: false,
-                            type: "error",
-                            errorMsg: err.message || "Something went wrong.",
-                            question: questionContent,
-                        }
-                        : m
-                )
-            );
-            // } finally {
-            //     setIsLoadingResponse(false);
-            // }
-        } finally {
-            deregisterController(askCtrl);
-            setIsLoadingResponse(false);
-            currentThinkingIdRef.current = null;
-        }
+    const payload = {
+        assetId: selectedAsset.value,
+        table: selectedAsset.label,
     };
+    if (isDirectSQL) {
+        payload.queryInput = query.sql;
+    } else {
+        payload.question = queryText;
+    }
 
-    // Run edited SQL and update the SAME bubble
+    const askCtrl = new AbortController();
+    registerController(askCtrl);
+    try {
+        const { data: ask } = await axios.post(endpoint, payload, { signal: askCtrl.signal });
+
+        if (ask.error && /dataset is too large/i.test(ask.error)) {
+            throw new Error(ask.error);
+        }
+
+        const tableData = ask.result?.columns ? ask.result : toDomoResult(ask.results);
+
+        setChatMessages((prev) =>
+            prev.map((m) =>
+                m.id === thinkingId
+                    ? {
+                        ...m,
+                        thinking: false,
+                        text: "", // Clear text to allow VisualizationComponent to render
+                        data: {
+                            domoResult: tableData,
+                            query: ask.query || (isDirectSQL ? query.sql : ""),
+                            question: questionForDisplay,
+                        },
+                      }
+                    : m
+            )
+        );
+
+        // --- Fetch Insights and Charts (Parallel) ---
+        if (featureObject["AI Flow"]) {
+            const promises = [];
+            setChartLoadingId(thinkingId); // Show chart-specific loader
+
+            if (featureObject["AI Flow"]["Insights"]) {
+                const insightsP = axios.post(`${baseURL}/v1/ai/api/getInsights`, {
+                    question: questionForDisplay,
+                    responseData: tableData,
+                    assetId: selectedAsset.value,
+                    platform: selectedPlatform.value,
+                });
+                promises.push(
+                    insightsP.then(({ data }) => {
+                        setChatMessages((prev) =>
+                            prev.map((m) =>
+                                m.id === thinkingId
+                                    ? { ...m, data: { ...m.data, insights: data.insights || [] } }
+                                    : m
+                            )
+                        );
+                    }).catch(console.error)
+                );
+            }
+
+            if (featureObject["AI Flow"]["Charts"]) {
+                const chartsP = axios.post(`${baseURL}/getCharts`, {
+                    question: questionForDisplay,
+                    responseData: tableData,
+                    assetId: selectedAsset.value,
+                    platform: selectedPlatform.value,
+                });
+                promises.push(
+                    chartsP.then(({ data }) => {
+                        setChatMessages((prev) =>
+                            prev.map((m) =>
+                                m.id === thinkingId
+                                    ? {
+                                        ...m,
+                                        data: {
+                                            ...m.data,
+                                            chart_types: data.chart_types || [],
+                                            chart_type_mappings: data.chart_type_mappings || [],
+                                        },
+                                      }
+                                    : m
+                            )
+                        );
+                    }).catch(console.error)
+                );
+            }
+            if (promises.length > 0) {
+                await Promise.allSettled(promises);
+            }
+        }
+    } catch (err) {
+        if (wasTerminatedRef.current || axios.isCancel(err)) return;
+        console.error(err);
+        setChatMessages((prev) =>
+            prev.map((m) =>
+                m.id === thinkingId
+                    ? {
+                        ...m,
+                        thinking: false,
+                        type: "error",
+                        errorMsg: err.message || "Something went wrong.",
+                        question: questionForDisplay,
+                        // Add the failed query for the new ErrorBubble to use
+                        failedQuery: payload.queryInput || err?.response?.data?.query || "",
+                      }
+                    : m
+            )
+        );
+    } finally {
+        deregisterController(askCtrl);
+        setIsLoadingResponse(false);
+        setChartLoadingId(null);
+        currentThinkingIdRef.current = null;
+    }
+};
+    
     const refreshMessageWithSQL = async (messageId, sql) => {
         if (!sql?.trim()) return;
         if (!selectedPlatform || !selectedAsset) {
@@ -995,11 +1273,17 @@ const Interact = () => {
     };
 
     // ⬇️ Clicking a saved query should run it
+    // const handleHistoryClick = (e, item) => {
+    //     setShowHistory(false); // close drawer
+    //     // execute saved SQL with a friendly title (matches ViewDashboard behavior)
+    //     sendMessage(e, item.query, item.title);
+    // };
+
     const handleHistoryClick = (e, item) => {
-        setShowHistory(false); // close drawer
-        // execute saved SQL with a friendly title (matches ViewDashboard behavior)
-        sendMessage(e, item.query, item.title);
-    };
+    setShowHistory(false); // close drawer
+    // Wrap the SQL in an object to be handled as a direct query
+    sendMessage(e, { sql: item.query }, item.title);
+};
 
     // ⬇️ When the drawer first opens, load once
     useEffect(() => {
