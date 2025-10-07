@@ -495,15 +495,15 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
             </div>
 
             {/* Grid */}
-            <div className="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm mb-8">
+            <div className="bg-white rounded-lg border border-gray-200 overflow-auto shadow-sm mb-8">
                 <Box sx={{ maxHeight: 500, width: '100%' }}>
                     <DataGrid
                         loading={loading}
                         rows={filteredRows}
                         columns={columns}
-                        pagination
-                        pageSizeOptions={[25, 50, 100]}
-                        initialState={{ pagination: { paginationModel: { page: 0, pageSize: 25 } } }}
+                        // pagination
+                        // pageSizeOptions={[25, 50, 100]}
+                        // initialState={{ pagination: { paginationModel: { page: 0, pageSize: 25 } } }}
                         disableSelectionOnClick
                         disableRowSelectionOnClick
                         rowHeight={40}
