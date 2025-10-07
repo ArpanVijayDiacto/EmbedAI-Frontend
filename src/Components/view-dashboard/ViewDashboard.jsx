@@ -57,6 +57,70 @@ import { FeatureContext } from "../../context/FeatureContext.jsx";
 
 /* ─────────────────────────────────────────────────────────── */
 
+// --- Local, memoized chat input so typing doesn't re-render the whole panel ---
+
+const ChatInput = React.memo(function ChatInput({ onSend, disabled, isListening, onStartVoice, onStopVoice }) {
+  const [value, setValue] = React.useState("");
+  const inputRef = React.useRef(null);
+
+  const submit = React.useCallback((e) => {
+    e.preventDefault();
+    const v = value.trim();
+    if (!v) return;
+    onSend(e, v);
+    setValue("");
+    inputRef.current?.focus();
+  }, [value, onSend]);
+
+  return (
+    <form onSubmit={submit} className="flex items-center bg-gray-100 rounded-md px-4 py-2">
+      <input
+        ref={inputRef}
+        type="text"
+        className="flex-grow py-1 bg-transparent focus:outline-none text-sm text-gray-800"
+        placeholder="Type your question"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        disabled={disabled}
+      />
+
+      {isListening ? (
+        <button
+          type="button"
+          onClick={onStopVoice}
+          className="mx-1 p-2 bg-red-500 text-white rounded-full animate-pulse"
+          disabled={disabled}
+          title="Stop voice"
+        >
+          <TbMicrophoneOff size={18} />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onStartVoice}
+          className="text-gray-500 mx-1 p-2 rounded-full hover:bg-gray-200 transition-colors duration-200"
+          disabled={disabled}
+          title="Start voice"
+        >
+          <TbMicrophone size={18} />
+        </button>
+      )}
+
+      <button
+        type="submit"
+        className="p-2 rounded-full text-white ml-1 bg-gradient-app btn-with-hover-effect"
+        disabled={disabled}
+        title="Send"
+      >
+        <LuSend className="w-5 h-5" />
+      </button>
+    </form>
+  );
+});
+
+
+
+
 const ViewDashboard = () => {
   /* ---------------- top‑level state ---------------- */
   const { selectedColor } = useTheme();
@@ -168,6 +232,8 @@ const ViewDashboard = () => {
   const [savingByMessage, setSavingByMessage] = useState({});
   const [savedByMessage, setSavedByMessage] = useState({});
 
+ 
+
   const registerController = (ctrl) => {
     askControllersRef.current.push(ctrl);
   };
@@ -181,7 +247,7 @@ const ViewDashboard = () => {
     askControllersRef.current.forEach((c) => {
       try {
         c.abort();
-      } catch {}
+      } catch { }
     });
     askControllersRef.current = [];
   };
@@ -623,63 +689,63 @@ const ViewDashboard = () => {
 
 
   const getPowerBiToken = async () => {
-  try {
-    setMessages([
-      {
-        role: "ai",
-        content: "Hello, I'm your AI assistant. How can I help you today?",
-      },
-    ]);
+    try {
+      setMessages([
+        {
+          role: "ai",
+          content: "Hello, I'm your AI assistant. How can I help you today?",
+        },
+      ]);
 
-    const res = await axios.get(`${baseURL}/getEmbedToken/${id}`);
-    setPowerBiAccessToken(res.data.accessToken);
-    setpowerBiEmbedUrl(res.data.embedUrl[0].embedUrl);
-    setPowerBiReportId(res.data.embedUrl[0].reportId);
+      const res = await axios.get(`${baseURL}/getEmbedToken/${id}`);
+      setPowerBiAccessToken(res.data.accessToken);
+      setpowerBiEmbedUrl(res.data.embedUrl[0].embedUrl);
+      setPowerBiReportId(res.data.embedUrl[0].reportId);
 
-    // Log the event
-    if (decoded) {
-      const eventPayload = {
-        eventType: "View Dashboard",
-        dashboardId: id,
-        userId: decoded.adminId,
-        organisationId: decoded.organisationId,
-      };
-      console.log("Logging event payload:", eventPayload);
-      await axios.post(`${baseURL}/logEvent`, eventPayload);
+      // Log the event
+      if (decoded) {
+        const eventPayload = {
+          eventType: "View Dashboard",
+          dashboardId: id,
+          userId: decoded.adminId,
+          organisationId: decoded.organisationId,
+        };
+        console.log("Logging event payload:", eventPayload);
+        await axios.post(`${baseURL}/logEvent`, eventPayload);
+      }
+    } catch (error) {
+      console.error("Error fetching Power BI token:", error);
     }
-  } catch (error) {
-    console.error("Error fetching Power BI token:", error);
-  }
-};
+  };
 
-const getTableauToken = async () => {
-  try {
-    setMessages([
-      {
-        role: "ai",
-        content: "Hello, I'm your AI assistant. How can I help you today?",
-      },
-    ]);
+  const getTableauToken = async () => {
+    try {
+      setMessages([
+        {
+          role: "ai",
+          content: "Hello, I'm your AI assistant. How can I help you today?",
+        },
+      ]);
 
-    const res = await axios.get(`${baseURL}/getTableauToken/${id}`);
-    setEmbedToken(res.data.token);
-    setEmbedLink(res.data.embedLink);
+      const res = await axios.get(`${baseURL}/getTableauToken/${id}`);
+      setEmbedToken(res.data.token);
+      setEmbedLink(res.data.embedLink);
 
-    // Log the event
-    if (decoded) {
-      const eventPayload = {
-        eventType: "View Dashboard",
-        dashboardId: id,
-        userId: decoded.adminId,
-        organisationId: decoded.organisationId,
-      };
-      console.log("Logging event payload:", eventPayload);
-      await axios.post(`${baseURL}/logEvent`, eventPayload);
+      // Log the event
+      if (decoded) {
+        const eventPayload = {
+          eventType: "View Dashboard",
+          dashboardId: id,
+          userId: decoded.adminId,
+          organisationId: decoded.organisationId,
+        };
+        console.log("Logging event payload:", eventPayload);
+        await axios.post(`${baseURL}/logEvent`, eventPayload);
+      }
+    } catch (error) {
+      console.error("Error fetching Tableau token:", error);
     }
-  } catch (error) {
-    console.error("Error fetching Tableau token:", error);
-  }
-};
+  };
 
   /* helper – turn a DOMRect into our “bottom/right” record */
   const toBottomRight = (rect) => ({
@@ -764,14 +830,20 @@ const getTableauToken = async () => {
   const handleSuggestedClick = (q) => {
     // Directly call sendMessage with the question text
     // Pass a fake event or a dummy event with preventDefault since sendMessage expects event as first param
-    sendMessage({ preventDefault: () => {} }, q);
+    sendMessage({ preventDefault: () => { } }, q);
   };
 
+  // const handleCopyQuestion = (e, q) => {
+  //   e.stopPropagation();
+  //   setInputValue(q);
+  //   inputRef.current?.focus();
+  // };
   const handleCopyQuestion = (e, q) => {
-    e.stopPropagation();
-    setInputValue(q);
-    inputRef.current?.focus();
-  };
+  e.stopPropagation();
+  // Instead of copying, just pre-fill-and-send:
+  sendMessage({ preventDefault() {} }, q);
+};
+
 
   const toggleSuggestions = () => {
     setSuggestionsCollapsed((prev) => !prev);
@@ -894,15 +966,22 @@ const getTableauToken = async () => {
     sendMessage — UPDATED
     --------------------------------------------------------------- */
   const sendMessage = async (e, query = false, title = "") => {
+    // e.preventDefault();
+    // if (!query && !inputValue.trim()) return;
+
+    // setHasAskedQuestion(true);
+    // // setSuggestedQuestions([]);
+    // // setSuggestedLoading(true);
+
+    // const questionContent =
+    //   title || inputValue || (typeof query === "string" ? query : "");
+
     e.preventDefault();
-    if (!query && !inputValue.trim()) return;
+    const q = (title || query || "").trim();
+    if (!q) return;
 
     setHasAskedQuestion(true);
-    // setSuggestedQuestions([]);
-    // setSuggestedLoading(true);
-
-    const questionContent =
-      title || inputValue || (typeof query === "string" ? query : "");
+    const questionContent = q;
 
     // helpers (scoped here so it's self-contained)
     const isEmptyResult = (domoResult) => {
@@ -941,7 +1020,7 @@ const getTableauToken = async () => {
       { role: "user", id: userMsgId, content: questionContent },
       { role: "ai", id: thinkingMsgId, content: "AI is thinking..." },
     ]);
-    setInputValue("");
+    // setInputValue("");
     setAiIsThinking(true);
 
     try {
@@ -981,18 +1060,18 @@ const getTableauToken = async () => {
         prev.map((msg) =>
           msg.id === thinkingMsgId
             ? {
-                role: "ai",
-                id: thinkingMsgId,
-                content: "",
-                data: {
-                  domoResult: domoRes.result,
-                  query: domoRes.query,
-                  question: questionContent,
-                  // ★ NEW: always overwrite empty-state flags
-                  noData: Boolean(domoRes.noData),
-                  backendReason: domoRes.messageKey || null,
-                },
-              }
+              role: "ai",
+              id: thinkingMsgId,
+              content: "",
+              data: {
+                domoResult: domoRes.result,
+                query: domoRes.query,
+                question: questionContent,
+                // ★ NEW: always overwrite empty-state flags
+                noData: Boolean(domoRes.noData),
+                backendReason: domoRes.messageKey || null,
+              },
+            }
             : msg
         )
       );
@@ -1007,16 +1086,16 @@ const getTableauToken = async () => {
           prev.map((msg) =>
             msg.id === thinkingMsgId
               ? {
-                  ...msg,
-                  content:
-                    "No data available. Try a different question or adjust filters.",
-                  data: {
-                    ...msg.data,
-                    insights: [],
-                    chart_types: [],
-                    chart_type_mappings: [],
-                  },
-                }
+                ...msg,
+                content:
+                  "No data available. Try a different question or adjust filters.",
+                data: {
+                  ...msg.data,
+                  insights: [],
+                  chart_types: [],
+                  chart_type_mappings: [],
+                },
+              }
               : msg
           )
         );
@@ -1061,12 +1140,12 @@ const getTableauToken = async () => {
                 prev.map((msg) =>
                   msg.id === thinkingMsgId
                     ? {
-                        ...msg,
-                        data: {
-                          ...msg.data,
-                          insights: data.insights || [],
-                        },
-                      }
+                      ...msg,
+                      data: {
+                        ...msg.data,
+                        insights: data.insights || [],
+                      },
+                    }
                     : msg
                 )
               );
@@ -1082,31 +1161,31 @@ const getTableauToken = async () => {
         if (featureObject["AI Flow"]["Charts"]) {
           const chartsPromise = singleCell
             ? Promise.resolve({
-                data: {
-                  chart_types: [],
-                  chart_type_mappings: [],
-                  noVisual: true,
-                  reason: "single_cell",
-                },
-              })
+              data: {
+                chart_types: [],
+                chart_type_mappings: [],
+                noVisual: true,
+                reason: "single_cell",
+              },
+            })
             : (() => {
-                const chartsCtrl = new AbortController();
-                registerController(chartsCtrl);
+              const chartsCtrl = new AbortController();
+              registerController(chartsCtrl);
 
-                return axios.post(
-                  `${baseURL}/getCharts`,
-                  {
-                    userDetails: { adminId: decoded?.adminId },
-                    question: questionContent,
-                    assetIdArray: domoRes.assetIds || [],
-                    platform: domoRes.platform,
-                    responseData: domoRes.result,
-                    prompt_tokens: domoRes.prompt_tokens || 0,
-                    completion_tokens: domoRes.completion_tokens || 0,
-                  },
-                  { signal: chartsCtrl.signal }
-                );
-              })();
+              return axios.post(
+                `${baseURL}/getCharts`,
+                {
+                  userDetails: { adminId: decoded?.adminId },
+                  question: questionContent,
+                  assetIdArray: domoRes.assetIds || [],
+                  platform: domoRes.platform,
+                  responseData: domoRes.result,
+                  prompt_tokens: domoRes.prompt_tokens || 0,
+                  completion_tokens: domoRes.completion_tokens || 0,
+                },
+                { signal: chartsCtrl.signal }
+              );
+            })();
 
           chartsPromise
             .then(({ data }) => {
@@ -1114,17 +1193,17 @@ const getTableauToken = async () => {
                 prev.map((msg) =>
                   msg.id === thinkingMsgId
                     ? {
-                        ...msg,
-                        data: {
-                          ...msg.data,
-                          chart_types: data.noVisual
-                            ? []
-                            : data.chart_types || [],
-                          chart_type_mappings: data.noVisual
-                            ? []
-                            : data.chart_type_mappings || [],
-                        },
-                      }
+                      ...msg,
+                      data: {
+                        ...msg.data,
+                        chart_types: data.noVisual
+                          ? []
+                          : data.chart_types || [],
+                        chart_type_mappings: data.noVisual
+                          ? []
+                          : data.chart_type_mappings || [],
+                      },
+                    }
                     : msg
                 )
               );
@@ -1157,12 +1236,12 @@ const getTableauToken = async () => {
         prev.map((msg) =>
           msg.id === thinkingMsgId
             ? {
-                role: "error",
-                id: thinkingMsgId,
-                content:
-                  err?.response?.data?.message || "Something went wrong.",
-                question: questionContent,
-              }
+              role: "error",
+              id: thinkingMsgId,
+              content:
+                err?.response?.data?.message || "Something went wrong.",
+              question: questionContent,
+            }
             : msg
         )
       );
@@ -1217,21 +1296,21 @@ const getTableauToken = async () => {
       prev.map((m) =>
         m.id === messageId
           ? {
-              ...m,
-              content: "", // keep it an AI card
-              data: {
-                ...m.data,
-                domoResult: null,
-                insights: [],
-                chart_types: [],
-                chart_type_mappings: [],
-                question: questionContent,
-                // ★ reset empty-state flags so bubble doesn't stay stuck
-                noData: false,
-                backendReason: null,
-                noVisual: false,
-              },
-            }
+            ...m,
+            content: "", // keep it an AI card
+            data: {
+              ...m.data,
+              domoResult: null,
+              insights: [],
+              chart_types: [],
+              chart_type_mappings: [],
+              question: questionContent,
+              // ★ reset empty-state flags so bubble doesn't stay stuck
+              noData: false,
+              backendReason: null,
+              noVisual: false,
+            },
+          }
           : m
       )
     );
@@ -1273,18 +1352,18 @@ const getTableauToken = async () => {
         prev.map((m) =>
           m.id === messageId
             ? {
-                ...m,
-                content: "",
-                data: {
-                  ...m.data,
-                  domoResult: domoRes.result,
-                  query: domoRes.query,
-                  question: questionContent,
-                  noData: Boolean(domoRes.noData),
-                  backendReason: domoRes.messageKey || domoRes.reason || null,
-                  noVisual: Boolean(domoRes.noVisual),
-                },
-              }
+              ...m,
+              content: "",
+              data: {
+                ...m.data,
+                domoResult: domoRes.result,
+                query: domoRes.query,
+                question: questionContent,
+                noData: Boolean(domoRes.noData),
+                backendReason: domoRes.messageKey || domoRes.reason || null,
+                noVisual: Boolean(domoRes.noVisual),
+              },
+            }
             : m
         )
       );
@@ -1298,14 +1377,14 @@ const getTableauToken = async () => {
           prev.map((m) =>
             m.id === messageId
               ? {
-                  ...m,
-                  data: {
-                    ...m.data,
-                    insights: [],
-                    chart_types: [],
-                    chart_type_mappings: [],
-                  },
-                }
+                ...m,
+                data: {
+                  ...m.data,
+                  insights: [],
+                  chart_types: [],
+                  chart_type_mappings: [],
+                },
+              }
               : m
           )
         );
@@ -1340,12 +1419,12 @@ const getTableauToken = async () => {
                 prev.map((msg) =>
                   msg.id === messageId
                     ? {
-                        ...msg,
-                        data: {
-                          ...msg.data,
-                          insights: data.insights || [],
-                        },
-                      }
+                      ...msg,
+                      data: {
+                        ...msg.data,
+                        insights: data.insights || [],
+                      },
+                    }
                     : msg
                 )
               );
@@ -1361,30 +1440,30 @@ const getTableauToken = async () => {
         if (featureObject["AI Flow"]["Charts"]) {
           const chartsPromise = singleCell
             ? Promise.resolve({
-                data: {
-                  chart_types: [],
-                  chart_type_mappings: [],
-                  noVisual: true,
-                  reason: "single_cell",
-                },
-              })
+              data: {
+                chart_types: [],
+                chart_type_mappings: [],
+                noVisual: true,
+                reason: "single_cell",
+              },
+            })
             : (() => {
-                const chartsCtrl = new AbortController();
-                registerController(chartsCtrl);
+              const chartsCtrl = new AbortController();
+              registerController(chartsCtrl);
 
-                return axios.post(
-                  `${baseURL}/getCharts`,
-                  {
-                    userDetails: { adminId: decoded?.adminId },
-                    dashboardId: id,
-                    question: questionContent,
-                    responseData: domoRes.result,
-                    prompt_tokens: domoRes.prompt_tokens || 0,
-                    completion_tokens: domoRes.completion_tokens || 0,
-                  },
-                  { signal: chartsCtrl.signal }
-                );
-              })();
+              return axios.post(
+                `${baseURL}/getCharts`,
+                {
+                  userDetails: { adminId: decoded?.adminId },
+                  dashboardId: id,
+                  question: questionContent,
+                  responseData: domoRes.result,
+                  prompt_tokens: domoRes.prompt_tokens || 0,
+                  completion_tokens: domoRes.completion_tokens || 0,
+                },
+                { signal: chartsCtrl.signal }
+              );
+            })();
 
           chartsPromise
             .then(({ data }) => {
@@ -1392,17 +1471,17 @@ const getTableauToken = async () => {
                 prev.map((msg) =>
                   msg.id === messageId
                     ? {
-                        ...msg,
-                        data: {
-                          ...msg.data,
-                          chart_types: data.noVisual
-                            ? []
-                            : data.chart_types || [],
-                          chart_type_mappings: data.noVisual
-                            ? []
-                            : data.chart_type_mappings || [],
-                        },
-                      }
+                      ...msg,
+                      data: {
+                        ...msg.data,
+                        chart_types: data.noVisual
+                          ? []
+                          : data.chart_types || [],
+                        chart_type_mappings: data.noVisual
+                          ? []
+                          : data.chart_type_mappings || [],
+                      },
+                    }
                     : msg
                 )
               );
@@ -1426,12 +1505,12 @@ const getTableauToken = async () => {
         prev.map((m) =>
           m.id === messageId
             ? {
-                role: "error",
-                id: messageId,
-                content:
-                  err?.response?.data?.message || "Something went wrong.",
-                question: target.data?.question || "",
-              }
+              role: "error",
+              id: messageId,
+              content:
+                err?.response?.data?.message || "Something went wrong.",
+              question: target.data?.question || "",
+            }
             : m
         )
       );
@@ -1485,18 +1564,27 @@ const getTableauToken = async () => {
     }
   };
 
+   const onRefreshWithSQL = React.useCallback((messageId, sql) => {
+    refreshMessageWithSQL(messageId, sql);
+  }, [refreshMessageWithSQL]);
+
+  const onSaveQueryCb = React.useCallback((messageId, data) => {
+    handleSaveQuery(messageId, data);
+  }, [handleSaveQuery]);
+
+
   // directly inside ViewDashboard.jsx (or pull out to ErrorBubble.jsx)
   const ErrorBubble = ({ msg, sendMessage }) => {
     const [isEditing, setIsEditing] = React.useState(false);
     const [draft, setDraft] = React.useState(msg.question);
 
     /* --- helpers --- */
-    const retry = () => sendMessage({ preventDefault() {} }, msg.question); // silent “fake” event
+    const retry = () => sendMessage({ preventDefault() { } }, msg.question); // silent “fake” event
 
     const runEdited = () => {
       if (draft.trim()) {
         setIsEditing(false);
-        sendMessage({ preventDefault() {} }, draft);
+        sendMessage({ preventDefault() { } }, draft);
       }
     };
 
@@ -1690,8 +1778,8 @@ const getTableauToken = async () => {
                     panel.isMaximized
                       ? { width: "100%", height: "100%" }
                       : panel.isMinimized
-                      ? { width: panel.last.width, height: HEADER_HEIGHT }
-                      : { width: panel.last.width, height: panel.last.height }
+                        ? { width: panel.last.width, height: HEADER_HEIGHT }
+                        : { width: panel.last.width, height: panel.last.height }
                   }
                   /* when minimised allow tiny height */
                   minWidth={panel.isMinimized ? 120 : 300}
@@ -1727,11 +1815,10 @@ const getTableauToken = async () => {
                       <div className="flex items-center space-x-1 border-r border-white/20 pr-3">
                         <button
                           type="button"
-                          className={`py-1.5 px-3 rounded-md text-xs font-medium border border-white/30 outline-none bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-all duration-200 ${
-                            !hasAskedQuestion
-                              ? "opacity-50 cursor-not-allowed"
-                              : "cursor-pointer"
-                          }`}
+                          className={`py-1.5 px-3 rounded-md text-xs font-medium border border-white/30 outline-none bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-all duration-200 ${!hasAskedQuestion
+                            ? "opacity-50 cursor-not-allowed"
+                            : "cursor-pointer"
+                            }`}
                           onClick={resetChat}
                           disabled={!hasAskedQuestion}
                         >
@@ -1820,15 +1907,14 @@ const getTableauToken = async () => {
                         {/* ------------ main chat ------------ */}
                         <div
                           className={`p-4 overflow-y-auto transition-all duration-300
-                              ${
-                                historyFull
-                                  ? "hidden w-0"
-                                  : showHistory
-                                  ? panel.isMaximized
-                                    ? "w-3/4"
-                                    : "w-1/2"
-                                  : "w-full"
-                              }`}
+                              ${historyFull
+                              ? "hidden w-0"
+                              : showHistory
+                                ? panel.isMaximized
+                                  ? "w-3/4"
+                                  : "w-1/2"
+                                : "w-full"
+                            }`}
                         >
                           {messages.map((msg, i) => {
                             const isUser = msg.role === "user";
@@ -1855,17 +1941,20 @@ const getTableauToken = async () => {
                             } else if (panel.isMaximized) {
                               widthClasses = "w-[85%]";
                             } else if (isViz) {
-                              widthClasses = "min-w-[75%] max-w-[95%]";
+                              widthClasses = "min-w-[50%] max-w-[90%]";
                             } else {
                               widthClasses = "w-full";
                             }
 
                             return (
+                              // <div
+                              //   key={i}
+                              //   className={`mb-4 flex ${isUser ? "justify-end" : "justify-start"
+                              //     }`}
+                              // >
                               <div
-                                key={i}
-                                className={`mb-4 flex ${
-                                  isUser ? "justify-end" : "justify-start"
-                                }`}
+                                key={msg.id ?? i}
+                                className={`mb-4 flex ${isUser ? "justify-end" : "justify-start"}`}
                               >
                                 {/* AI avatar */}
                                 {!isUser && (
@@ -1882,13 +1971,12 @@ const getTableauToken = async () => {
                                 <div
                                   className={`
                               p-3 rounded-lg text-sm
-                              ${
-                                isUser
-                                  ? "bg-blue-500 text-white"
-                                  : isError
-                                  ? "bg-red-100 text-red-800"
-                                  : "bg-gray-100 text-gray-800"
-                              }
+                              ${isUser
+                                      ? "bg-blue-500 text-white"
+                                      : isError
+                                        ? "bg-red-100 text-red-800"
+                                        : "bg-gray-100 text-gray-800"
+                                    }
                               ${widthClasses}
                             `}
                                 >
@@ -1898,24 +1986,39 @@ const getTableauToken = async () => {
                                       sendMessage={sendMessage}
                                     />
                                   ) : isViz ? (
+                                    // <VisualizationComponent
+                                    //   data={msg.data}
+                                    //   messageIndex={i}
+                                    //   messageId={msg.id}
+                                    //   sendMessage={sendMessage}
+                                    //   chartsLoading={chartLoadingId === msg.id}
+                                    //   onRefreshWithSQL={refreshMessageWithSQL}
+                                    //   onSaveQuery={(messageId, data) =>
+                                    //     handleSaveQuery(messageId, data)
+                                    //   }
+                                    //   isSaving={!!savingByMessage[msg.id]}
+                                    //   isSaved={
+                                    //     savedByMessage[msg.id] ||
+                                    //     savedQueriesSet.has(
+                                    //       msg.data?.query || ""
+                                    //     )
+                                    //   }
+                                    // />
                                     <VisualizationComponent
                                       data={msg.data}
                                       messageIndex={i}
                                       messageId={msg.id}
                                       sendMessage={sendMessage}
                                       chartsLoading={chartLoadingId === msg.id}
-                                      onRefreshWithSQL={refreshMessageWithSQL}
-                                      onSaveQuery={(messageId, data) =>
-                                        handleSaveQuery(messageId, data)
-                                      }
+                                      onRefreshWithSQL={onRefreshWithSQL}
+                                      onSaveQuery={onSaveQueryCb}
                                       isSaving={!!savingByMessage[msg.id]}
                                       isSaved={
                                         savedByMessage[msg.id] ||
-                                        savedQueriesSet.has(
-                                          msg.data?.query || ""
-                                        )
+                                        savedQueriesSet.has(msg.data?.query || "")
                                       }
                                     />
+
                                   ) : msg.content === "AI is thinking..." ? (
                                     <div className="flex items-center gap-3 text-sm text-gray-600 italic">
                                       <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin"></div>
@@ -1958,13 +2061,12 @@ const getTableauToken = async () => {
                         {showHistory && (
                           <div
                             className={`bg-gray-50 h-full flex flex-col z-10 transition-all
-                        ${
-                          historyFull
-                            ? "w-full"
-                            : historySide
-                            ? "w-1/4 border-l"
-                            : "w-full border-l"
-                        }`}
+                        ${historyFull
+                                ? "w-full"
+                                : historySide
+                                  ? "w-1/4 border-l"
+                                  : "w-full border-l"
+                              }`}
                           >
                             {/* ── fixed header ── */}
                             <div className="sticky top-0 bg-gray-100 border-b flex items-center px-3 py-2">
@@ -2108,11 +2210,10 @@ const getTableauToken = async () => {
                                       <div
                                         key={idx}
                                         onClick={() => handleSuggestedClick(q)}
-                                        className={`mt-2 flex  items-center justify-between bg-white/80 hover:bg-white backdrop-blur-sm rounded-lg px-3.5 py-2.5 cursor-pointer transition-all duration-200 group border border-indigo-100 hover:border-indigo-200 hover:shadow-md inset-0 bg-gradient-to-r from-blue-50 to-purple-50 opacity-90 ${
-                                          panel.isMaximized
-                                            ? "min-w-max max-w-[90%] flex-shrink-0"
-                                            : "w-full"
-                                        }`}
+                                        className={`mt-2 flex  items-center justify-between bg-white/80 hover:bg-white backdrop-blur-sm rounded-lg px-3.5 py-2.5 cursor-pointer transition-all duration-200 group border border-indigo-100 hover:border-indigo-200 hover:shadow-md inset-0 bg-gradient-to-r from-blue-50 to-purple-50 opacity-90 ${panel.isMaximized
+                                          ? "min-w-max max-w-[90%] flex-shrink-0"
+                                          : "w-full"
+                                          }`}
                                       >
                                         <span className="text-xs text-gray-700 break-normal mr-3 line-clamp-2 ">
                                           {q}
@@ -2135,7 +2236,7 @@ const getTableauToken = async () => {
                       )}
 
                       {/* input */}
-                      <div className="sticky bottom-0 bg-white border-t px-2 py-3">
+                      {/* <div className="sticky bottom-0 bg-white border-t px-2 py-3">
                         <form
                           onSubmit={sendMessage}
                           className="flex items-center bg-gray-100 rounded-md px-4 py-2"
@@ -2179,7 +2280,22 @@ const getTableauToken = async () => {
                           EmbedAI can make mistakes. Verify important
                           information.
                         </p>
+                      </div> */}
+
+                      {/* input */}
+                      <div className="sticky bottom-0 bg-white border-t px-2 py-3">
+                        <ChatInput
+                          onSend={sendMessage}
+                          disabled={isLoadingResponse}
+                          isListening={isListening}
+                          onStartVoice={handleVoiceInput}
+                          onStopVoice={handleStopVoiceInput}
+                        />
+                        <p className="mt-2 text-right text-xs text-gray-500 italic">
+                          EmbedAI can make mistakes. Verify important information.
+                        </p>
                       </div>
+
                     </>
                   )}
                 </Resizable>
@@ -2284,11 +2400,10 @@ const getTableauToken = async () => {
                       Object.keys(tableInfo).map((tableName) => (
                         <button
                           key={tableName}
-                          className={`inline-flex items-center h-10 px-4 -mb-px text-sm text-center ${
-                            activeTable === tableName
-                              ? "text-blue-600 bg-transparent border-b-2 border-blue-500 "
-                              : "text-gray-700 bg-transparent border-b-2 border-transparent hover:border-gray-400"
-                          } sm:text-base whitespace-nowrap cursor-pointer focus:outline-none transition-colors`}
+                          className={`inline-flex items-center h-10 px-4 -mb-px text-sm text-center ${activeTable === tableName
+                            ? "text-blue-600 bg-transparent border-b-2 border-blue-500 "
+                            : "text-gray-700 bg-transparent border-b-2 border-transparent hover:border-gray-400"
+                            } sm:text-base whitespace-nowrap cursor-pointer focus:outline-none transition-colors`}
                           onClick={() => handleTabSwitch(tableName)}
                         >
                           {tableName}
@@ -2383,11 +2498,10 @@ const getTableauToken = async () => {
                                 {Object.keys(row).map((key, colIndex) => (
                                   <td
                                     key={colIndex}
-                                    className={`px-6 py-4 whitespace-nowrap text-sm ${
-                                      colIndex === 0
-                                        ? "font-medium text-gray-900"
-                                        : "text-gray-700"
-                                    }`}
+                                    className={`px-6 py-4 whitespace-nowrap text-sm ${colIndex === 0
+                                      ? "font-medium text-gray-900"
+                                      : "text-gray-700"
+                                      }`}
                                   >
                                     {row[key] === null ? (
                                       <span className="text-gray-400 italic">

@@ -31,7 +31,6 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
-import jwt_decode from "jwt-decode";
 // import { enhanceInsight } from "./enhanceInsight.js";
 
 /* ------------------------------------------------------------------ */
@@ -182,7 +181,7 @@ const StripedDataGrid = styled(DataGrid)(({ theme }) => ({
     },
 }));
 
-export default function VisualizationComponent({
+function VisualizationComponent({
     data,
     sendMessage,
     messageIndex,
@@ -232,8 +231,7 @@ export default function VisualizationComponent({
     const isEmptyAsk = Boolean(backendNoDataFlag || isEmptyResult(domoResult));
 
     const uniqueKey = data?.messageId || messageIndex;
-    const token = localStorage.getItem("auth");
-    const decoded = token ? jwt_decode(token) : null;
+
     const { id, dashboardPlatform } = useParams();
     /* ------------------------------ State -------------------------------- */
     const [results, setResults] = useState([]);
@@ -557,46 +555,7 @@ export default function VisualizationComponent({
                 flex: 1,
                 minWidth: 140,
                 maxWidth: 400,
-                // renderCell: (params) => {
-                //     const value = params.value;
-                //     const meta =
-                //         domoResult?.columns?.find((c) => c.name === params.field) || {};
-                //     const fmt = meta.format;               // "$" | "%" | "number" | etc.
-                //     const semantic = meta.semanticType;    // "money" | "percent" | "count" | ...
-
-                //     if (value === null || value === undefined || value === "") return "";
-
-                //     // money → use currencySymbol / currencyCode (NO $ fallback)
-                //     if (semantic === "money" || fmt === "$") {
-                //         return formatMoneyCell(value, meta);
-                //     }
-
-                //     // percent → your existing formatter
-                //     if (semantic === "percent" || fmt === "%") {
-                //         return formatValue(Number(value), "%", /*abbrev*/ false);
-                //     }
-
-                //     // time-ish fields → show raw/narrow
-                //     const fieldName = String(params.field).toLowerCase();
-                //     const isTimeDimension = isTimeField(fieldName, value);
-                //     if (isTimeDimension) {
-                //         const n = Number(value);
-                //         return Number.isFinite(n)
-                //             ? (Number.isInteger(n) ? n.toString() : n.toFixed(0))
-                //             : String(value);
-                //     }
-
-                //     // generic number
-                //     if (typeof value === "number" || (typeof value === "string" && !isNaN(Number(value)))) {
-                //         const n = Number(value);
-                //         return Number.isInteger(n)
-                //             ? n.toLocaleString("en-IN")
-                //             : n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                //     }
-
-                //     // everything else
-                //     return value;
-                // }
+                
 
                 renderCell: (params) => {
                     const value = params.value;
@@ -1987,7 +1946,7 @@ export default function VisualizationComponent({
         //     className={`bg-gray-50 rounded-lg p-3 shadow-sm w-full relative ${isFullScreen ? "overflow-auto" : ""}`}
         //     style={isFullScreen ? { maxHeight: '100vh' } : undefined}
         // >
-           <div
+        <div
             ref={fullScreenRef}
             key={uniqueKey}
             className={`bg-gray-50 rounded-lg p-3 shadow-sm w-full max-w-full relative ${isFullScreen ? "overflow-auto" : "overflow-hidden"}`}
@@ -2140,18 +2099,18 @@ export default function VisualizationComponent({
                             width: '100%',
                             maxWidth: '100%',
                             overflow: 'hidden',
-                            '& .MuiDataGrid-main': { 
+                            '& .MuiDataGrid-main': {
                                 minHeight: 0,
                                 maxWidth: '100%',
                                 overflow: 'hidden'
                             },
-                            '& .MuiDataGrid-virtualScroller': { 
-                                overflowY: 'auto', 
+                            '& .MuiDataGrid-virtualScroller': {
+                                overflowY: 'auto',
                                 overflowX: 'auto',
                                 maxWidth: '100%'
                             },
-                            '& .MuiDataGrid-columnHeaders': { 
-                                backgroundColor: '#e5e7eb', 
+                            '& .MuiDataGrid-columnHeaders': {
+                                backgroundColor: '#e5e7eb',
                                 borderBottom: '1px solid #d1d5db',
                                 maxWidth: '100%'
                             },
@@ -2428,3 +2387,15 @@ export default function VisualizationComponent({
 
 
 
+// --- memo comparator so each card re-renders only when its own props change ---
+function areVizPropsEqual(prev, next) {
+    return (
+        prev.messageId === next.messageId &&
+        prev.chartsLoading === next.chartsLoading &&
+        prev.isSaving === next.isSaving &&
+        prev.isSaved === next.isSaved &&
+        prev.data === next.data // parent must replace the data object when it really changes
+    );
+}
+
+export default React.memo(VisualizationComponent, areVizPropsEqual);
