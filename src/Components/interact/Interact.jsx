@@ -647,8 +647,8 @@ const Interact = () => {
         try {
           console.log("SSE message:", parsed);
           // ⏳ partial streaming text
-          aiResponseText += "/n";
-          aiResponseText += parsed.message;
+          
+          aiResponseText = parsed.message;
           setChatMessages((prev) =>
             prev.map((m) =>
               m.id === thinkingId ? { ...m, text: aiResponseText } : m
@@ -683,7 +683,7 @@ const Interact = () => {
     } catch (err) {
       // If user hit Stop, axios will throw a cancel error; do not turn it into an error bubble.
       // If user hit Stop, short-circuit no matter what interceptors did to the error
-      if (askCtrl.signal.aborted || wasTerminatedRef.current) return;
+      // if (askCtrl.signal.aborted || wasTerminatedRef.current) return;
       // (fallback: also ignore standard axios cancel signatures)
       if (
         err?.code === "ERR_CANCELED" ||
@@ -709,7 +709,7 @@ const Interact = () => {
       //     setIsLoadingResponse(false);
       // }
     } finally {
-      deregisterController(askCtrl);
+      // deregisterController();
       setIsLoadingResponse(false);
       currentThinkingIdRef.current = null;
     }
@@ -1330,9 +1330,30 @@ const Interact = () => {
                       ) : msg.type === "error" ? (
                         <ErrorBubble msg={msg} sendMessage={sendMessage} />
                       ) : isThinking ? (
-                        <div className="flex items-center gap-2 text-sm text-gray-600 italic">
-                          <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin" />
-                          AI is thinking...
+                        // <div className="flex items-center gap-2 text-sm text-gray-600 italic">
+                        //   <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin" />
+                        //   {msg.text}
+                        //   {console.log("msg.text asdfas", msg.text)}
+                        // </div>
+                        <div className="space-y-2 text-gray-700">
+                          <div className="space-y-2 text-gray-700">
+                                <div
+                                  key={i}
+                                  className="flex items-center gap-2"
+                                >
+                                  <span className="text-blue-500 font-semibold bg-gradient-to-r from-blue-400 via-blue-200 to-blue-400 bg-[length:200%_auto] animate-[shine_2s_linear_infinite]">
+                                    {line}
+                                  </span>
+                                </div>
+                          </div>
+                          <style>
+                            {`
+                            @keyframes shine {
+                              0% { background-position: 200% center; }
+                              100% { background-position: -200% center; }
+                            }
+                            `}
+                          </style>
                         </div>
                       ) : (
                         <p className="whitespace-pre-wrap break-words">
