@@ -232,7 +232,7 @@ const ViewDashboard = () => {
   const [savingByMessage, setSavingByMessage] = useState({});
   const [savedByMessage, setSavedByMessage] = useState({});
 
- 
+
 
   const registerController = (ctrl) => {
     askControllersRef.current.push(ctrl);
@@ -652,41 +652,6 @@ const ViewDashboard = () => {
     }
   };
 
-  // const getPowerBiToken = async () => {
-  //   try {
-  //     setMessages([
-  //       {
-  //         role: "ai",
-  //         content: "Hello, I'm your AI assistant. How can I help you today?",
-  //       },
-  //     ]);
-
-  //     const res = await axios.get(`${baseURL}/getEmbedToken/${id}`);
-  //     setPowerBiAccessToken(res.data.accessToken);
-  //     setpowerBiEmbedUrl(res.data.embedUrl[0].embedUrl);
-  //     setPowerBiReportId(res.data.embedUrl[0].reportId);
-  //   } catch (error) {
-  //     console.error("Error fetching Power BI token:", error);
-  //   }
-  // };
-
-  // const getTableauToken = async () => {
-  //   try {
-  //     setMessages([
-  //       {
-  //         role: "ai",
-  //         content: "Hello, I'm your AI assistant. How can I help you today?",
-  //       },
-  //     ]);
-
-  //     const res = await axios.get(`${baseURL}/getTableauToken/${id}`);
-  //     setEmbedToken(res.data.token);
-  //     setEmbedLink(res.data.embedLink);
-  //   } catch (error) {
-  //     console.error("Error fetching Tableau token:", error);
-  //   }
-  // };
-
 
   const getPowerBiToken = async () => {
     try {
@@ -829,20 +794,15 @@ const ViewDashboard = () => {
 
   const handleSuggestedClick = (q) => {
     // Directly call sendMessage with the question text
-    // Pass a fake event or a dummy event with preventDefault since sendMessage expects event as first param
     sendMessage({ preventDefault: () => { } }, q);
   };
 
-  // const handleCopyQuestion = (e, q) => {
-  //   e.stopPropagation();
-  //   setInputValue(q);
-  //   inputRef.current?.focus();
-  // };
+
   const handleCopyQuestion = (e, q) => {
-  e.stopPropagation();
-  // Instead of copying, just pre-fill-and-send:
-  sendMessage({ preventDefault() {} }, q);
-};
+    e.stopPropagation();
+    // Instead of copying, just pre-fill-and-send:
+    sendMessage({ preventDefault() { } }, q);
+  };
 
 
   const toggleSuggestions = () => {
@@ -965,23 +925,327 @@ const ViewDashboard = () => {
   /*  ---------------------------------------------------------------
     sendMessage — UPDATED
     --------------------------------------------------------------- */
-  const sendMessage = async (e, query = false, title = "") => {
-    // e.preventDefault();
-    // if (!query && !inputValue.trim()) return;
+  // const sendMessage = async (e, query = false, title = "") => {
 
-    // setHasAskedQuestion(true);
-    // // setSuggestedQuestions([]);
-    // // setSuggestedLoading(true);
 
-    // const questionContent =
-    //   title || inputValue || (typeof query === "string" ? query : "");
+  //   e.preventDefault();
 
+  //   const q = (title || (typeof query === "string" ? query : "") || "").trim();
+  //   const isDirectSQL = typeof query === "object" && typeof query.sql === "string";
+  //   if (!q && !isDirectSQL) return;
+
+  //   setHasAskedQuestion(true);
+
+  //   const questionContent = isDirectSQL ? "Edited SQL" : q;
+
+  //   // helpers (scoped here so it's self-contained)
+  //   const isEmptyResult = (domoResult) => {
+  //     if (!domoResult) return true;
+  //     const { columns, rows } = domoResult;
+  //     return (
+  //       !Array.isArray(columns) ||
+  //       !Array.isArray(rows) ||
+  //       columns.length === 0 ||
+  //       rows.length === 0
+  //     );
+  //   };
+  //   const isSingleCell = (domoResult) => {
+  //     if (!domoResult) return false;
+  //     const { columns, rows } = domoResult;
+  //     return (
+  //       Array.isArray(columns) &&
+  //       Array.isArray(rows) &&
+  //       columns.length === 1 &&
+  //       rows.length <= 1
+  //     );
+  //   };
+
+  //   /* ❶ add user + placeholder bubbles */
+  //   // const userMsgId = `user-${Date.now()}`;
+  //   // const thinkingMsgId = `ai-${Date.now()}`;
+  //   const userMsgId = `user-${Date.now()}`;
+  //   const thinkingMsgId = `ai-${Date.now()}`;
+  //   // currentThinkingIdRef.current = thinkingMsgId;
+  //   // setWasTerminated(false);
+
+  //   currentThinkingIdRef.current = thinkingMsgId;
+  //   wasTerminatedRef.current = false;
+  //   setMessages((prev) => [
+  //     ...prev,
+  //     { role: "user", id: userMsgId, content: questionContent },
+  //     { role: "ai", id: thinkingMsgId, content: "AI is thinking..." },
+  //   ]);
+  //   // setInputValue("");
+  //   setAiIsThinking(true);
+
+  //   try {
+  //     /* Route to correct /ask endpoint */
+  //     let endpoint;
+  //     if (platform === "Excel")
+  //       endpoint = `v1/ai/api/ask-question-for-excel/${assetId}`;
+  //     else endpoint = `v1/ai/api/ask-question/${assetId}`;
+
+  //     /* Build payload so only one field is sent */
+  //     const payload = {
+  //       userDetails: { adminId: decoded?.adminId },
+  //       dashboardId: id,
+  //     };
+  //     // if (typeof query === "string" && query.trim() !== "") {
+  //     //   payload.question = query; // edited-run / retry SQL
+  //     // } else {
+  //     //   payload.question = questionContent; // natural language
+  //     // }
+  //     if (isDirectSQL) {
+  //       payload.queryInput = query.sql;    // ← run SQL directly (backend will execute as user SQL)
+  //     } else {
+  //       payload.question = questionContent; // ← natural language flow
+  //     }
+  //     console.log("Sending to /" + endpoint, payload);
+  //     // const { data: domoRes } = await axios.post(
+  //     //   `${baseURL}/${endpoint}`,
+  //     //   payload
+  //     // );
+
+  //     const askCtrl = new AbortController();
+  //     registerController(askCtrl);
+  //     const { data: domoRes } = await axios.post(
+  //       `${baseURL}/${endpoint}`,
+  //       payload,
+  //       { signal: askCtrl.signal }
+  //     );
+
+  //     /* Swap placeholder bubble with initial table */
+  //     setChartLoadingId(thinkingMsgId);
+  //     setMessages((prev) =>
+  //       prev.map((msg) =>
+  //         msg.id === thinkingMsgId
+  //           ? {
+  //             role: "ai",
+  //             id: thinkingMsgId,
+  //             content: "",
+  //             data: {
+  //               domoResult: domoRes.result,
+  //               query: domoRes.query,
+  //               question: questionContent,
+  //               // ★ NEW: always overwrite empty-state flags
+  //               noData: Boolean(domoRes.noData),
+  //               backendReason: domoRes.messageKey || null,
+  //             },
+  //           }
+  //           : msg
+  //       )
+  //     );
+
+  //     // ---- guards ----
+  //     const empty = domoRes.noData || isEmptyResult(domoRes.result);
+  //     const singleCell = !empty && isSingleCell(domoRes.result);
+
+  //     // If empty → stop here (no insights, no charts)
+  //     if (empty) {
+  //       setMessages((prev) =>
+  //         prev.map((msg) =>
+  //           msg.id === thinkingMsgId
+  //             ? {
+  //               ...msg,
+  //               content:
+  //                 "No data available. Try a different question or adjust filters.",
+  //               data: {
+  //                 ...msg.data,
+  //                 insights: [],
+  //                 chart_types: [],
+  //                 chart_type_mappings: [],
+  //               },
+  //             }
+  //             : msg
+  //         )
+  //       );
+  //       return; // ← do not proceed to insights/charts
+  //     }
+
+  //     /* Fire INSIGHTS always; CHARTS only if not single-cell */
+  //     // const insightsPromise = axios.post(`${baseURL}/getInsights`, {
+  //     // userDetails: { adminId: decoded?.adminId },
+  //     // dashboardId: id,
+  //     // question: questionContent,
+  //     // responseData: domoRes.domoResult,
+  //     // prompt_tokens: domoRes.prompt_tokens || 0,
+  //     // completion_tokens: domoRes.completion_tokens || 0
+  //     // });
+
+  //     if (featureObject["AI Flow"]) {
+  //       const promises = [];
+
+  //       // Insights
+  //       if (featureObject["AI Flow"]["Insights"]) {
+  //         const insightsCtrl = new AbortController();
+  //         registerController(insightsCtrl);
+
+  //         const insightsPromise = axios
+  //           .post(
+  //             `${baseURL}/v1/ai/api/getInsights`,
+  //             {
+  //               userDetails: { adminId: decoded?.adminId },
+  //               assetIdArray: domoRes.assetIds || [],
+  //               question: questionContent,
+  //               responseData: domoRes.result,
+  //               platform: domoRes.platform,
+  //               prompt_tokens: domoRes.prompt_tokens || 0,
+  //               completion_tokens: domoRes.completion_tokens || 0,
+  //             },
+  //             { signal: insightsCtrl.signal }
+  //           )
+  //           .then(({ data }) => {
+  //             console.log("Insights received:", data);
+  //             setMessages((prev) =>
+  //               prev.map((msg) =>
+  //                 msg.id === thinkingMsgId
+  //                   ? {
+  //                     ...msg,
+  //                     data: {
+  //                       ...msg.data,
+  //                       insights: data.insights || [],
+  //                     },
+  //                   }
+  //                   : msg
+  //               )
+  //             );
+  //           })
+  //           .catch((err) => {
+  //             console.error("Insights error:", err);
+  //           });
+
+  //         promises.push(insightsPromise);
+  //       }
+
+  //       // Charts
+  //       if (featureObject["AI Flow"]["Charts"]) {
+  //         const chartsPromise = singleCell
+  //           ? Promise.resolve({
+  //             data: {
+  //               chart_types: [],
+  //               chart_type_mappings: [],
+  //               noVisual: true,
+  //               reason: "single_cell",
+  //             },
+  //           })
+  //           : (() => {
+  //             const chartsCtrl = new AbortController();
+  //             registerController(chartsCtrl);
+
+  //             return axios.post(
+  //               `${baseURL}/getCharts`,
+  //               {
+  //                 userDetails: { adminId: decoded?.adminId },
+  //                 question: questionContent,
+  //                 assetIdArray: domoRes.assetIds || [],
+  //                 platform: domoRes.platform,
+  //                 responseData: domoRes.result,
+  //                 prompt_tokens: domoRes.prompt_tokens || 0,
+  //                 completion_tokens: domoRes.completion_tokens || 0,
+  //               },
+  //               { signal: chartsCtrl.signal }
+  //             );
+  //           })();
+
+  //         chartsPromise
+  //           .then(({ data }) => {
+  //             setMessages((prev) =>
+  //               prev.map((msg) =>
+  //                 msg.id === thinkingMsgId
+  //                   ? {
+  //                     ...msg,
+  //                     data: {
+  //                       ...msg.data,
+  //                       chart_types: data.noVisual
+  //                         ? []
+  //                         : data.chart_types || [],
+  //                       chart_type_mappings: data.noVisual
+  //                         ? []
+  //                         : data.chart_type_mappings || [],
+  //                     },
+  //                   }
+  //                   : msg
+  //               )
+  //             );
+  //           })
+  //           .catch((err) => {
+  //             console.error("Charts error:", err);
+  //           });
+
+  //         promises.push(chartsPromise);
+  //       }
+
+  //       // ✅ Wait for whichever features exist
+  //       if (promises.length > 0) {
+  //         await Promise.allSettled(promises);
+  //       }
+  //     }
+  //   } catch (err) {
+  //     // If user hit Stop, or interceptor mutated the cancel error, just exit.
+  //     if (
+  //       wasTerminatedRef.current ||
+  //       err?.name === "AbortError" ||
+  //       err?.code === "ERR_CANCELED" ||
+  //       err?.name === "CanceledError"
+  //     ) {
+  //       return;
+  //     }
+  //     console.error(err);
+  //     /* convert the placeholder into an “error” bubble carrying the Q */
+  //     setMessages((prev) =>
+  //       prev.map((msg) =>
+  //         msg.id === thinkingMsgId
+  //           ? {
+  //             role: "error",
+  //             id: thinkingMsgId,
+  //             // content:
+  //             //   err?.response?.data?.message || "Something went wrong.",
+  //             // question: questionContent,
+  //             content: "Error", // ← title text only (no 500/404 wording)
+  //             question: questionContent,           // keep if you want it hidden later
+  //             failedQuery: err?.response?.data?.query || "", // ← the SQL we’ll edit/run
+  //           }
+  //           : msg
+  //       )
+  //     );
+  //   } finally {
+  //     // deregisterController(askCtrl);
+  //     // clear any leftover controllers and the “thinking” pointer
+  //     askControllersRef.current = [];
+  //     currentThinkingIdRef.current = null;
+  //     setAiIsThinking(false);
+  //     setChartLoadingId(null);
+  //   }
+  // };
+
+  // ---------------------------------------------------------------------
+  // refreshMessageWithSQL — UPDATED with empty-data + single-cell guards
+  // ---------------------------------------------------------------------
+
+  /* ---------------------------------------------------------------
+   sendMessage — UPDATED to handle new messages and refresh existing ones
+   --------------------------------------------------------------- */
+  const sendMessage = async (e, query = false, title = "", messageIdToRefresh = null) => {
     e.preventDefault();
-    const q = (title || query || "").trim();
-    if (!q) return;
+
+    const q = (title || (typeof query === "string" ? query : "") || "").trim();
+    const isDirectSQL = typeof query === "object" && typeof query.sql === "string";
+    if (!q && !isDirectSQL) return;
 
     setHasAskedQuestion(true);
-    const questionContent = q;
+
+    // --- NEW LOGIC: Determine the question text and how to update the UI ---
+
+    // 1. Determine the question text we need to preserve or create.
+    let questionForDisplay;
+    if (messageIdToRefresh) {
+      // When refreshing, find the original question from the message being replaced.
+      const target = messages.find((m) => m.id === messageIdToRefresh);
+      questionForDisplay = target?.data?.question || target?.question || "";
+    } else {
+      // For new messages, use the query text or a default like "Edited SQL".
+      questionForDisplay = isDirectSQL ? "Edited SQL" : q;
+    }
 
     // helpers (scoped here so it's self-contained)
     const isEmptyResult = (domoResult) => {
@@ -1005,22 +1269,34 @@ const ViewDashboard = () => {
       );
     };
 
-    /* ❶ add user + placeholder bubbles */
-    // const userMsgId = `user-${Date.now()}`;
-    // const thinkingMsgId = `ai-${Date.now()}`;
-    const userMsgId = `user-${Date.now()}`;
-    const thinkingMsgId = `ai-${Date.now()}`;
-    // currentThinkingIdRef.current = thinkingMsgId;
-    // setWasTerminated(false);
-
+    /* ❶ Intelligent UI update: Refresh existing bubble OR add new ones */
+    const thinkingMsgId = messageIdToRefresh || `ai-${Date.now()}`;
     currentThinkingIdRef.current = thinkingMsgId;
     wasTerminatedRef.current = false;
-    setMessages((prev) => [
-      ...prev,
-      { role: "user", id: userMsgId, content: questionContent },
-      { role: "ai", id: thinkingMsgId, content: "AI is thinking..." },
-    ]);
-    // setInputValue("");
+
+    if (messageIdToRefresh) {
+      // REFRESH case: Find the error bubble and transform it into a loading state.
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageIdToRefresh
+            ? {
+              ...m, // Keep the ID and other base properties
+              role: "ai", // Change role from 'error' back to 'ai'
+              content: "AI is thinking...",
+              data: null, // Clear out old error-specific fields
+            }
+            : m
+        )
+      );
+    } else {
+      // NEW question case: Add new user and AI bubbles (original behavior).
+      const userMsgId = `user-${Date.now()}`;
+      setMessages((prev) => [
+        ...prev,
+        { role: "user", id: userMsgId, content: questionForDisplay },
+        { role: "ai", id: thinkingMsgId, content: "AI is thinking..." },
+      ]);
+    }
     setAiIsThinking(true);
 
     try {
@@ -1035,16 +1311,12 @@ const ViewDashboard = () => {
         userDetails: { adminId: decoded?.adminId },
         dashboardId: id,
       };
-      if (typeof query === "string" && query.trim() !== "") {
-        payload.question = query; // edited-run / retry SQL
+      if (isDirectSQL) {
+        payload.queryInput = query.sql; // ← run SQL directly
       } else {
-        payload.question = questionContent; // natural language
+        payload.question = questionForDisplay; // ← natural language flow
       }
       console.log("Sending to /" + endpoint, payload);
-      // const { data: domoRes } = await axios.post(
-      //   `${baseURL}/${endpoint}`,
-      //   payload
-      // );
 
       const askCtrl = new AbortController();
       registerController(askCtrl);
@@ -1066,8 +1338,7 @@ const ViewDashboard = () => {
               data: {
                 domoResult: domoRes.result,
                 query: domoRes.query,
-                question: questionContent,
-                // ★ NEW: always overwrite empty-state flags
+                question: questionForDisplay, // Use the correctly determined question text
                 noData: Boolean(domoRes.noData),
                 backendReason: domoRes.messageKey || null,
               },
@@ -1102,16 +1373,7 @@ const ViewDashboard = () => {
         return; // ← do not proceed to insights/charts
       }
 
-      /* Fire INSIGHTS always; CHARTS only if not single-cell */
-      // const insightsPromise = axios.post(`${baseURL}/getInsights`, {
-      // userDetails: { adminId: decoded?.adminId },
-      // dashboardId: id,
-      // question: questionContent,
-      // responseData: domoRes.domoResult,
-      // prompt_tokens: domoRes.prompt_tokens || 0,
-      // completion_tokens: domoRes.completion_tokens || 0
-      // });
-
+      /* Fire INSIGHTS and/or CHARTS */
       if (featureObject["AI Flow"]) {
         const promises = [];
 
@@ -1126,7 +1388,7 @@ const ViewDashboard = () => {
               {
                 userDetails: { adminId: decoded?.adminId },
                 assetIdArray: domoRes.assetIds || [],
-                question: questionContent,
+                question: questionForDisplay, // Use the correctly determined question text
                 responseData: domoRes.result,
                 platform: domoRes.platform,
                 prompt_tokens: domoRes.prompt_tokens || 0,
@@ -1176,7 +1438,7 @@ const ViewDashboard = () => {
                 `${baseURL}/getCharts`,
                 {
                   userDetails: { adminId: decoded?.adminId },
-                  question: questionContent,
+                  question: questionForDisplay, // Use the correctly determined question text
                   assetIdArray: domoRes.assetIds || [],
                   platform: domoRes.platform,
                   responseData: domoRes.result,
@@ -1215,13 +1477,11 @@ const ViewDashboard = () => {
           promises.push(chartsPromise);
         }
 
-        // ✅ Wait for whichever features exist
         if (promises.length > 0) {
           await Promise.allSettled(promises);
         }
       }
     } catch (err) {
-      // If user hit Stop, or interceptor mutated the cancel error, just exit.
       if (
         wasTerminatedRef.current ||
         err?.name === "AbortError" ||
@@ -1238,16 +1498,14 @@ const ViewDashboard = () => {
             ? {
               role: "error",
               id: thinkingMsgId,
-              content:
-                err?.response?.data?.message || "Something went wrong.",
-              question: questionContent,
+              content: "Error",
+              question: questionForDisplay, // Use the correctly determined question text
+              failedQuery: err?.response?.data?.query || "",
             }
             : msg
         )
       );
     } finally {
-      // deregisterController(askCtrl);
-      // clear any leftover controllers and the “thinking” pointer
       askControllersRef.current = [];
       currentThinkingIdRef.current = null;
       setAiIsThinking(false);
@@ -1255,9 +1513,7 @@ const ViewDashboard = () => {
     }
   };
 
-  // ---------------------------------------------------------------------
-  // refreshMessageWithSQL — UPDATED with empty-data + single-cell guards
-  // ---------------------------------------------------------------------
+
   const refreshMessageWithSQL = async (messageId, sql) => {
     if (!sql?.trim()) return;
 
@@ -1507,9 +1763,12 @@ const ViewDashboard = () => {
             ? {
               role: "error",
               id: messageId,
-              content:
-                err?.response?.data?.message || "Something went wrong.",
+              // content:
+              //   err?.response?.data?.message || "Something went wrong.",
+              // question: target.data?.question || "",
+              content: "Error",
               question: target.data?.question || "",
+              failedQuery: err?.response?.data?.query || "",  // <- keep failed SQL
             }
             : m
         )
@@ -1564,7 +1823,7 @@ const ViewDashboard = () => {
     }
   };
 
-   const onRefreshWithSQL = React.useCallback((messageId, sql) => {
+  const onRefreshWithSQL = React.useCallback((messageId, sql) => {
     refreshMessageWithSQL(messageId, sql);
   }, [refreshMessageWithSQL]);
 
@@ -1574,33 +1833,65 @@ const ViewDashboard = () => {
 
 
   // directly inside ViewDashboard.jsx (or pull out to ErrorBubble.jsx)
-  const ErrorBubble = ({ msg, sendMessage }) => {
+  const ErrorBubble = ({ msg, sendMessage, onRefreshWithSQL }) => {
     const [isEditing, setIsEditing] = React.useState(false);
-    const [draft, setDraft] = React.useState(msg.question);
+    // const [draft, setDraft] = React.useState(msg.question);
+    const [draft, setDraft] = React.useState(msg.failedQuery || "");
 
     /* --- helpers --- */
-    const retry = () => sendMessage({ preventDefault() { } }, msg.question); // silent “fake” event
+    // const retry = () => sendMessage({ preventDefault() { } }, msg.question); // silent “fake” event
+
+    // const retry = () => {
+    //   if ((msg.failedQuery || "").trim()) {
+    //     // run the failed SQL as-is
+    //     sendMessage({ preventDefault() { } }, { sql: msg.failedQuery });
+    //   }
+    // };
+
+    // const runEdited = () => {
+    //   if (draft.trim()) {
+    //     setIsEditing(false);
+    //     // sendMessage({ preventDefault() { } }, draft);
+    //     // execute the edited SQL directly
+    //     sendMessage({ preventDefault() { } }, { sql: draft });
+    //   }
+    // };
+
+    const retry = () => {
+      if ((msg.failedQuery || "").trim()) {
+        // Pass the message ID as the 4th argument to trigger a refresh
+        sendMessage({ preventDefault() { } }, { sql: msg.failedQuery }, "", msg.id);
+      }
+    };
 
     const runEdited = () => {
       if (draft.trim()) {
         setIsEditing(false);
-        sendMessage({ preventDefault() { } }, draft);
+        // Pass the message ID as the 4th argument to trigger a refresh
+        sendMessage({ preventDefault() { } }, { sql: draft }, "", msg.id);
       }
     };
 
     return (
       <div className="text-sm text-red-700 flex flex-col space-y-2">
         {/* line 1 – error text */}
-        <div className="flex items-start">
+        {/* <div className="flex items-start">
           <span className="mr-2">⚠️</span>
           <p>{msg.content}</p>
+        </div> */}
+        <div className="flex items-start">
+          <span className="mr-2">⚠️</span>
+          <p>Error</p>
         </div>
 
-        {/* line 2 – question + actions */}
+        {/* line 2 – failed SQL + actions */}
         <div className="flex items-center bg-red-50 rounded px-2 py-1">
           {!isEditing ? (
             <>
-              <p className="flex-1 mr-2 break-words">{msg.question}</p>
+              {/* <p className="flex-1 mr-2 break-words">{msg.question}</p> */}
+              <pre className="flex-1 mr-2 break-words text-xs whitespace-pre-wrap font-mono">
+                {msg.failedQuery || ""}
+              </pre>
 
               {/* retry */}
               <button
