@@ -183,7 +183,6 @@ const StripedDataGrid = styled(DataGrid)(({ theme }) => ({
 
 function VisualizationComponent({
     data,
-    sendMessage,
     messageIndex,
     chartsLoading,
     // onHistoryAdd,
@@ -2292,8 +2291,6 @@ function VisualizationComponent({
                                         if (editedQuery.trim()) {
                                             setIsEditing(false);
                                             setIsOpen(false);
-                                            //    sendMessage?.(messageIndex, editedQuery);
-                                            // sendMessage(e, editedQuery);
                                             onRefreshWithSQL?.(messageId, editedQuery); // ✅ refresh same bubble
                                         }
                                     }}

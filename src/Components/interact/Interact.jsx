@@ -140,13 +140,16 @@ const ErrorBubble = ({ msg, sendMessage }) => {
     <div className="text-sm text-red-700 flex flex-col space-y-2">
       <div className="flex items-start">
         <span className="mr-1.5">⚠️</span>
-        <p className="leading-snug">Error executing query.</p>
+        <p className="leading-snug">Error: </p>
       </div>
 
       {/* We will now use a conditional to render two different layouts */}
       {!isEditing ? (
         // This is the original, working layout for the non-editing state
-        <div className="flex items-start bg-red-50 rounded px-3 py-2 w-full">
+        <div className="flex flex-col items-start bg-red-50 rounded px-3 py-2 w-full">
+          <pre className="flex-1 whitespace-pre-wrap break-words mr-3 font-mono text-xs">
+            {msg.errorMsg}
+          </pre>
           <pre className="flex-1 whitespace-pre-wrap break-words mr-3 font-mono text-xs">
             {msg.failedQuery || "No query available to edit."}
           </pre>
@@ -338,35 +341,30 @@ const Interact = () => {
   //   console.log("Cleared thinking state in UI.");
   //   currentThinkingIdRef.current = null;
   // };
-const handleStopThinking = () => {
-  console.log("Stopping current response...");
-  const eventSource = askControllersRef.current;
-  setIsLoadingResponse(false);
-  setChartLoadingId(null);
+  const handleStopThinking = () => {
+    
+    const eventSource = askControllersRef.current;
+    setIsLoadingResponse(false);
+    setChartLoadingId(null);
 
-  const thinkingId = currentThinkingIdRef.current;
-  console.log("Current thinking ID:", thinkingId);
-  if (!thinkingId) return;
+    const thinkingId = currentThinkingIdRef.current;
+    
+    if (!thinkingId) return;
 
-  console.log("Clearing thinking state for:", thinkingId);
-  setChatMessages((prev) =>
-    prev.map((m) =>
-      m.id === thinkingId
-        ? { ...m, thinking: false, text: "⏹ Stopped" }
-        : m
-    )
-  );
-  console.log("Cleared thinking state in UI.");
-  currentThinkingIdRef.current = null;
-  if (eventSource) {
-    eventSource.onmessage = null;
-    eventSource.onerror = null;
-    eventSource.close();
-  }
-
-  console.log("Cleared all controllers safely.");
-  
-};
+    
+    setChatMessages((prev) =>
+      prev.map((m) =>
+        m.id === thinkingId ? { ...m, thinking: false, text: "⏹ Stopped" } : m
+      )
+    );
+    
+    currentThinkingIdRef.current = null;
+    if (eventSource) {
+      eventSource.onmessage = null;
+      eventSource.onerror = null;
+      eventSource.close();
+    }
+  };
 
   /* ───── Sticky horizontal scrollbar refs for modal ───── */
   const tableScrollRef = useRef(null); // real scroll container around table
@@ -704,7 +702,7 @@ const handleStopThinking = () => {
     }
 
     // registerController(askCtrl);
-    
+
     try {
       // const { data: ask } = await axios.post(endpoint, payload, { signal: askCtrl.signal });
       const sseUrl = `${endpoint}?payload=${JSON.stringify(
@@ -725,21 +723,21 @@ const handleStopThinking = () => {
           throw new Error(parsed.error);
         }
         setChatMessages((prev) =>
-        prev.map((m) =>
-          m.id === thinkingId
-            ? {
-                ...m,
-                thinking: false,
-                text: "", // Clear text to allow VisualizationComponent to render
-                data: {
-                  domoResult: tableData,
-                  query: parsed.query || (isDirectSQL ? query.sql : ""),
-                  question: questionForDisplay,
-                },
-              }
-            : m
-        )
-      );
+          prev.map((m) =>
+            m.id === thinkingId
+              ? {
+                  ...m,
+                  thinking: false,
+                  text: "", // Clear text to allow VisualizationComponent to render
+                  data: {
+                    domoResult: tableData,
+                    query: parsed.query || (isDirectSQL ? query.sql : ""),
+                    question: questionForDisplay,
+                  },
+                }
+              : m
+          )
+        );
         if (featureObject["AI Flow"]) {
           const promises = [];
           if (featureObject["AI Flow"]["Insights"]) {
@@ -770,13 +768,13 @@ const handleStopThinking = () => {
             // swap spinner → base data (and mark this bubble as loading charts)
             setChartLoadingId(thinkingId);
             // fire insights + charts in parallel (leave as you already had)
-            console.log("Fetching charts for:", { questionForDisplay, tableData });
             const chartsP = axios.post(`${baseURL}/getCharts`, {
               question: questionForDisplay,
               responseData: tableData,
               assetId: selectedAsset.value,
               platform: selectedPlatform.value,
             });
+            promises.push(chartsP);
             chartsP
               .then(({ data }) => {
                 setChatMessages((prev) =>
@@ -799,8 +797,10 @@ const handleStopThinking = () => {
           if (promises.length > 0) {
             await Promise.allSettled(promises);
           }
-          setChartLoadingId(null);
         }
+        setChartLoadingId(null);
+        setIsLoadingResponse(false);
+        currentThinkingIdRef.current = null;
       });
       eventSource.addEventListener("progress", async function (event) {
         console.log("Custom event received:", event.data); // "{message: 'Hello!'}"
@@ -822,27 +822,27 @@ const handleStopThinking = () => {
       });
       eventSource.onerror = (err) => {
         console.error("SSE connection error:", err);
+        const actualErrorData = JSON.parse(err?.data);
         setChatMessages((prev) =>
           prev.map((m) =>
             m.id === thinkingId
               ? {
                   ...m,
                   thinking: false,
+                  data: null,
                   type: "error",
-                  errorMsg: "Connection lost or failed to stream response.",
+                  errorMsg:  actualErrorData
+                    ? actualErrorData.message
+                    : "Connection lost or failed to stream response.",
                   question: questionForDisplay,
+                  failedQuery: payload.queryInput || actualErrorData.query || "",
                 }
               : m
-           )
+          )
         );
         eventSource.close();
         setIsLoadingResponse(false);
       };
-
-      // if (ask.error && /dataset is too large/i.test(ask.error)) {
-      //     throw new Error(ask.error);
-      // }
-
     } catch (err) {
       console.error(err);
       setChatMessages((prev) =>
@@ -861,13 +861,7 @@ const handleStopThinking = () => {
             : m
         )
       );
-    } 
-    // finally {
-    //   console.log("Finalizing response handling.");
-    //   setIsLoadingResponse(false);
-    //   setChartLoadingId(null);
-    //   currentThinkingIdRef.current = null;
-    // }
+    }
   };
 
   const refreshMessageWithSQL = async (messageId, sql) => {
@@ -913,15 +907,8 @@ const handleStopThinking = () => {
         m.id === messageId
           ? {
               ...m,
-              thinking: false,
-              data: {
-                ...m.data,
-                domoResult: null,
-                insights: [],
-                chart_types: [],
-                chart_type_mappings: [],
-                question: questionLabel,
-              },
+              thinking: true,
+              data: null,
             }
           : m
       )
@@ -944,124 +931,171 @@ const handleStopThinking = () => {
     };
 
     try {
-      const { data: ask } = await axios.post(endpoint, payload);
-      const tableData = ask.result?.columns
-        ? ask.result
-        : toDomoResult(ask.results);
+      const sseUrl = `${endpoint}?payload=${JSON.stringify(
+        payload
+      )}&token=${token}`;
+      const eventSource = new EventSource(sseUrl);
 
-      // update base data for THIS bubble
-      setChatMessages((prev) =>
-        prev.map((m) =>
-          m.id === messageId
-            ? {
-                ...m,
-                data: {
-                  ...m.data,
-                  domoResult: tableData,
-                  query: ask.query || sql,
-                  question: questionLabel,
-                },
-              }
-            : m
-        )
-      );
-
-      // guards
-      const empty = isEmptyResult(tableData);
-      const singleCell = !empty && isSingleCell(tableData);
-
-      if (empty) {
+      // askControllersRef.current = eventSource; // overwrite with EventSource for aborting
+      let aiResponseText = "";
+      eventSource.addEventListener("done", async function (event) {
+        eventSource.close();
+        const parsed = JSON.parse(event.data);
+        console.log("SSE done event:", parsed);
+        let tableData = parsed.result?.columns
+          ? parsed.result
+          : toDomoResult(parsed.results);
+        if (parsed.error && /dataset is too large/i.test(parsed.error)) {
+          throw new Error(parsed.error);
+        }
         setChatMessages((prev) =>
           prev.map((m) =>
             m.id === messageId
               ? {
                   ...m,
+                  thinking: false,
+                  text: "", // Clear text to allow VisualizationComponent to render
                   data: {
-                    ...m.data,
-                    insights: [],
-                    chart_types: [],
-                    chart_type_mappings: [],
+                    domoResult: tableData,
+                    query: parsed.query || sql,
+                    question: questionLabel,
                   },
                 }
               : m
           )
         );
-        setChartLoadingId(null);
-        return;
-      }
 
-      if (featureObject["AI Flow"]) {
-        const promises = [];
-        if (featureObject["AI Flow"]["Insights"]) {
-          // insights always
-          const insightsP = axios.post(`${baseURL}/v1/ai/api/getInsights`, {
-            question: questionLabel,
-            responseData: tableData,
-            assetId: selectedAsset.value,
-            platform: selectedPlatform.value,
-          });
+        const empty = isEmptyResult(tableData);
+        const singleCell = !empty && isSingleCell(tableData);
 
-          promises.push(insightsP);
-          insightsP
-            .then(({ data }) => {
-              setChatMessages((prev) =>
-                prev.map((m) =>
-                  m.id === messageId
-                    ? {
-                        ...m,
-                        data: { ...m.data, insights: data.insights || [] },
-                      }
-                    : m
-                )
-              );
-            })
-            .catch(() => {});
+        if (empty) {
+          setChatMessages((prev) =>
+            prev.map((m) =>
+              m.id === messageId
+                ? {
+                    ...m,
+                    data: {
+                      ...m.data,
+                      insights: [],
+                      chart_types: [],
+                      chart_type_mappings: [],
+                    },
+                  }
+                : m
+            )
+          );
+          setChartLoadingId(null);
+          return;
         }
 
-        if (featureObject["AI Flow"]["Charts"]) {
-          // charts only if not single-cell
-          const chartsP = singleCell
-            ? Promise.resolve({
-                data: {
-                  chart_types: [],
-                  chart_type_mappings: [],
-                  noVisual: true,
-                },
+        if (featureObject["AI Flow"]) {
+          const promises = [];
+          if (featureObject["AI Flow"]["Insights"]) {
+            const insightsP = axios.post(`${baseURL}/v1/ai/api/getInsights`, {
+              question: questionLabel,
+              responseData: tableData,
+              assetId: selectedAsset.value,
+              platform: selectedPlatform.value,
+            });
+            promises.push(insightsP);
+            insightsP
+              .then(({ data }) => {
+                setChatMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === messageId
+                      ? {
+                          ...m,
+                          data: { ...m.data, insights: data.insights || [] },
+                        }
+                      : m
+                  )
+                );
               })
-            : axios.post(`${baseURL}/getCharts`, {
-                question: questionLabel,
-                responseData: tableData,
-                assetId: selectedAsset.value,
-                platform: selectedPlatform.value,
-              });
-          promises.push(chartsP);
-          chartsP
-            .then(({ data }) => {
-              setChatMessages((prev) =>
-                prev.map((m) =>
-                  m.id === messageId
-                    ? {
-                        ...m,
-                        data: {
-                          ...m.data,
-                          chart_types: data.noVisual
-                            ? []
-                            : data.chart_types || [],
-                          chart_type_mappings: data.noVisual
-                            ? []
-                            : data.chart_type_mappings || [],
-                        },
-                      }
-                    : m
-                )
-              );
-            })
-            .catch(() => {});
+              .catch(() => {});
+          }
+          if (featureObject["AI Flow"]["Charts"]) {
+            // swap spinner → base data (and mark this bubble as loading charts)
+            setChartLoadingId(messageId);
+            // fire insights + charts in parallel (leave as you already had)
+            const chartsP = singleCell
+              ? Promise.resolve({
+                  data: {
+                    chart_types: [],
+                    chart_type_mappings: [],
+                    noVisual: true,
+                  },
+                })
+              : axios.post(`${baseURL}/getCharts`, {
+                  question: questionLabel,
+                  responseData: tableData,
+                  assetId: selectedAsset.value,
+                  platform: selectedPlatform.value,
+                });
+            promises.push(chartsP);
+            chartsP
+              .then(({ data }) => {
+                setChatMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === messageId
+                      ? {
+                          ...m,
+                          data: {
+                            ...m.data,
+                            chart_types: data.chart_types || [],
+                            chart_type_mappings: data.chart_type_mappings || [],
+                          },
+                        }
+                      : m
+                  )
+                );
+              })
+              .catch(() => {});
+          }
+          if (promises.length > 0) {
+            await Promise.allSettled(promises);
+          }
         }
-        if (promises.length) {
-          await Promise.allSettled(promises);
+        setChartLoadingId(null);
+        setIsLoadingResponse(false);
+        currentThinkingIdRef.current = null;
+      });
+      eventSource.addEventListener("progress", async function (event) {
+        if (!event.data) return;
+        const parsed = JSON.parse(event.data);
+        try {
+          // ⏳ partial streaming text
+          aiResponseText = parsed.message;
+          setChatMessages((prev) =>
+            prev.map((m) =>
+              m.id === messageId ? { ...m, text: aiResponseText } : m
+            )
+          );
+        } catch (err) {
+          console.error("SSE parse error:", err);
         }
-      }
+      });
+      eventSource.onerror = (err) => {
+        const actualErrorData = JSON.parse(err?.data);  
+        setChatMessages((prev) =>
+          prev.map((m) => {
+            return m.id === messageId
+              ? {
+                  ...m,
+                  data: null,
+                  thinking: false,
+                  type: "error",
+                  errorMsg: actualErrorData
+                    ? actualErrorData.message
+                    : "Connection lost or failed to stream response.",
+                  question: questionLabel,
+                  failedQuery: payload.queryInput || actualErrorData.query || "",
+                }
+              : m;
+          })
+        );
+        eventSource.close();
+        setIsLoadingResponse(false);
+      };
     } catch (err) {
       console.error(err);
       setChatMessages((prev) =>
@@ -1076,9 +1110,6 @@ const handleStopThinking = () => {
             : m
         )
       );
-    } finally {
-      setChartLoadingId(null);
-      fetchRecommendedQuestions();
     }
   };
 
@@ -1430,7 +1461,6 @@ const handleStopThinking = () => {
                 } else {
                   widthClasses = "max-w-[90%]";
                 }
-
                 return (
                   // <div
                   //     key={msg.id}
@@ -1474,7 +1504,6 @@ const handleStopThinking = () => {
                           data={msg.data}
                           messageIndex={idx}
                           messageId={msg.id} // ← needed for Edit Query
-                          sendMessage={sendMessage}
                           chartsLoading={chartLoadingId === msg.id} // per-bubble spinner
                           onRefreshWithSQL={refreshMessageWithSQL}
                           // onHistoryAdd={addHistoryItem}
@@ -1498,7 +1527,7 @@ const handleStopThinking = () => {
                         <div className="space-y-2 text-gray-700">
                           <div className="space-y-2 text-gray-700">
                             <div className="flex items-center gap-2">
-                              <span className="text-blue-500 font-semibold bg-gradient-to-r from-blue-400 via-blue-200 to-blue-400 bg-[length:200%_auto] animate-[shine_2s_linear_infinite]">
+                              <span className="text-blue-500 font-semibold animate-pulse">
                                 {msg.text}
                               </span>
                             </div>
