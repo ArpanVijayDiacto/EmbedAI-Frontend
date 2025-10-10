@@ -42,6 +42,7 @@ const ManageGroups = () => {
   const [isDynamicGroup, setIsDynamicGroup] = useState(false);
   const [isClosedGroup, setIsClosedGroup] = useState(false);
   const [users, setUsers] = useState([]);
+  const [groupsLoading, setGroupsLoading] = useState(true);
   const [formError, setFormError] = useState({});
   const [groups, setGroups] = useState([]);
   const [deleteModalShow, setDeleteModalShow] = useState(false);
@@ -164,16 +165,22 @@ const ManageGroups = () => {
 
 
   const getAllGroups = () => {
+    // axios.get(baseURL + `/getAllGroupsByOrgId`).then((response) => {
+    //   setGroups(response.data.groups);
+    //   setFilteredGroup([...groups]);
+    //   const groupOptions = response.data?.groups.map((group) => ({
+    setGroupsLoading(true);
     axios.get(baseURL + `/getAllGroupsByOrgId`).then((response) => {
-      setGroups(response.data.groups);
-      setFilteredGroup([...groups]);
-      const groupOptions = response.data?.groups.map((group) => ({
+      const resGroups = response.data.groups || [];
+      setGroups(resGroups);
+      setFilteredGroup(resGroups);
+      const groupOptions = resGroups.map((group) => ({
         value: group.id,
         label: group.name,
       }));
       setGroupList(groupOptions);
       //console.log(response.data.groups);
-    });
+    }).finally(() => setGroupsLoading(false));
   };
 
   const handleGroupDataChange = (e) => {
@@ -513,6 +520,7 @@ const ManageGroups = () => {
         <StyledDataGrid
           rows={rows}
           columns={columns}
+          loading={groupsLoading}
           rowHeight={45}
           columnHeaderHeight={50}
           initialState={{
