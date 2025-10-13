@@ -52,6 +52,7 @@ const ResetPassword = () => {
     };
 
     const handleResetPassFormChange = (e) => {
+        setFormError({});
         setResetPassData({ ...resetPassData, [e.target.name]: e.target.value });
     };
 
@@ -176,8 +177,7 @@ const ResetPassword = () => {
                         }, 1000);
                     }
                 }).catch(error => {
-                    // console.log(error)
-                    setShowError(error.response.data)
+                    setFormError({ otp: error?.response?.data?.message });
                 })
         } else {
             const err = {};
