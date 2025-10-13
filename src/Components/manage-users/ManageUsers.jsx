@@ -37,6 +37,7 @@ const ManageUsers = () => {
   const [superAdmin, setSuperAdmin] = useState({});
   const navigate = useNavigate();
   const [users, setUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(true);
   const [filteredUsers, setFilteredUsers] = useState([]);
   const [userList, setUserList] = useState([]);
   const [selectedUser, setSelectedUser] = useState({
@@ -146,69 +147,6 @@ const ManageUsers = () => {
     setLocation("");
     setFormError({});
   };
-
-  // const handleSaveInfo = (e) => {
-  //   e.preventDefault();
-
-  //   if (firstName && lastName && email && role && jobTitle) {
-  //     setLoading(true);
-  //     axios
-  //       .post(`${baseURL}/registerUsers`, {
-  //         firstName: firstName,
-  //         lastName: lastName,
-  //         workEmail: email,
-  //         jobTitle: jobTitle,
-  //         phone: phone ? phone : null,
-  //         role: role,
-  //         department: department ? department : null,
-  //         location: location ? location : null,
-  //       })
-  //       .then(function (response) {
-  //         if (response.data.message === "User already registered!") {
-  //           toast.error("User with the same Email already exists.");
-  //           setLoading(false);
-  //         } else {
-  //           const insertId = response.data.insertId;
-  //           axios
-  //             .post(`${baseURL}/logAdminEvent`, {
-  //               eventType: "user created",
-  //               info: `userName = ${firstName + " " + lastName}`,
-  //             })
-  //             .then((res) => {});
-  //           getAllUsers();
-  //           setLoading(false);
-  //           handleCloseAddUser();
-  //           toast.success("User Added Successfully");
-  //         }
-  //       })
-  //       .catch(function (error) {
-  //         // console.log(error);
-  //         toast.error("Something went wrong, try again later");
-  //       });
-  //   } else {
-  //     const err = {};
-  //     if (!firstName) {
-  //       err.firstName = "First Name is mandatory";
-  //     }
-  //     if (!lastName) {
-  //       err.lastName = "Last Name is mandatory";
-  //     }
-  //     if (!email) {
-  //       err.email = "Email is mandatory";
-  //     }
-  //     if (!role) {
-  //       err.role = "Role is mandatory";
-  //     }
-  //     if (!jobTitle) {
-  //       err.jobTitle = "Job Title is mandatory";
-  //     }
-  //     setFormError(err);
-  //   }
-  // };
-
-  // ---------- Add User States End
-
-  // ---------- Bulk Import Modal Start
 
   const handleSaveInfo = (e) => {
     e.preventDefault();
@@ -328,62 +266,6 @@ const ManageUsers = () => {
     });
   };
 
-  // const handleBulkImport = () => {
-  //   setFormError({});
-  //   if (importedData.length) {
-  //     // Get Array of obj properties
-  //     const objProperties = importedData.map((obj) =>
-  //       Object.getOwnPropertyNames(obj)
-  //     );
-  //     const nullColumns = objProperties.map((x) =>
-  //       requiredFields.filter((keys) => !x.includes(keys))
-  //     );
-
-  //     const result = nullColumns.reduce(
-  //       (accumulator, value) => accumulator.concat(value),
-  //       []
-  //     );
-  //     setMissingColumns(result);
-
-  //     if (!result.length) {
-  //       const formData = new FormData();
-  //       formData.append("excel", excel);
-  //       axios.post(baseURL + "/uploadUsersFile", formData, {})
-  //         .then((res) => {
-  //           const usersCreated = res.data.successCount;
-  //           axios.post(`${baseURL}/logAdminEvent`, {
-  //             eventType: "bulk users created",
-  //             info: `users created = ${usersCreated}`,
-  //           })
-  //             .then(() => {
-  //               getAllUsers();
-  //               handleBulkClose();
-  //               toast.success("Data imported successfully");
-  //             })
-  //             .catch(() => {
-  //               toast.error("Something went wrong. Please try again");
-  //             });
-  //         })
-  //         .catch(() => {
-  //           toast.error("Something went wrong. Please try again");
-  //         });
-  //     } else {
-  //       const err = {};
-  //       err.InvalidData = "Invalid Data";
-  //       setFormError(err);
-  //       toast.error("Invalid data. Please check your file and try again");
-  //     }
-  //   } else {
-  //     const err = {};
-  //     err.FileNotFound = "Please select a file.";
-  //     setFormError(err);
-  //     // toast.error("Please select a file");
-  //   }
-  // };
-
-  // ---------- Bulk Import Modal End
-
-  // ----------Delete Row Start
 
   const handleBulkImport = () => {
     setFormError({});
@@ -451,30 +333,7 @@ const ManageUsers = () => {
   const [deleteModalShow, setDeleteModalShow] = useState(false);
   const [deleteUserObj, setDeleteUserObj] = useState([]);
 
-  // function deleteUsers() {
-  //   const deletePromises = deleteUserObj.map(userObject =>
-  //     axios.delete(`${baseURL}/deleteUser/${userObject.id}/${userObject.role}`)
-  //       .then(() =>
-  //         axios.post(`${baseURL}/logAdminEvent`, {
-  //           eventType: "user deleted",
-  //           info: `userName = ${userObject.first_name} ${userObject.last_name}`,
-  //         })
-  //       )
-  //   );
 
-  //   Promise.all(deletePromises)
-  //     .then(() => {
-  //       getAllUsers();
-  //       setFormError({});
-  //       setDeleteModalShow(false);
-  //       setDeleteUserObj([]);
-  //       setSelectedRows([]);
-  //     })
-  //     .catch(function (error) {
-  //       console.log(error);
-  //       // Handle error (e.g., show error message to user)
-  //     });
-  // }
 
   function deleteUsers() {
     const deletePromises = deleteUserObj.map((userObject) =>
@@ -542,7 +401,9 @@ const ManageUsers = () => {
   }, [debouncedSearchText, users]);
 
   function getAllUsers() {
+    setUsersLoading(true);
     axios
+
       .get(`${baseURL}/getAllUsersByOrgId`)
       .then(function (response) {
         const loggedInUserRemoved = response.data.users.filter(
@@ -558,6 +419,9 @@ const ManageUsers = () => {
       })
       .catch(function (error) {
         // console.log(error);
+      })
+      .finally(() => {
+        setUsersLoading(false);
       });
   }
 
@@ -690,7 +554,7 @@ const ManageUsers = () => {
       setUserAIStatus((prev) => ({ ...prev, [userId]: !isEnabled }));
       toast.error(
         err?.response?.data?.message ||
-          "Failed to update AI status. Please try again."
+        "Failed to update AI status. Please try again."
       );
       console.error("toggle-ai error:", err);
     }
@@ -754,6 +618,7 @@ const ManageUsers = () => {
         <StyledDataGrid
           rows={rows}
           columns={columns}
+          loading={usersLoading}
           rowHeight={45}
           columnHeaderHeight={50}
           initialState={{
