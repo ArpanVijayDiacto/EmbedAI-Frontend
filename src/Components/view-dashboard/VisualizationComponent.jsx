@@ -102,22 +102,58 @@ function abbreviateRaw(value, decimals = 2) {
 
 
 /* prefix $ / suffix % and use the same 2‑decimals rule everywhere */
-function formatValue(value, fmt, abbreviate = true, decimals = 2) {
+// function formatValue(value, fmt, abbreviate = true, decimals = 2) {
+//     if (value === null || value === undefined || value === "") return "";
+//     const num = Number(value);
+//     const opts = { minimumFractionDigits: 0, maximumFractionDigits: decimals };
+
+//     const n = abbreviate
+//         ? abbreviateRaw(num, decimals)
+//         : num.toLocaleString('en-US', opts); // <-- cap decimals even when not abbreviated
+
+//     if (fmt === "$" || fmt?.toLowerCase() === "currency") return `$ ${n}`;
+//     if (fmt === "%" || fmt?.toLowerCase() === "percent") {
+//         const pct = Math.abs(num) <= 1 ? num * 100 : num; // 0–1 → scale to %
+//         return `${pct.toLocaleString('en-US', opts)}%`;
+//     }
+//     return n; // number
+// }
+
+// keep signature but add optional colMeta at the end
+function formatValue(value, fmt, abbreviate = true, decimals = 2, colMeta = null) {
     if (value === null || value === undefined || value === "") return "";
     const num = Number(value);
     const opts = { minimumFractionDigits: 0, maximumFractionDigits: decimals };
 
     const n = abbreviate
         ? abbreviateRaw(num, decimals)
-        : num.toLocaleString('en-US', opts); // <-- cap decimals even when not abbreviated
+        : num.toLocaleString('en-IN', opts);
 
-    if (fmt === "$" || fmt?.toLowerCase() === "currency") return `$ ${n}`;
-    if (fmt === "%" || fmt?.toLowerCase() === "percent") {
-        const pct = Math.abs(num) <= 1 ? num * 100 : num; // 0–1 → scale to %
-        return `${pct.toLocaleString('en-US', opts)}%`;
+    // currency-aware branch
+    if (fmt === "$" || fmt?.toLowerCase() === "currency") {
+        // Prefer code -> Intl
+        if (colMeta?.currencyCode) {
+            try {
+                return new Intl.NumberFormat("en-IN", {
+                    style: "currency",
+                    currency: colMeta.currencyCode,
+                    minimumFractionDigits: decimals,
+                    maximumFractionDigits: decimals
+                }).format(num);
+            } catch {/* fall through */ }
+        }
+        if (colMeta?.currencySymbol) return `${colMeta.currencySymbol}\u00A0${n}`;
+        return `$ ${n}`;
     }
-    return n; // number
+
+    if (fmt === "%" || fmt?.toLowerCase() === "percent") {
+        const pct = Math.abs(num) <= 1 ? num * 100 : num;
+        return `${pct.toLocaleString('en-IN', opts)}%`;
+    }
+
+    return n;
 }
+
 
 /* ------------------------------------------------------------------ */
 /*                tiny loader (charts / insights)                     */
@@ -285,6 +321,12 @@ function VisualizationComponent({
             setResults([]);
         }
 
+        // const chartMoneyMeta = useMemo(
+        //     () => domoResult?.columns?.find(c => c.semanticType === "money" || c.format === "$") || null,
+        //     [domoResult?.columns]
+        // );
+
+      
 
         const insightArr = Array.isArray(insights)
             ? insights
@@ -377,21 +419,14 @@ function VisualizationComponent({
     }
 
     // ---- currency-aware formatter for the TABLE (no $ fallback) ----
+    // ---- currency-aware formatter for the TABLE (robust, INR-first) ----
     function formatMoneyCell(value, colMeta) {
         if (value === null || value === undefined || value === "") return "";
         const num = Number(value);
         const precision =
             typeof colMeta?.precision === "number" ? colMeta.precision : 2;
 
-        // strongest: explicit symbol from BE
-        if (colMeta?.currencySymbol) {
-            return `${colMeta.currencySymbol} ${num.toLocaleString("en-IN", {
-                minimumFractionDigits: precision,
-                maximumFractionDigits: precision
-            })}`;
-        }
-
-        // next: use currency code with Intl
+        // 1) Best: use currency code -> Intl decides the correct symbol (₹ for INR)
         if (colMeta?.currencyCode) {
             try {
                 return new Intl.NumberFormat("en-IN", {
@@ -401,16 +436,26 @@ function VisualizationComponent({
                     maximumFractionDigits: precision
                 }).format(num);
             } catch {
-                /* ignore and fall through */
+                // fall through
             }
         }
 
-        // last resort: just a number (NO $)
-        return num.toLocaleString("en-IN", {
+        // 2) Next: explicit symbol (insert NBSP to avoid line breaks/glitches)
+        if (colMeta?.currencySymbol) {
+            const pretty = num.toLocaleString("en-IN", {
+                minimumFractionDigits: precision,
+                maximumFractionDigits: precision
+            });
+            return `${colMeta.currencySymbol}\u00A0${pretty}`;
+        }
+
+        // 3) Last resort: fallback to $-prefixed number
+        return `$ ${num.toLocaleString("en-IN", {
             minimumFractionDigits: precision,
             maximumFractionDigits: precision
-        });
+        })}`;
     }
+
 
 
 
@@ -436,35 +481,108 @@ function VisualizationComponent({
      * Convert $12,345.67 (or $12345.67) to "₹ 12,345.67" using en-IN grouping.
      * Important: matches a single contiguous number after `$`, avoiding split re-matches.
      */
+    // function normalizeCurrencyInText(text, colMeta) {
+    //     const symbol = getCurrencySymbolFromMeta(colMeta);
+    //     if (!symbol || !text) return text;
+
+    //     const precision =
+    //         typeof colMeta?.precision === "number" ? colMeta.precision : 2;
+
+    //     // One money token after $, supporting either 1) comma style or 2) plain digits; optional decimal.
+    //     const moneyRegex = /\$\s*(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)/g;
+
+    //     return text.replace(moneyRegex, (_m, amt) => {
+    //         // Guard: if this chunk already has the target currency symbol nearby, skip.
+    //         // (prevents double-normalization if something upstream already changed it)
+    //         if (text.includes(symbol)) return _m;
+
+    //         const num = Number(String(amt).replace(/,/g, ""));
+    //         if (!Number.isFinite(num)) return `${symbol} ${amt}`;
+
+    //         const pretty = num.toLocaleString("en-IN", {
+    //             minimumFractionDigits: precision,
+    //             maximumFractionDigits: precision,
+    //         });
+    //         return `${symbol} ${pretty}`;
+    //     });
+    // }
+
     function normalizeCurrencyInText(text, colMeta) {
-        const symbol = getCurrencySymbolFromMeta(colMeta);
-        if (!symbol || !text) return text;
+        if (!text) return text;
 
         const precision =
             typeof colMeta?.precision === "number" ? colMeta.precision : 2;
 
-        // One money token after $, supporting either 1) comma style or 2) plain digits; optional decimal.
+        // Prefer code -> Intl, then symbol, match $123,456.78-like tokens
         const moneyRegex = /\$\s*(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)/g;
 
         return text.replace(moneyRegex, (_m, amt) => {
-            // Guard: if this chunk already has the target currency symbol nearby, skip.
-            // (prevents double-normalization if something upstream already changed it)
-            if (text.includes(symbol)) return _m;
+            const raw = String(amt).replace(/,/g, "");
+            const num = Number(raw);
+            if (!Number.isFinite(num)) return _m;
 
-            const num = Number(String(amt).replace(/,/g, ""));
-            if (!Number.isFinite(num)) return `${symbol} ${amt}`;
+            // 1) Code path
+            if (colMeta?.currencyCode) {
+                try {
+                    return new Intl.NumberFormat("en-IN", {
+                        style: "currency",
+                        currency: colMeta.currencyCode,
+                        minimumFractionDigits: precision,
+                        maximumFractionDigits: precision
+                    }).format(num);
+                } catch {
+                    /* ignore and try symbol */
+                }
+            }
 
+            // 2) Symbol path
+            if (colMeta?.currencySymbol) {
+                const pretty = num.toLocaleString("en-IN", {
+                    minimumFractionDigits: precision,
+                    maximumFractionDigits: precision
+                });
+                return `${colMeta.currencySymbol}\u00A0${pretty}`;
+            }
+
+            // 3) Fallback: keep original with Indian grouping
             const pretty = num.toLocaleString("en-IN", {
                 minimumFractionDigits: precision,
-                maximumFractionDigits: precision,
+                maximumFractionDigits: precision
             });
-            return `${symbol} ${pretty}`;
+            return `$ ${pretty}`;
         });
     }
 
 
     /* ───────────────────── field classification helpers ───────────────────── */
-    const ID_LIKE_NAME = /(^(?:id|pk|key)$|(?:^|_)(?:id|code|sku|asin|imei|msisdn|vin|iban|ifsc|account|cust|emp|txn)(?:_|$))/i;
+    // const ID_LIKE_NAME = /(^(?:id|pk|key)$|(?:^|_)(?:id|code|sku|asin|imei|msisdn|vin|iban|ifsc|account|cust|emp|txn)(?:_|$))/i;
+    // const PHONE_ZIP_NAME = /(phone|mobile|zip|postal|pincode|pin|ssn)/i;
+
+    // function isIdentifierField(fieldName, colMeta) {
+    //     const name = String(fieldName || '');
+    //     const sem = String(colMeta?.semanticType || '').toLowerCase();
+    //     const fmt = String(colMeta?.format || '').toLowerCase();
+    //     const dtype = String(colMeta?.dataType || '').toLowerCase();
+
+    //     // Strong hints from metadata
+    //     if (['id', 'identifier', 'key', 'code'].includes(sem)) return true;
+    //     if (['id', 'identifier', 'key', 'code'].includes(fmt)) return true;
+
+    //     // Strings that are actually IDs/codes should never be number-formatted
+    //     if (dtype === 'string' || dtype === 'varchar' || dtype === 'char' || dtype === 'text') {
+    //         if (ID_LIKE_NAME.test(name) || PHONE_ZIP_NAME.test(name)) return true;
+    //     }
+
+    //     // Name-based heuristics
+    //     if (ID_LIKE_NAME.test(name) || PHONE_ZIP_NAME.test(name)) return true;
+
+    //     return false;
+    // }
+
+    // much stricter: removed "account", "cust", etc.
+    const ID_LIKE_NAME =
+        /(^(?:id|pk|key)$|(?:^|_)(?:id|code|sku|asin|imei|msisdn|vin|iban|ifsc)(?:_|$))/i;
+
     const PHONE_ZIP_NAME = /(phone|mobile|zip|postal|pincode|pin|ssn)/i;
 
     function isIdentifierField(fieldName, colMeta) {
@@ -473,20 +591,24 @@ function VisualizationComponent({
         const fmt = String(colMeta?.format || '').toLowerCase();
         const dtype = String(colMeta?.dataType || '').toLowerCase();
 
+        // ⛔️ Never classify measures as IDs
+        if (sem === 'money' || fmt === '$' || sem === 'percent' || fmt === '%') return false;
+
         // Strong hints from metadata
         if (['id', 'identifier', 'key', 'code'].includes(sem)) return true;
         if (['id', 'identifier', 'key', 'code'].includes(fmt)) return true;
 
         // Strings that are actually IDs/codes should never be number-formatted
-        if (dtype === 'string' || dtype === 'varchar' || dtype === 'char' || dtype === 'text') {
+        if (['string', 'varchar', 'char', 'text'].includes(dtype)) {
             if (ID_LIKE_NAME.test(name) || PHONE_ZIP_NAME.test(name)) return true;
         }
 
-        // Name-based heuristics
+        // Name-based heuristics (stricter)
         if (ID_LIKE_NAME.test(name) || PHONE_ZIP_NAME.test(name)) return true;
 
         return false;
     }
+
 
     function isDateLikeValue(v) {
         if (v == null) return false;
@@ -556,47 +678,89 @@ function VisualizationComponent({
                 maxWidth: 400,
 
 
+                // renderCell: (params) => {
+                //     const value = params.value;
+                //     const meta = domoResult?.columns?.find((c) => c.name === params.field) || {};
+                //     const fmt = meta.format;               // "$" | "%" | "number" | etc.
+                //     const semantic = meta.semanticType;    // "money" | "percent" | "count" | ...
+
+                //     if (value === null || value === undefined || value === "") return "";
+
+                //     const fieldName = String(params.field);
+
+                //     // 1) IDs / codes / keys → show raw (no commas/decimals)
+                //     if (isIdentifierField(fieldName, meta)) {
+                //         return String(value);
+                //     }
+
+                //     // 2) date/time → show raw (or format if you want)
+                //     if (isDateTimeField(fieldName, meta, value)) {
+                //         return String(value); // or format to a preferred display
+                //     }
+
+                //     // 3) money → currency-aware
+                //     if (semantic === "money" || fmt === "$") {
+                //         return formatMoneyCell(value, meta);
+                //     }
+
+                //     // 4) percent → keep percent logic
+                //     if (semantic === "percent" || fmt === "%") {
+                //         return formatValue(Number(value), "%", /*abbrev*/ false);
+                //     }
+
+                //     // 5) true numeric measures → format nicely
+                //     if (isMeasureField(meta) && (typeof value === "number" || (typeof value === "string" && !isNaN(Number(value))))) {
+                //         const n = Number(value);
+                //         return Number.isInteger(n)
+                //             ? n.toLocaleString("en-IN")
+                //             : n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                //     }
+
+                //     // 6) everything else → show as-is
+                //     return value;
+                // }
+
                 renderCell: (params) => {
                     const value = params.value;
-                    const meta = domoResult?.columns?.find((c) => c.name === params.field) || {};
-                    const fmt = meta.format;               // "$" | "%" | "number" | etc.
-                    const semantic = meta.semanticType;    // "money" | "percent" | "count" | ...
+                    const meta = domoResult?.columns?.find(c => c.name === params.field) || {};
+                    const fmt = meta.format;
+                    const sem = meta.semanticType;
+                    const fieldName = String(params.field);
 
                     if (value === null || value === undefined || value === "") return "";
 
-                    const fieldName = String(params.field);
+                    // 1) money → currency-aware (₹ with Indian grouping)
+                    if (sem === "money" || fmt === "$") {
+                        return formatMoneyCell(value, meta); // already uses en-IN + precision
+                    }
 
-                    // 1) IDs / codes / keys → show raw (no commas/decimals)
+                    // 2) percent
+                    if (sem === "percent" || fmt === "%") {
+                        return formatValue(Number(value), "%", false);
+                    }
+
+                    // 3) identifiers (after money/percent so totals aren’t misclassified)
                     if (isIdentifierField(fieldName, meta)) {
                         return String(value);
                     }
 
-                    // 2) date/time → show raw (or format if you want)
+                    // 4) date/time
                     if (isDateTimeField(fieldName, meta, value)) {
-                        return String(value); // or format to a preferred display
+                        return String(value);
                     }
 
-                    // 3) money → currency-aware
-                    if (semantic === "money" || fmt === "$") {
-                        return formatMoneyCell(value, meta);
-                    }
-
-                    // 4) percent → keep percent logic
-                    if (semantic === "percent" || fmt === "%") {
-                        return formatValue(Number(value), "%", /*abbrev*/ false);
-                    }
-
-                    // 5) true numeric measures → format nicely
-                    if (isMeasureField(meta) && (typeof value === "number" || (typeof value === "string" && !isNaN(Number(value))))) {
+                    // 5) numeric measures
+                    if (isMeasureField(meta) && !Number.isNaN(Number(value))) {
                         const n = Number(value);
                         return Number.isInteger(n)
                             ? n.toLocaleString("en-IN")
                             : n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     }
 
-                    // 6) everything else → show as-is
+                    // 6) everything else
                     return value;
                 }
+
 
             };
         });
@@ -884,6 +1048,25 @@ function VisualizationComponent({
 
     const fontified = (obj = {}) => ({ fontSize: FONT_SIZE, ...obj });
 
+      const chartMoneyMeta = useMemo(
+            () =>
+                domoResult?.columns?.find(
+                    c => c.semanticType === "money" || c.format === "$"
+                ) || null,
+            [domoResult?.columns]
+        );
+
+        
+    // Formats for charts with currency/percent signs, using column meta when needed
+    const fmtChart = (value, fmt, {
+        abbreviate = false,          // set to true if you want K/M/B on axes
+        decimals = 2,
+        meta = chartMoneyMeta        // default to the first detected money column
+    } = {}) => {
+        const useMeta = (fmt === "$" || String(fmt).toLowerCase() === "currency") ? meta : null;
+        return formatValue(value, fmt, abbreviate, decimals, useMeta);
+    };
+
 
     /* ------------------------------------------------------------------ */
     /*  Chart-option factory – now $ / % aware                            */
@@ -968,7 +1151,8 @@ function VisualizationComponent({
                         show: true,
                         position: 'inside',          // ← Changed from 'top' to 'inside'
                         rotate: 90,                  // ← Rotate labels 90 degrees
-                        formatter: p => formatValue(p.value, raw[0].format),
+                        // formatter: p => formatValue(p.value, raw[0].format),
+                        formatter: p => fmtChart(p.value, raw[0].format),
                         color: '#000',
                         fontWeight: 'semibold',          // ← Bold text for better readability
                         fontSize: 12                 // ← Appropriate font size
@@ -988,7 +1172,8 @@ function VisualizationComponent({
                         nameLocation: 'middle',
                         nameGap: 65,
                         nameTextStyle: { fontWeight: 'bold', padding: [0, 0, 0, 20] },
-                        axisLabel: fontified({ formatter: v => formatValue(v, raw[0].format) })
+                        // axisLabel: fontified({ formatter: v => formatValue(v, raw[0].format) })
+                        axisLabel: fontified({ formatter: v => fmtChart(v, raw[0].format) })
                     }],
                     xAxis: {
                         type: 'category',
@@ -1064,7 +1249,8 @@ function VisualizationComponent({
                         nameLocation: 'middle',
                         nameGap: 45,
                         nameTextStyle: { fontWeight: 'bold', padding: [15, 0, 0, 0] },
-                        axisLabel: fontified({ formatter: v => formatValue(v, raw[0].format) })
+                        // axisLabel: fontified({ formatter: v => formatValue(v, raw[0].format) })
+                        axisLabel: fontified({ formatter: v => fmtChart(v, raw[0].format) })
                     }],
                     yAxis: {
                         type: 'category',
@@ -1104,8 +1290,9 @@ function VisualizationComponent({
                     tooltip: {
                         trigger: 'axis',
                         axisPointer: { type: 'shadow' },
-                        formatter: p =>
-                            `${p[0].marker} ${xAxis}: ${p[0].name}<br/>${yAxis}: ${formatValue(p[0].value, valueFormat, false)}`
+                        // formatter: p =>
+                        //     `${p[0].marker} ${xAxis}: ${p[0].name}<br/>${yAxis}: ${formatValue(p[0].value, valueFormat, false)}`
+                        formatter: p => `${p[0].marker} ${xAxis}: ${p[0].name}<br/>${yAxis}: ${fmtChart(p[0].value, valueFormat)}`
                     },
                     // grid: getStandardGridConfig(rotate, type),
                     grid: {
@@ -1132,7 +1319,7 @@ function VisualizationComponent({
                         nameLocation: 'middle',
                         nameGap: 65,
                         nameTextStyle: { fontWeight: 'bold', padding: [0, 0, 0, 20] },
-                        axisLabel: fontified({ formatter: v => formatValue(v, valueFormat) })
+                        axisLabel: fontified({ formatter: v => fmtChart(v, valueFormat) })
                     },
                     series: [{
                         name: yAxis,
@@ -1141,7 +1328,8 @@ function VisualizationComponent({
                         label: {
                             show: true,
                             position: 'top',
-                            formatter: p => formatValue(p.value, valueFormat)
+                            // formatter: p => formatValue(p.value, valueFormat)
+                            formatter: p => fmtChart(p.value, valueFormat)
                         },
                         colorBy: 'data'
                     }]
@@ -1167,8 +1355,9 @@ function VisualizationComponent({
                     tooltip: {
                         trigger: 'axis',
                         axisPointer: { type: 'shadow' },
-                        formatter: p =>
-                            `${p[0].marker} ${yAxis}: ${p[0].name}<br/>${xAxis}: ${formatValue(p[0].value, valueFormat, false)}`
+                        // formatter: p =>
+                        //     `${p[0].marker} ${yAxis}: ${p[0].name}<br/>${xAxis}: ${formatValue(p[0].value, valueFormat, false)}`
+                        formatter: p => `${p[0].marker} ${xAxis}: ${p[0].name}<br/>${yAxis}: ${fmtChart(p[0].value, valueFormat)}`
                     },
                     // grid: getStandardGridConfig(rotate, type),
                     grid: {
@@ -1181,7 +1370,8 @@ function VisualizationComponent({
                         nameLocation: 'middle',
                         nameGap: 45,
                         nameTextStyle: { fontWeight: 'bold', padding: [15, 0, 0, 0] },
-                        axisLabel: fontified({ formatter: v => formatValue(v, valueFormat) })
+                        // axisLabel: fontified({ formatter: v => formatValue(v, valueFormat) })
+                        axisLabel: fontified({ formatter: v => fmtChart(v, valueFormat) })
                     },
                     yAxis: {
                         type: 'category',
@@ -1205,7 +1395,8 @@ function VisualizationComponent({
                         label: {
                             show: true,
                             position: 'right',
-                            formatter: p => formatValue(p.value, valueFormat)
+                            // formatter: p => formatValue(p.value, valueFormat)
+                            formatter: p => fmtChart(p.value, valueFormat)
                         },
                         colorBy: 'data'
                     }]
@@ -1357,7 +1548,8 @@ function VisualizationComponent({
                             show: true,
                             position: 'inside',
                             rotate: 90,
-                            formatter: (p) => formatValue(p.value, yAxisFormats[useSingleAxis ? 0 : originalIdx]),
+                            // formatter: (p) => formatValue(p.value, yAxisFormats[useSingleAxis ? 0 : originalIdx]),
+                            formatter: (p) => fmtChart(p.value, yAxisFormats[useSingleAxis ? 0 : originalIdx]),
                             color: '#000',
                             fontWeight: 'semibold',
                             fontSize: 12
@@ -1435,7 +1627,8 @@ function VisualizationComponent({
                             axisLine: { show: true, lineStyle: { color: axisColor } },
                             axisLabel: {
                                 color: axisColor,
-                                formatter: (v) => formatValue(v, yAxisFormats[originalIdx]),
+                                // formatter: (v) => formatValue(v, yAxisFormats[originalIdx]),
+                                formatter: (v) => fmtChart(v, yAxisFormats[originalIdx]),
                             },
                         };
                     });
@@ -1451,11 +1644,12 @@ function VisualizationComponent({
                                 .map((p) => {
                                     const seriesInfo = seriesWithAxisAssignment.find(s => s.series.name === p.seriesName);
                                     const originalIdx = seriesInfo ? seriesInfo.originalIndex : 0;
-                                    return `${p.marker} ${p.seriesName}: ${formatValue(
-                                        p.value,
-                                        yAxisFormats[useSingleAxis ? 0 : originalIdx],
-                                        false
-                                    )}`;
+                                    // return `${p.marker} ${p.seriesName}: ${formatValue(
+                                    //     p.value,
+                                    //     yAxisFormats[useSingleAxis ? 0 : originalIdx],
+                                    //     false
+                                    // )}`;
+                                    return `${p.marker} ${p.seriesName}: ${fmtChart(p.value, yAxisFormats[useSingleAxis ? 0 : originalIdx])}`
                                 })
                                 .join("<br/>");
                             return `${params[0].axisValue}<br/>${lines}`;
@@ -1519,7 +1713,8 @@ function VisualizationComponent({
                     label: {
                         show: true,
                         position: "top",
-                        formatter: (p) => formatValue(p.value, barFormat),
+                        // formatter: (p) => formatValue(p.value, barFormat),
+                        formatter: (p) => fmtChart(p.value, barFormat),
                     },
                 }));
 
@@ -1534,7 +1729,8 @@ function VisualizationComponent({
                     {
                         type: "value",
                         name: barSeries[0]?.name || "",
-                        axisLabel: { formatter: (v) => formatValue(v, barFormat) },
+                        // axisLabel: { formatter: (v) => formatValue(v, barFormat) },
+                        axisLabel: { formatter: (v) => fmtChart(v, barFormat) },
                     },
                 ];
 
@@ -1571,7 +1767,8 @@ function VisualizationComponent({
                             name: line.name,
                             position: "right",
                             offset: (formatToAxisIndex[fmtKey] - 1) * 60,   // 60 px stagger
-                            axisLabel: { formatter: (v) => formatValue(v, rawFmt), color: axisColor },
+                            // axisLabel: { formatter: (v) => formatValue(v, rawFmt), color: axisColor },
+                            axisLabel: { formatter: (v) => fmtChart(v, rawFmt), color: axisColor },
                             nameTextStyle: { color: axisColor },
                             axisLine: { show: true, lineStyle: { color: axisColor } },
                         });
@@ -1608,7 +1805,8 @@ function VisualizationComponent({
                     params.forEach((p) => {
                         const isBar = p.seriesType === "bar";
                         const fmt = isBar ? barFormat : lineSeries[p.seriesIndex - barSeries.length].format;
-                        out += `${p.marker} ${p.seriesName}: ${formatValue(p.value, fmt)}<br/>`;
+                        // out += `${p.marker} ${p.seriesName}: ${formatValue(p.value, fmt)}<br/>`;
+                        out += `${p.marker} ${p.seriesName}: ${fmtChart(p.value, fmt)}<br/>`;
                     });
                     return out;
                 };
@@ -1682,12 +1880,13 @@ function VisualizationComponent({
                     legend: { top: 20, left: "center" },
                     tooltip: {
                         trigger: "axis",
-                        formatter: (p) =>
-                            `${p[0].marker} ${xAxis}: ${p[0].name}<br/>${yAxis}: ${formatValue(
-                                p[0].value,
-                                valueFormat,
-                                false
-                            )}`,
+                        // formatter: (p) =>
+                        //     `${p[0].marker} ${xAxis}: ${p[0].name}<br/>${yAxis}: ${formatValue(
+                        //         p[0].value,
+                        //         valueFormat,
+                        //         false
+                        //     )}`,
+                        formatter: (p) => `${p[0].marker} ${xAxis}: ${p[0].name}<br/>${yAxis}: ${fmtChart(p[0].value, valueFormat)}`
                     },
                     // grid: getStandardGridConfig(rotate, type),
                     grid: {
@@ -1714,7 +1913,8 @@ function VisualizationComponent({
                         nameLocation: "middle",
                         nameGap: 65,
                         nameTextStyle: { fontWeight: "bold", padding: [0, 0, 0, 20] },
-                        axisLabel: { formatter: (v) => formatValue(v, valueFormat) },
+                        // axisLabel: { formatter: (v) => formatValue(v, valueFormat) },
+                        axisLabel: { formatter: (v) => fmtChart(v, valueFormat) },
                     },
                     series: [
                         {
@@ -1741,12 +1941,13 @@ function VisualizationComponent({
                     ...palette,
                     tooltip: {
                         trigger: "item",
-                        formatter: (p) =>
-                            `${p.marker} ${p.name}: ${formatValue(
-                                p.value,
-                                valueFormat,
-                                false
-                            )}`,
+                        // formatter: (p) =>
+                        //     `${p.marker} ${p.name}: ${formatValue(
+                        //         p.value,
+                        //         valueFormat,
+                        //         false
+                        //     )}`,
+                        formatter: (p) => `${p.marker} ${p.name}: ${fmtChart(p.value, valueFormat)}`
                     },
                     legend: {
                         orient: "vertical",
@@ -1762,10 +1963,11 @@ function VisualizationComponent({
                             radius: "50%",
                             center: ["60%", "55%"],
                             data: sorted,
-                            label: {
-                                formatter: (p) =>
-                                    `${p.name}: ${formatValue(p.value, valueFormat)}`,
-                            },
+                            // label: {
+                            //     formatter: (p) =>
+                            //         `${p.name}: ${formatValue(p.value, valueFormat)}`,
+                            // },
+                            label: { formatter: (p) => `${p.name}: ${fmtChart(p.value, valueFormat)}` }
                         },
                     ],
                     colorBy: "data",
@@ -2055,7 +2257,7 @@ function VisualizationComponent({
                 </div>
             ) : (
                 <div className="bg-white border shadow-sm rounded mb-6 overflow-hidden">
-                    
+
                     <StripedDataGrid
                         rows={rowsDG}
                         columns={columnsDG}

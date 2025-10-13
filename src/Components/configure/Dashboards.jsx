@@ -83,6 +83,7 @@ const Dashboards = () => {
   const [dashboardList, setDashboardList] = useState([]);
   const [filteredDashboards, setFilteredDashboards] = useState([...dashboards]);
   const [dashboardEditId, setDashboardEditId] = useState("");
+  const [dashboardsLoading, setDashboardsLoading] = useState(true);
   const [isDashboardEdit, setIsDashboardEdit] = useState(false);
   const [selectedDashboards, setSelectedDashboards] = useState([]);
 
@@ -213,7 +214,7 @@ const Dashboards = () => {
     }));
 
 
-  
+
 
   const rolesMapping = [
     {
@@ -364,24 +365,10 @@ const Dashboards = () => {
     setSelectedAsset(option);
   };
 
-  // function getDashboards() {
-  //   axios
-  //     .get(`${baseURL}/getDashboardsById`)
-  //     .then((response) => {
-  //       const dashboards = response.data.dashboards;
-  //       setDashboards(dashboards);
-  //       setFilteredDashboards(dashboards);
 
-  //       const dashboardOptions = dashboards.map((d) => ({
-  //         value: d.id,
-  //         label: d.dashboard_name,
-  //       }));
-  //       setDashboardList(dashboardOptions);
-  //     })
-  //     .catch(() => {});
-  // }
 
   function getDashboards() {
+    setDashboardsLoading(true);
     axios
       .get(`${baseURL}/getDashboardsById`)
       .then((response) => {
@@ -400,6 +387,9 @@ const Dashboards = () => {
       .catch((error) => {
         // Add a console.log here to see any errors
         console.log('API Error:', error);
+      })
+      .finally(() => {
+        setDashboardsLoading(false);
       });
   }
 
@@ -1730,9 +1720,34 @@ const Dashboards = () => {
         activeTab === "dashboard" &&
         viewTab === "grid" && (
           <div className="flex-1 overflow-y-auto py-4 ">
+            {/* ---- simple skeleton while loading ---- */}
+            {dashboardsLoading && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 4xl:grid-cols-6 gap-5">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden"
+                  >
+                    <div className="bg-gray-50 p-3 border-b">
+                      <div className="h-6 w-24 bg-gray-200 animate-pulse rounded" />
+                    </div>
+                    <div className="p-4 space-y-3">
+                      <div className="h-5 w-3/4 bg-gray-200 animate-pulse rounded" />
+                      <div className="h-4 w-1/2 bg-gray-200 animate-pulse rounded" />
+                      <div className="h-4 w-2/3 bg-gray-200 animate-pulse rounded" />
+                      <div className="h-4 w-1/3 bg-gray-200 animate-pulse rounded" />
+                    </div>
+                    <div className="bg-gray-50 px-3 py-2.5 border-t">
+                      <div className="h-8 w-20 bg-gray-200 animate-pulse rounded-full" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             {/* Assets Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 4xl:grid-cols-6 gap-5">
-              {filteredDashboards &&
+              {/* {filteredDashboards && */}
+              {!dashboardsLoading && filteredDashboards &&
                 filteredDashboards
                   .sort((a, b) => {
                     if (a.dashboard_name < b.dashboard_name) return -1;
@@ -1877,7 +1892,8 @@ const Dashboards = () => {
             </div>
 
             {/* If no assets in the array */}
-            {filteredDashboards.length === 0 && (
+            {/* {filteredDashboards.length === 0 && ( */}
+            {!dashboardsLoading && filteredDashboards.length === 0 && (
               <div className="flex flex-col items-center justify-center p-10 bg-gray-50 rounded-lg mt-4 border border-dashed border-gray-300">
                 <div className="text-gray-400 mb-4">
                   <IconTable size={48} />
@@ -1898,6 +1914,7 @@ const Dashboards = () => {
             <StyledDataGrid
               rows={dashboardRows}
               columns={dashboardColumns}
+              loading={dashboardsLoading}
               rowHeight={45}
               columnHeaderHeight={50}
               initialState={{

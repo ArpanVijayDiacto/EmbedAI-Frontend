@@ -56,6 +56,8 @@ const Datasets = () => {
   const navigate = useNavigate();
   const [showMyAssetsOnly, setShowMyAssetsOnly] = useState(false);
 
+const [isAssetsLoading, setIsAssetsLoading] = useState(false);
+
 
 
   /* ─────────────── Snowflake connection ─────────────── */
@@ -427,41 +429,82 @@ const Datasets = () => {
   /* ──────────────────────────────────────────────────────────────── *
    *  Fetch user assets
    * ──────────────────────────────────────────────────────────────── */
-  const fetchUserAssets = async () => {
+  // const fetchUserAssets = async () => {
+  //   try {
+  //     const { data } = await axios.get(`${baseURL}/getUserAssets`);
+  //     const {
+  //       snowflakeAssets = [],
+  //       mysqlAssets = [],
+  //       mssqlAssets = [],
+  //       excelAssets = [],
+  //       lakehouseAssets = [],
+  //     } = data || {};
+
+  //     const raw = [
+  //       ...snowflakeAssets,
+  //       ...mysqlAssets,
+  //       ...mssqlAssets,
+  //       ...excelAssets,
+  //       ...lakehouseAssets,
+  //     ];
+
+  //     let assets = [];
+  //     try {
+  //       assets = normalise(raw);
+  //     } catch (parseErr) {
+  //       console.error("Failed to normalise asset rows", parseErr);
+  //       enqueueSnackbar("Malformed data received from server", {
+  //         variant: "error",
+  //       });
+  //     }
+
+  //     setDatabaseAssets(assets);
+  //   } catch (err) {
+  //     console.error("Error fetching user assets:", err);
+  //     enqueueSnackbar("Failed to fetch user assets", { variant: "error" });
+  //   }
+  // };
+
+  // ⬇️ REPLACE your current fetchUserAssets with this version
+const fetchUserAssets = async () => {
+  setIsAssetsLoading(true);
+  try {
+    const { data } = await axios.get(`${baseURL}/getUserAssets`);
+    const {
+      snowflakeAssets = [],
+      mysqlAssets = [],
+      mssqlAssets = [],
+      excelAssets = [],
+      lakehouseAssets = [],
+    } = data || {};
+
+    const raw = [
+      ...snowflakeAssets,
+      ...mysqlAssets,
+      ...mssqlAssets,
+      ...excelAssets,
+      ...lakehouseAssets,
+    ];
+
+    let assets = [];
     try {
-      const { data } = await axios.get(`${baseURL}/getUserAssets`);
-      const {
-        snowflakeAssets = [],
-        mysqlAssets = [],
-        mssqlAssets = [],
-        excelAssets = [],
-        lakehouseAssets = [],
-      } = data || {};
-
-      const raw = [
-        ...snowflakeAssets,
-        ...mysqlAssets,
-        ...mssqlAssets,
-        ...excelAssets,
-        ...lakehouseAssets,
-      ];
-
-      let assets = [];
-      try {
-        assets = normalise(raw);
-      } catch (parseErr) {
-        console.error("Failed to normalise asset rows", parseErr);
-        enqueueSnackbar("Malformed data received from server", {
-          variant: "error",
-        });
-      }
-
-      setDatabaseAssets(assets);
-    } catch (err) {
-      console.error("Error fetching user assets:", err);
-      enqueueSnackbar("Failed to fetch user assets", { variant: "error" });
+      assets = normalise(raw);
+    } catch (parseErr) {
+      console.error("Failed to normalise asset rows", parseErr);
+      enqueueSnackbar("Malformed data received from server", {
+        variant: "error",
+      });
     }
-  };
+
+    setDatabaseAssets(assets);
+  } catch (err) {
+    console.error("Error fetching user assets:", err);
+    enqueueSnackbar("Failed to fetch user assets", { variant: "error" });
+  } finally {
+    setIsAssetsLoading(false);
+  }
+};
+
 
   const getCreatedAssetId = (data) => {
     console.log("getCreatedAssetId input:", data);
@@ -2124,163 +2167,185 @@ const Datasets = () => {
       )}
 
       {/* Grid View - only visible when activeTab === 'dashboard' */}
-      {primaryActiveTab === "Datasets" && activeTab === "datasets" && (
-        <>
-          <div className="flex-1 overflow-y-auto py-4">
-            {/* Assets Grid */}
+        {primaryActiveTab === "Datasets" && activeTab === "datasets" && (
+          <>
+            <div className="flex-1 overflow-y-auto py-4">
+          {isAssetsLoading ? (
+            // Loader when loading
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 4xl:grid-cols-6 gap-5">
-              {pagedAssets.map((asset) => (
-                <div
-                  key={asset.id}
-                  className={`relative bg-white rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden group
-                    border ${asset.isCombined
-                      ? "border-amber-300 ring-1 ring-amber-200"
-                      : "border-gray-100"
-                    }`}
-                >
-                  {/* Header */}
-                  <div
-                    className={`${asset.isCombined ? "bg-amber-50" : "bg-gray-50"
-                      } p-3 border-b flex items-center justify-between`}
-                  >
-                    <div className="flex items-center space-x-3">
-                      <div className="bg-white p-1.5 border border-gray-200 rounded-md flex items-center justify-center w-9 h-9 shadow-sm">
-                        <img
-                          src={asset.icon}
-                          alt={asset.platform}
-                          className="w-6 h-6 object-contain"
-                        />
-                      </div>
-                      <div>
-                        <h3 className="font-medium text-sm text-gray-800">
-                          {asset.platform}
-                        </h3>
-                        <p className="text-xs text-gray-500">Database</p>
-                      </div>
-                    </div>
-
-                    {/* Right side: show combined badge only */}
-                    {asset.isCombined && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 border border-amber-200"
-                        title="This dataset is a combined asset"
-                      >
-                        Combined • {asset.memberAssetIds?.length ?? 0} Tables
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Main content */}
-                  <div className="p-4 flex-grow bg-white">
-                    <div className="mb-4 w-11/12">
-                      <h4
-                        className={`font-bold bg-transparent text-${selectedColor}-500 mb-1 break-words whitespace-normal`}
-                      >
-                        {removeExtensionAndTruncate(asset.name)}
-                      </h4>
-                      <div className="h-px w-16 bg-gray-200 mb-3"></div>
-                    </div>
-
-                    {asset.platform === "Excel" ? (
-                      <p className="text-sm text-gray-700 mb-2">
-                        Date:{" "}
-                        <span className="text-gray-500 font-normal">
-                          {formatDate(asset.createdAt)}
-                        </span>
-                      </p>
-                    ) : (
-                      <>
-                        {asset.database && (
-                          <p className="text-sm font-semibold text-gray-700 mb-2">
-                            Database:{" "}
-                            <span className="text-gray-500 font-normal">
-                              {asset.database}
-                            </span>
-                          </p>
-                        )}
-                        {/* {asset.platform === 'Snowflake' && asset.schema && ( */}
-                        {(asset.platform === "Snowflake" ||
-                          asset.platform === "Lakehouse") &&
-                          asset.schema && (
-                            <span className="text-sm font-semibold text-gray-700 mb-1">
-                              Schema:{" "}
-                              <span className="text-gray-500 font-normal">
-                                {asset.schema}
-                              </span>
-                            </span>
-                          )}
-                        <p className="text-sm font-semibold text-gray-700 mb-2">
-                          Date:{" "}
-                          <span className="text-gray-500 font-normal">
-                            {formatDate(asset.createdAt)}
-                          </span>
-                        </p>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Footer */}
-                  <div className="bg-gray-50 px-3 py-2.5 border-t mt-auto">
-                    <div className="flex justify-between items-center">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
-                          title="Share"
-                          onClick={() => handleShareAssetClick(asset)}
-                        >
-                          <IconShare size={17} />
-                        </button>
-
-                        <button
-                          className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
-                          title="Delete"
-                          onClick={() => handleDelete(asset)}
-                        >
-                          <IconTrash size={17} />
-                        </button>
-                        {/* View */}
-                        <button
-                          className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
-                          title="View"
-                          // onClick={() => navigate(`view/${asset.dbId}`)}
-                          onClick={() =>
-                            navigate(`view/${asset.assetId ?? asset.id}`)
-                          }
-                        >
-                          <IconEye size={17} />
-                        </button>
-                      </div>
-
-                      <div
-                        className={`p-[2px] rounded-full bg-${selectedColor}-600`}
-                      >
-                        <button
-                          className={`bg-white text-gray-800 flex items-center gap-1.5 px-6 py-1.5 text-md transition-all duration-200 font-medium rounded-full`}
-                          onClick={() => handleToggleInteract(asset)}
-                        >
-                          <span>Interact</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+              {Array.from({ length: 8 }).map((_, i) => (
+            <div
+              key={i}
+              className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden"
+            >
+              <div className="bg-gray-50 p-3 border-b">
+                <div className="h-6 w-24 bg-gray-200 animate-pulse rounded" />
+              </div>
+              <div className="p-4 space-y-3">
+                <div className="h-5 w-3/4 bg-gray-200 animate-pulse rounded" />
+                <div className="h-4 w-1/2 bg-gray-200 animate-pulse rounded" />
+                <div className="h-4 w-2/3 bg-gray-200 animate-pulse rounded" />
+                <div className="h-4 w-1/3 bg-gray-200 animate-pulse rounded" />
+              </div>
+              <div className="bg-gray-50 px-3 py-2.5 border-t">
+                <div className="h-8 w-20 bg-gray-200 animate-pulse rounded-full" />
+              </div>
+            </div>
               ))}
             </div>
-
-            {/* If no assets in the array */}
-            {pagedAssets.length === 0 && currentAssets.length === 0 && (
-              <div className="flex flex-col items-center justify-center p-10 bg-gray-50 rounded-lg mt-4 border border-dashed border-gray-300">
-                <div className="text-gray-400 mb-4">
-                  <IconTable size={48} />
-                </div>
-                <h3 className="text-gray-600 font-medium mb-2">
-                  No assets found
-                </h3>
+          ) : pagedAssets.length === 0 && currentAssets.length === 0 ? (
+            // No assets found when not loading and no data
+            <div className="flex flex-col items-center justify-center p-10 bg-gray-50 rounded-lg mt-4 border border-dashed border-gray-300">
+              <div className="text-gray-400 mb-4">
+            <IconTable size={48} />
               </div>
-            )}
-          </div>
+              <h3 className="text-gray-600 font-medium mb-2">
+            No assets found
+              </h3>
+            </div>
+          ) : (
+            // Assets Grid
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 4xl:grid-cols-6 gap-5">
+              {pagedAssets.map((asset) => (
+            <div
+              key={asset.id}
+              className={`relative bg-white rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden group
+              border ${asset.isCombined
+              ? "border-amber-300 ring-1 ring-amber-200"
+              : "border-gray-100"
+                }`}
+            >
+              {/* Header */}
+              <div
+                className={`${asset.isCombined ? "bg-amber-50" : "bg-gray-50"
+              } p-3 border-b flex items-center justify-between`}
+              >
+                <div className="flex items-center space-x-3">
+              <div className="bg-white p-1.5 border border-gray-200 rounded-md flex items-center justify-center w-9 h-9 shadow-sm">
+                <img
+                  src={asset.icon}
+                  alt={asset.platform}
+                  className="w-6 h-6 object-contain"
+                />
+              </div>
+              <div>
+                <h3 className="font-medium text-sm text-gray-800">
+                  {asset.platform}
+                </h3>
+                <p className="text-xs text-gray-500">Database</p>
+              </div>
+                </div>
 
-          {/* PAGINATION - Only show if there are results */}
+                {/* Right side: show combined badge only */}
+                {asset.isCombined && (
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 border border-amber-200"
+                title="This dataset is a combined asset"
+              >
+                Combined • {asset.memberAssetIds?.length ?? 0} Tables
+              </span>
+                )}
+              </div>
+
+              {/* Main content */}
+              <div className="p-4 flex-grow bg-white">
+                <div className="mb-4 w-11/12">
+              <h4
+                className={`font-bold bg-transparent text-${selectedColor}-500 mb-1 break-words whitespace-normal`}
+              >
+                {removeExtensionAndTruncate(asset.name)}
+              </h4>
+              <div className="h-px w-16 bg-gray-200 mb-3"></div>
+                </div>
+
+                {asset.platform === "Excel" ? (
+              <p className="text-sm text-gray-700 mb-2">
+                Date:{" "}
+                <span className="text-gray-500 font-normal">
+                  {formatDate(asset.createdAt)}
+                </span>
+              </p>
+                ) : (
+              <>
+                {asset.database && (
+                  <p className="text-sm font-semibold text-gray-700 mb-2">
+                Database:{" "}
+                <span className="text-gray-500 font-normal">
+                  {asset.database}
+                </span>
+                  </p>
+                )}
+                {(asset.platform === "Snowflake" ||
+                  asset.platform === "Lakehouse") &&
+                  asset.schema && (
+                <span className="text-sm font-semibold text-gray-700 mb-1">
+                  Schema:{" "}
+                  <span className="text-gray-500 font-normal">
+                    {asset.schema}
+                  </span>
+                </span>
+                  )}
+                <p className="text-sm font-semibold text-gray-700 mb-2">
+                  Date:{" "}
+                  <span className="text-gray-500 font-normal">
+                {formatDate(asset.createdAt)}
+                  </span>
+                </p>
+              </>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="bg-gray-50 px-3 py-2.5 border-t mt-auto">
+                <div className="flex justify-between items-center">
+              <div className="flex items-center gap-1.5">
+                <button
+                  className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
+                  title="Share"
+                  onClick={() => handleShareAssetClick(asset)}
+                >
+                  <IconShare size={17} />
+                </button>
+
+                <button
+                  className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
+                  title="Delete"
+                  onClick={() => handleDelete(asset)}
+                >
+                  <IconTrash size={17} />
+                </button>
+                {/* View */}
+                <button
+                  className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
+                  title="View"
+                  // onClick={() => navigate(`view/${asset.dbId}`)}
+                  onClick={() =>
+                navigate(`view/${asset.assetId ?? asset.id}`)
+                  }
+                >
+                  <IconEye size={17} />
+                </button>
+              </div>
+
+              <div
+                className={`p-[2px] rounded-full bg-${selectedColor}-600`}
+              >
+                <button
+                  className={`bg-white text-gray-800 flex items-center gap-1.5 px-6 py-1.5 text-md transition-all duration-200 font-medium rounded-full`}
+                  onClick={() => handleToggleInteract(asset)}
+                >
+                  <span>Interact</span>
+                </button>
+              </div>
+                </div>
+              </div>
+            </div>
+              ))}
+            </div>
+          )}
+            </div>
+
+            {/* PAGINATION - Only show if there are results */}
           {total > 0 && (
             <div className="mt-8 border-t border-gray-200 bg-white px-4 py-3">
               <div className="flex items-center justify-between">
