@@ -44,29 +44,38 @@ function formatValue(value, fmt, abbreviate = true, decimals = 2, colMeta = null
 
     if (fmt === "money" || fmt === "$") {
         const d = typeof decimals === "number" ? decimals : 2;
+        // const n = abbreviate
+        //     ? abbreviateRaw(num, d)
+        //     : num.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
+
         const n = abbreviate
-            ? abbreviateRaw(num, d)
+            ? abbreviateRaw(num, d)                           // -> 1.23K / 4.56M / 7.89B
             : num.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-        if (colMeta?.currencyCode) {
-            try {
-                return new Intl.NumberFormat("en-IN", {
-                    style: "currency",
-                    currency: colMeta.currencyCode,
-                    minimumFractionDigits: d,
-                    maximumFractionDigits: d,
-                }).format(num);
-            } catch {
-                /* fall through */
-            }
-        }
-        if (colMeta?.currencySymbol) {
-            return `${colMeta.currencySymbol}\u00A0${num.toLocaleString("en-IN", {
-                minimumFractionDigits: d,
-                maximumFractionDigits: d,
-            })}`;
-        }
-        return `$ ${num.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+        // if (colMeta?.currencyCode) {
+        //     try {
+        //         return new Intl.NumberFormat("en-IN", {
+        //             style: "currency",
+        //             currency: colMeta.currencyCode,
+        //             minimumFractionDigits: d,
+        //             maximumFractionDigits: d,
+        //         }).format(num);
+        //     } catch {
+        //         /* fall through */
+        //     }
+        // }
+        // if (colMeta?.currencySymbol) {
+        //     return `${colMeta.currencySymbol}\u00A0${num.toLocaleString("en-IN", {
+        //         minimumFractionDigits: d,
+        //         maximumFractionDigits: d,
+        //     })}`;
+        // }
+        // return `$ ${num.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+
+        // If we have currency info and abbreviate=true, keep the symbol and show the abbreviated number.
+        if (colMeta?.currencySymbol) return `${colMeta.currencySymbol}\u00A0${n}`;
+        if (colMeta?.currencyCode) return `${colMeta.currencyCode}\u00A0${n}`;
+        return `$ ${n}`;
     }
 
     if (fmt === "percent" || fmt === "%") {
@@ -75,7 +84,9 @@ function formatValue(value, fmt, abbreviate = true, decimals = 2, colMeta = null
         return `${pct.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}%`;
     }
 
-    return typeof value === "number" ? value.toLocaleString("en-IN") : String(value);
+    // return typeof value === "number" ? value.toLocaleString("en-IN") : String(value);
+    // Default: do not format numeric keys/dimensions—return raw
+    return String(value);
 }
 
 function normalizeCurrencyInText(text, colMeta) {
@@ -127,6 +138,10 @@ function VisualizationComponent({
     const exportDropdownRef = useRef(null);
 
     const { domoResult, insights = [], chart_types = [], chart_type_mappings = {}, query, message } = data || {};
+    const [sortState, setSortState] = useState({ mode: 'none', seriesName: null, direction: 'asc' });
+    const sortDropdownRef = useRef(null);
+    const [isSortOpen, setIsSortOpen] = useState(false);
+
 
     const [activeChartType, setActiveChartType] = useState(null);
     const [insightPoints, setInsightPoints] = useState([]);
@@ -170,6 +185,8 @@ function VisualizationComponent({
                 setIsExportDropdownOpen(false);
             if (viewDropdownRef.current && !viewDropdownRef.current.contains(e.target))
                 setIsViewDropdownOpen(false);
+            if (sortDropdownRef.current && !sortDropdownRef.current.contains(e.target))
+                setIsSortOpen(false);
         };
         document.addEventListener("mousedown", handler);
         return () => document.removeEventListener("mousedown", handler);
@@ -268,8 +285,8 @@ function VisualizationComponent({
                             onClick={() => onSaveQuery?.(messageId, data)}
                             disabled={isSaved || isSaving}
                             className={`p-1.5 border rounded-md ${isSaved
-                                    ? "text-white bg-green-600 cursor-not-allowed"
-                                    : "text-gray-600 hover:text-blue-600 hover:bg-blue-50"
+                                ? "text-white bg-green-600 cursor-not-allowed"
+                                : "text-gray-600 hover:text-blue-600 hover:bg-blue-50"
                                 }`}
                         >
                             {isSaving ? (
@@ -415,7 +432,7 @@ function VisualizationComponent({
                                                     setActiveChartType(ct);
                                                     setIsViewDropdownOpen(false);
                                                 }}
-                                                className="block w-full text-left px-4 py-2 hover:bg-gray-100"
+                                                className="block w-full text-left px-4 py-2 hover:bg-gray-100 capitalize"
                                             >
                                                 {ct}
                                             </button>
@@ -423,6 +440,132 @@ function VisualizationComponent({
                                     </div>
                                 </div>
                             )}
+                        </div>
+
+                        {/* Sort dropdown (animated, click-outside close, active states) */}
+                        <div className="relative" ref={sortDropdownRef}>
+                            <button
+                                type="button"
+                                aria-haspopup="menu"
+                                aria-expanded={isSortOpen}
+                                onClick={() => {
+                                    setIsViewDropdownOpen(false); // keep old behavior
+                                    setIsSortOpen((o) => !o);
+                                }}
+                                className="ml-2 inline-flex items-center px-4 py-2 text-sm font-medium
+                bg-white border border-gray-300 rounded-md text-gray-800
+                hover:bg-gray-100 transition"
+                            >
+                                Sort
+                                <IconChevronDown
+                                    size={16}
+                                    className={`ml-2 transition-transform duration-200 ${isSortOpen ? "rotate-180" : ""}`}
+                                />
+                            </button>
+
+                            <div
+                                role="menu"
+                                aria-hidden={!isSortOpen}
+                                className={`absolute right-0 mt-1 w-68 bg-white border border-gray-200 rounded-md shadow-lg z-20
+                origin-top-right transform transition ease-out duration-150
+                ${isSortOpen ? "opacity-100 scale-100" : "opacity-0 scale-95 pointer-events-none"}`}
+                            >
+                                <div className="py-1 text-sm">
+                                    {/* helper to render a button with active state */}
+                                    {(() => {
+                                        const isActive = (mode, dir, seriesName = null) =>
+                                            sortState.mode === mode &&
+                                            sortState.direction === dir &&
+                                            (mode !== "series" || sortState.seriesName === seriesName);
+
+                                        const baseBtn =
+                                            "flex items-center w-full text-left px-4 py-2 hover:bg-gray-100";
+                                        const activeCls =
+                                            "bg-blue-50 text-blue-700 hover:bg-blue-50 font-medium";
+
+                                        return (
+                                            <>
+                                                {/* None */}
+                                                <button
+                                                    role="menuitem"
+                                                    className={`${baseBtn} ${sortState.mode === "none" ? activeCls : ""}`}
+                                                    onClick={() => {
+                                                        setSortState({ mode: "none", seriesName: null, direction: "asc" });
+                                                        setIsSortOpen(false);
+                                                    }}
+                                                >
+                                                    {sortState.mode === "none" ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+                                                    None (original)
+                                                </button>
+
+                                                <div className="border-t my-1" />
+                                                <div className="px-4 py-1 text-xs text-gray-500 uppercase">By Category</div>
+
+                                                {/* Category Asc */}
+                                                <button
+                                                    role="menuitem"
+                                                    className={`${baseBtn} ${isActive("category", "asc") ? activeCls : ""}`}
+                                                    onClick={() => {
+                                                        setSortState({ mode: "category", seriesName: null, direction: "asc" });
+                                                        setIsSortOpen(false);
+                                                    }}
+                                                >
+                                                    {isActive("category", "asc") ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+                                                    A→Z / Small→Large
+                                                </button>
+
+                                                {/* Category Desc */}
+                                                <button
+                                                    role="menuitem"
+                                                    className={`${baseBtn} ${isActive("category", "desc") ? activeCls : ""}`}
+                                                    onClick={() => {
+                                                        setSortState({ mode: "category", seriesName: null, direction: "desc" });
+                                                        setIsSortOpen(false);
+                                                    }}
+                                                >
+                                                    {isActive("category", "desc") ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+                                                    Z→A / Large→Small
+                                                </button>
+
+                                                <div className="border-t my-1" />
+                                                <div className="px-4 py-1 text-xs text-gray-500 uppercase">By Series</div>
+
+                                                {(chart_type_mappings[activeChartType]?.series || []).map((s) => (
+                                                    <div key={s.name} className="px-2 pb-1">
+                                                        <div className="px-2 py-1 text-[11px] text-gray-600">{s.name}</div>
+                                                        <div className="flex">
+                                                            {/* Series Asc */}
+                                                            <button
+                                                                role="menuitem"
+                                                                className={`${baseBtn} flex-1 ${isActive("series", "asc", s.name) ? activeCls : ""}`}
+                                                                onClick={() => {
+                                                                    setSortState({ mode: "series", seriesName: s.name, direction: "asc" });
+                                                                    setIsSortOpen(false);
+                                                                }}
+                                                            >
+                                                                {isActive("series", "asc", s.name) ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+                                                                Ascending
+                                                            </button>
+                                                            {/* Series Desc */}
+                                                            <button
+                                                                role="menuitem"
+                                                                className={`${baseBtn} flex-1 ${isActive("series", "desc", s.name) ? activeCls : ""}`}
+                                                                onClick={() => {
+                                                                    setSortState({ mode: "series", seriesName: s.name, direction: "desc" });
+                                                                    setIsSortOpen(false);
+                                                                }}
+                                                            >
+                                                                {isActive("series", "desc", s.name) ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+                                                                Descending
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </>
+                                        );
+                                    })()}
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -432,6 +575,7 @@ function VisualizationComponent({
                             mapping={chart_type_mappings[activeChartType]}
                             columns={domoResult?.columns || []}
                             formatValueFunc={formatValue}
+                            sortState={sortState}
                         />
                     )}
                 </div>
