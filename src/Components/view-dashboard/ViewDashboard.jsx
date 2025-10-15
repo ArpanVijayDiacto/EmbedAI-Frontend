@@ -1142,7 +1142,7 @@ const ViewDashboard = () => {
   //             registerController(chartsCtrl);
 
   //             return axios.post(
-  //               `${baseURL}/getCharts`,
+  //               `${baseURL}/v1/ai/api/getCharts`,
   //               {
   //                 userDetails: { adminId: decoded?.adminId },
   //                 question: questionContent,
@@ -1450,7 +1450,7 @@ const ViewDashboard = () => {
                   registerController(chartsCtrl);
 
                   return axios.post(
-                    `${baseURL}/getCharts`,
+                    `${baseURL}/v1/ai/api/getCharts`,
                     {
                       userDetails: { adminId: decoded?.adminId },
                       question: questionForDisplay, // Use the correctly determined question text
@@ -1758,7 +1758,7 @@ const ViewDashboard = () => {
                   registerController(chartsCtrl);
 
                   return axios.post(
-                    `${baseURL}/getCharts`,
+                    `${baseURL}/v1/ai/api/getCharts`,
                     {
                       userDetails: { adminId: decoded?.adminId },
                       dashboardId: id,
