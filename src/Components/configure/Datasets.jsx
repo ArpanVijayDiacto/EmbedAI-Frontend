@@ -1629,15 +1629,6 @@ const fetchUserAssets = async () => {
     const map = new Map();
     let list = databaseAssets || [];
 
-
-
-    const loggedInAdminId = getUserDetails().adminId;
-    list = list.filter((asset) => {
-      // console.log(asset ,asset.adminId , loggedInAdminId , asset.adminId === loggedInAdminId )
-      return asset.adminId === loggedInAdminId
-    });
-
-
     list.forEach((a) => {
       if (a.platform === "Excel") return; // Excel not supported
       if (!isSingleAsset(a)) return; // only single assets can be combined
