@@ -136,9 +136,13 @@ const Dashboards = () => {
   const [hasPowerBI, setHasPowerBI] = useState(false);
   const [hasTableau, setHasTableau] = useState(false);
 
+
+
   /* ─────────────── DB-platform choice ─────────────── */
   const [selectedDbPlatform, setSelectedDbPlatform] = useState("");
   const [isDbPlatformLocked, setIsDbPlatformLocked] = useState(false);
+
+
 
   /* ───────────────File-format picker for Documents (“csv” | “pdf”) ───────────────*/
   const [docFileType, setDocFileType] = useState("");
@@ -168,6 +172,11 @@ const Dashboards = () => {
 
   const [assetsList, setAssetsList] = useState([]);
   const [selectedAsset, setSelectedAsset] = useState(null);
+
+  // Account names (per BI platform)
+  const [accountOptions, setAccountOptions] = useState([]); // [{value: <configId>, label: <account name>}]
+  const [selectedAccount, setSelectedAccount] = useState(null); // {value, label}
+
 
   /* lock all DB selectors if we’re editing and platform is frozen */
   const dbCfgLocked = isDashboardEdit && isDbPlatformLocked;
@@ -361,6 +370,47 @@ const Dashboards = () => {
     );
   };
 
+  const fetchAccountNames = async (platformFlag) => {
+    if (platformFlag === null || platformFlag === undefined) return;
+
+    try {
+      const res = await axios.get(`${baseURL}/getAccountNamesByDashboardPlatform`, {
+        params: { platform: platformFlag },
+      });
+
+      // API returns { clientDetails: rows[0] } in your code. Handle both single & array safely.
+      const payload = res?.data?.clientDetails;
+      const list = Array.isArray(payload) ? payload : payload ? [payload] : [];
+
+      const opts = list.map((row) => {
+        // normalize common id + label fields across tables
+        const id =
+          row.id ??
+          row.client_id ??
+          row.config_id ??
+          row.powerbi_client_id ??
+          row.tableau_client_id;
+
+        const label =
+          row.account_name ??
+          row.account ??
+          row.client_name ??
+          row.name ??
+          `Account ${id}`;
+
+        return { value: id, label };
+      });
+
+      setAccountOptions(opts);
+      return opts;
+    } catch (e) {
+      console.error("Failed to fetch account names:", e);
+      setAccountOptions([]);
+      return [];
+    }
+  };
+
+
   const handleAssetChange = (option) => {
     setSelectedAsset(option);
   };
@@ -391,6 +441,22 @@ const Dashboards = () => {
       .finally(() => {
         setDashboardsLoading(false);
       });
+  }
+
+  // function platformToFlag(v) {
+  //   if (v === "DOMO") return 0;
+  //   if (v === "PowerBi") return 1;
+  //   if (v === "Tableau") return 2;
+  //   return null;
+  // }
+
+   function platformToFlag(v) {
+    if (!v) return null;
+    const key = String(v).replace(/\s+/g, "").toLowerCase(); // e.g. "Power BI" -> "powerbi"
+    if (key === "domo") return 0;
+    if (key === "powerbi") return 1;
+    if (key === "tableau") return 2;
+    return null;
   }
 
   /* ──────────────────────────────  MODAL CONTROL  ─────────────────────────── */
@@ -429,6 +495,8 @@ const Dashboards = () => {
     setSelectedAsset(null);
     setSelectedDbPlatform("");
     setIsDbPlatformLocked(false);
+    setSelectedAccount(null);
+    setAccountOptions([]);
   };
 
   const handleShowModal = (modalId) => setShowModal(modalId);
@@ -562,6 +630,8 @@ const Dashboards = () => {
     const err = {};
 
     if (!dashboardName) err.dashboardName = "Dashboard Name is mandatory";
+    if (!selectedAccount) err.selectedAccount = "Account is mandatory";
+
     if (!dashboardEmbedId)
       err.dashboardEmbedId = "Dashboard Embed Id is mandatory";
     if (isAiEnabled && !selectedDbPlatform) {
@@ -595,6 +665,7 @@ const Dashboards = () => {
             datasetId,
             ai_is_enabled: isAiEnabled ? 1 : 0,
             ...buildDbPayload(),
+            configId: selectedAccount?.value,
           })
           .then((response) => {
             if (response.data.message === "Dashboard already exixts") {
@@ -632,6 +703,7 @@ const Dashboards = () => {
             dashboardEmbedId,
             ai_is_enabled: isAiEnabled ? 1 : 0,
             ...buildDbPayload(), // { databasePlatform : datasource , assetIds: [] }
+            configId: selectedAccount?.value,
           })
           .then((response) => {
             if (response.data.message === "Dashboard already exixts") {
@@ -677,6 +749,8 @@ const Dashboards = () => {
       setFormError(err);
       return;
     }
+    if (!selectedAccount) err.selectedAccount = "Account is mandatory";
+
     if (
       dashboardName &&
       dashboardEmbedId &&
@@ -698,6 +772,7 @@ const Dashboards = () => {
             ? trustedAttributeValue || "Email"
             : null,
           excludeUsers,
+          configId: selectedAccount?.value,
         })
         .then((res) => {
           if (res.data.message === "Dashboard already exists") {
@@ -757,6 +832,7 @@ const Dashboards = () => {
             trustedAttributeValue: tableauTrustedAttributeValue || "Email",
             ai_is_enabled: isAiEnabled ? 1 : 0,
             ...buildDbPayload(),
+            configId: selectedAccount?.value,
           })
           .then(handleTableauSaveResponse)
           .catch(console.error);
@@ -769,6 +845,7 @@ const Dashboards = () => {
         if (!tableauTrustedAttributeColumnName)
           err.tableauTrustedAttributeColumnName =
             "Trusted Attribute Column Name is mandatory";
+        if (!selectedAccount) err.selectedAccount = "Account is mandatory";
         setFormError(err);
       }
     } else {
@@ -780,6 +857,7 @@ const Dashboards = () => {
             dashboardEmbedLink: tableauDashboardEmbedLink,
             ai_is_enabled: isAiEnabled ? 1 : 0,
             ...buildDbPayload(),
+            configId: selectedAccount?.value,
           })
           .then(handleTableauSaveResponse)
           .catch(console.error);
@@ -844,6 +922,7 @@ const Dashboards = () => {
             : null,
           ai_is_enabled: isAiEnabled ? 1 : 0,
           ...buildDbPayload(),
+          configId: selectedAccount?.value,
         })
         .then((res) => {
           if (res.data.message === "Dashboard already exists") {
@@ -891,6 +970,7 @@ const Dashboards = () => {
       setFormError(err);
       return;
     }
+
     /* ---------- CLOSED-GROUP (single role) ---------- */
     if (reportType === "ClosedGroup") {
       if (powerbiDashboardName && reportId && workspaceId && dashboardRole) {
@@ -905,6 +985,7 @@ const Dashboards = () => {
             dashboardRole,
             ai_is_enabled: isAiEnabled ? 1 : 0,
             ...buildDbPayload(),
+            configId: selectedAccount?.value,
           })
           .then(handlePbSave)
           .catch(console.error);
@@ -915,6 +996,7 @@ const Dashboards = () => {
         if (!reportId) err.reportId = "Report Id is mandatory";
         if (!workspaceId) err.workspaceId = "Workspace Id is mandatory";
         if (!dashboardRole) err.dashboardRole = "Role is mandatory";
+        if (!selectedAccount) err.selectedAccount = "Account is mandatory";
         setFormError(err);
       }
     } else if (reportType === "DynamicGroup") {
@@ -939,6 +1021,7 @@ const Dashboards = () => {
           workspaceId,
           ai_is_enabled: isAiEnabled ? 1 : 0,
           ...buildDbPayload(),
+          configId: selectedAccount?.value,
         };
         formData.append("jsonData", JSON.stringify(jsonData));
 
@@ -960,6 +1043,8 @@ const Dashboards = () => {
           err.powerbiDashboardName = "Dashboard Name is mandatory";
         if (!reportId) err.reportId = "Report Id is mandatory";
         if (!workspaceId) err.workspaceId = "Workspace Id is mandatory";
+        if (!selectedAccount) err.selectedAccount = "Account is mandatory";
+
         setFormError(err);
       }
     }
@@ -998,6 +1083,8 @@ const Dashboards = () => {
       setFormError(err);
       return;
     }
+
+
     /* ---------- CLOSED-GROUP ---------- */
     if (isClosedGroup) {
       if (powerbiDashboardName && reportId && workspaceId && dashboardRole) {
@@ -1010,6 +1097,7 @@ const Dashboards = () => {
             dashboardRole,
             ai_is_enabled: isAiEnabled ? 1 : 0,
             ...buildDbPayload(),
+            configId: selectedAccount?.value,
           })
           .then(handlePbUpdate);
       } else {
@@ -1019,6 +1107,7 @@ const Dashboards = () => {
         if (!reportId) err.reportId = "Report Id is mandatory";
         if (!workspaceId) err.workspaceId = "Workspace Id is mandatory";
         if (!dashboardRole) err.dashboardRole = "Role is mandatory";
+        if (!selectedAccount) err.selectedAccount = "Account is mandatory";
         setFormError(err);
       }
     } else if (isDynamicGroup) {
@@ -1057,6 +1146,8 @@ const Dashboards = () => {
           err.powerbiDashboardName = "Dashboard Name is mandatory";
         if (!reportId) err.reportId = "Report Id is mandatory";
         if (!workspaceId) err.workspaceId = "Workspace Id is mandatory";
+        if (!selectedAccount) err.selectedAccount = "Account is mandatory";
+
         setFormError(err);
       }
     }
@@ -1128,6 +1219,12 @@ const Dashboards = () => {
       setDashboardEmbedId(dashboard.dashboard_embed_id);
       setIsTrustedChecked(dashboard.trusted_attribute === 1);
       setSelectedPlatform("DOMO");
+      // fetchAccountNames(0);
+      {
+        const opts = await fetchAccountNames(0);
+        const match = opts.find(o => String(o.value) === String(dashboard.config_id));
+        if (match) setSelectedAccount(match);
+      }
     } else if (dashboard.dashboard_platform_flag === 1) {
       /* ───────── POWER BI ───────── */
       if (aiFlag) {
@@ -1153,6 +1250,12 @@ const Dashboards = () => {
       setReportId(dashboard.dashboard_embed_id);
       setWorkspaceId(dashboard.workspace_id);
       setSelectedPlatform("PowerBi");
+      // fetchAccountNames(1);
+      {
+        const opts = await fetchAccountNames(1);
+        const match = opts.find(o => String(o.value) === String(dashboard.config_id));
+        if (match) setSelectedAccount(match);
+      }
     } else if (dashboard.dashboard_platform_flag === 2) {
       /* ───────── TABLEAU ───────── */
       /* trusted-attribute */
@@ -1182,6 +1285,12 @@ const Dashboards = () => {
       setTableauDashboardEmbedLink(dashboard.dashboard_embed_id);
       setIsTableauTrustedChecked(dashboard.trusted_attribute === 1);
       setSelectedPlatform("Tableau");
+      // fetchAccountNames(2);
+      {
+        const opts = await fetchAccountNames(2);
+        const match = opts.find(o => String(o.value) === String(dashboard.config_id));
+        if (match) setSelectedAccount(match);
+      }
     }
 
     /* show modal */
@@ -1266,7 +1375,20 @@ const Dashboards = () => {
     }
 
     setSelectedPlatform(value);
+    setSelectedAccount(null);
   };
+
+  // When the modal is open and platform changes, load accounts and clear selection
+  useEffect(() => {
+    if (!show) return; // only when the add/edit modal is visible
+    const flag = platformToFlag(selectedPlatform);
+    if (flag !== null) {
+      // fetchAccountNames(flag);
+      // setSelectedAccount(null);
+      fetchAccountNames(flag);
+    }
+  }, [show, selectedPlatform]);
+
 
   /* ──────────────────────────────  EXCEL HELPERS  ─────────────────────────── */
   const handleExport = (e) => {
@@ -2022,6 +2144,26 @@ const Dashboards = () => {
 
                       <div className="p-6 space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          {/* Account selector (DOMO) */}
+                          <div>
+                            <label className="text-gray-700 font-medium">
+                              Account <span className="text-red-500">*</span>
+                            </label>
+                            <Select
+                              id="domoAccountSelect"
+                              options={accountOptions}
+                              value={selectedAccount}
+                              onChange={(opt) => setSelectedAccount(opt)}
+                              placeholder="Select an account"
+                              className="react-select-container mt-2"
+                              classNamePrefix="react-select"
+                              isClearable
+                            />
+                            <p className="text-red-500 text-xs mt-1">
+                              {formError.selectedAccount}
+                            </p>
+                          </div>
+
                           <div>
                             <label
                               className="text-gray-700 font-medium"
@@ -2239,6 +2381,26 @@ const Dashboards = () => {
 
                       <div className="p-6 space-y-6">
                         <div className="grid grid-cols-2 gap-4">
+                          {/* Account selector (Power BI) */}
+                          <div>
+                            <label className="text-gray-700 font-medium">
+                              Account <span className="text-red-500">*</span>
+                            </label>
+                            <Select
+                              id="pbiAccountSelect"
+                              options={accountOptions}
+                              value={selectedAccount}
+                              onChange={(opt) => setSelectedAccount(opt)}
+                              placeholder="Select an account"
+                              className="react-select-container mt-2"
+                              classNamePrefix="react-select"
+                              isClearable
+                            />
+                            <p className="text-red-500 text-xs mt-1">
+                              {formError.selectedAccount}
+                            </p>
+                          </div>
+
                           <div>
                             <label
                               htmlFor="powerbiDashboardName"
@@ -2546,6 +2708,26 @@ const Dashboards = () => {
 
                       <div className="p-6 space-y-6">
                         <div className="grid grid-cols-2 gap-4">
+                          {/* Account selector (Power BI) */}
+                          <div>
+                            <label className="text-gray-700 font-medium">
+                              Account <span className="text-red-500">*</span>
+                            </label>
+                            <Select
+                              id="pbiAccountSelect"
+                              options={accountOptions}
+                              value={selectedAccount}
+                              onChange={(opt) => setSelectedAccount(opt)}
+                              placeholder="Select an account"
+                              className="react-select-container mt-2"
+                              classNamePrefix="react-select"
+                              isClearable
+                            />
+                            <p className="text-red-500 text-xs mt-1">
+                              {formError.selectedAccount}
+                            </p>
+                          </div>
+
                           <div>
                             <label
                               htmlFor="tableauDashboardName"

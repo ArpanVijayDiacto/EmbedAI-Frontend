@@ -265,84 +265,6 @@ const Configure = () => {
 
 
 
-  /* ─── SNOWFLAKE-ONLY START ──────────────────────── */
-  // const getSnowflakeConfig = () => {
-  //   const token = jwt_decode(cookies.auth);
-  //   axios
-  //     .get(`${baseURL}/getSnowflakeConfigById`, {
-  //       data: { userDetails: { adminId: token.adminId } },
-  //     })
-  //     .then((res) => {
-  //       if (!res.data.snowflakeConfig?.length) {
-  //         setSaveSnowflakeUpdate(true); // will POST on first save
-  //         setSnowflakeCreatedOn(null);
-  //       } else {
-  //         const cfg = res.data.snowflakeConfig[0];
-  //         setSnowUsername(cfg.username);
-  //         setSnowPassword(cfg.password);
-  //         setSnowAccountId(cfg.account_id);
-  //         setSnowConfigId(cfg.id);
-  //         setSnowflakeCreatedOn((cfg.created_at || null));
-  //       }
-  //     })
-  //     .catch((err) => {
-  //       // 404 == not configured -> fine
-  //       if (err.response?.status === 404) setSaveSnowflakeUpdate(true);
-  //       else console.error(err);
-  //     });
-  // };
-
-  // const saveSnowflakeCredentials = () => {
-  //   if (!snowUsername || !snowPassword || !snowAccountId) {
-  //     const err = {};
-  //     if (!snowUsername) err.snowUsername = "Username is mandatory";
-  //     if (!snowPassword) err.snowPassword = "Password is mandatory";
-  //     if (!snowAccountId) err.snowAccountId = "Account ID is mandatory";
-  //     setFormError(err);
-  //     return;
-  //   }
-
-  //   setFormError({});
-  //   const token = jwt_decode(cookies.auth);
-  //   const body = {
-  //     userDetails: {
-  //       adminId: token.adminId,
-  //       organisationId: token.organisationId,
-  //     },
-  //     username: snowUsername,
-  //     password: snowPassword,
-  //     accountId: snowAccountId,
-  //     configId: snowConfigId, // PUT needs it
-  //   };
-
-  //   const isNew = saveSnowflakeUpdate || isConfiguring;
-  //   const request = isNew
-  //     ? axios.post(`${baseURL}/saveSnowflakeConfiguration`, body)
-  //     : axios.put(`${baseURL}/updateSnowflakeConfiguration`, body);
-
-  //   request
-  //     .then(() => {
-  //       toast.success(
-  //         isNew
-  //           ? "Credentials Added Successfully"
-  //           : "Credentials Updated Successfully"
-  //       );
-  //       setEditMode(false);
-  //       setIsConfiguring(false);
-  //       setSaveSnowflakeUpdate(false);
-  //       setSnowUsernameVisibility(false);
-  //       setSnowPasswordVisibility(false);
-  //       setSnowAccountIdVisibility(false);
-  //       getSnowflakeConfig(); // refresh state
-  //       closeModal();
-  //     })
-  //     .catch((error) => {
-  //       if (error.response?.status === 409) {
-  //         setFormError({ duplicateSnowflakeData: error.response.data.error });
-  //       } else toast.error("Something went wrong, please try again later");
-  //     });
-  // };
-
 
   const getSnowflakeConfig = () => {
     const token = jwt_decode(cookies.auth);
@@ -428,78 +350,6 @@ const Configure = () => {
   /* ─── SNOWFLAKE-ONLY END ────────────────────────── */
 
   /* ─── MYSQL-ONLY: GET ---------------------------------------------------- */
-  // const getMysqlConfig = () => {
-  //   const token = jwt_decode(cookies.auth);
-  //   axios
-  //     .get(`${baseURL}/getMysqlConfigById`, {
-  //       data: { userDetails: { userId: token.adminId } },
-  //     })
-  //     .then((res) => {
-  //       if (!res.data.mysqlConfig?.length) {
-  //         setSaveMysqlUpdate(true); // will POST on first save
-  //         setMysqlCreatedOn(null);
-  //       } else {
-  //         const cfg = res.data.mysqlConfig[0];
-  //         setMysqlUsername(cfg.username);
-  //         setMysqlPassword(cfg.password);
-  //         setMysqlHost(cfg.host);
-  //         setMysqlConfigId(cfg.id);
-  //         setMysqlCreatedOn(cfg.created_at || cfg.created_on || null);
-  //       }
-  //     })
-  //     .catch((err) => {
-  //       if (err.response?.status === 404) setSaveMysqlUpdate(true);
-  //       else console.error(err);
-  //     });
-  // };
-
-  /* ─── MYSQL-ONLY: SAVE / UPDATE ----------------------------------------- */
-  // const saveMysqlCredentials = () => {
-  //   if (!mysqlUsername || !mysqlPassword || !mysqlHost) {
-  //     const err = {};
-  //     if (!mysqlUsername) err.mysqlUsername = "Username is mandatory";
-  //     if (!mysqlPassword) err.mysqlPassword = "Password is mandatory";
-  //     if (!mysqlHost) err.mysqlHost = "Host is mandatory";
-  //     setFormError(err);
-  //     return;
-  //   }
-
-  //   setFormError({});
-
-  //   const body = {
-  //     username: mysqlUsername,
-  //     password: mysqlPassword,
-  //     host: mysqlHost,
-  //     configId: mysqlConfigId, // needed only for PUT
-  //   };
-
-  //   const isNew = saveMysqlUpdate || isConfiguring;
-  //   const request = isNew
-  //     ? axios.post(`${baseURL}/saveMysqlConfiguration`, body)
-  //     : axios.put(`${baseURL}/updateMysqlConfiguration`, body);
-
-  //   request
-  //     .then(() => {
-  //       toast.success(
-  //         isNew
-  //           ? "Credentials Added Successfully"
-  //           : "Credentials Updated Successfully"
-  //       );
-  //       setEditMode(false);
-  //       setIsConfiguring(false);
-  //       setSaveMysqlUpdate(false);
-  //       setMysqlUsernameVisibility(false);
-  //       setMysqlPasswordVisibility(false);
-  //       setMysqlHostVisibility(false);
-  //       getMysqlConfig(); // refresh local state
-  //       closeModal();
-  //     })
-  //     .catch((error) => {
-  //       if (error.response?.status === 409) {
-  //         setFormError({ duplicateMysqlData: error.response.data.error });
-  //       } else toast.error("Something went wrong, please try again later");
-  //     });
-  // };
 
   const getMysqlConfig = () => {
     const token = jwt_decode(cookies.auth);
@@ -919,74 +769,54 @@ const Configure = () => {
   };
 
 
+  const deleteSnowflakeConfig = async (id) => {
+    if (!confirm("Delete this Snowflake configuration?")) return;
+    const token = jwt_decode(cookies.auth);
+    await axios.delete(`${baseURL}/snowflake/config/${id}`, {
+      data: { userDetails: { adminId: token.adminId } }
+    })
+      .then(() => { toast.success("Deleted"); getSnowflakeConfig(); })
+      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
+  };
+
+  const deleteMysqlConfig = async (id) => {
+    if (!confirm("Delete this MySQL configuration?")) return;
+    const token = jwt_decode(cookies.auth);
+    await axios.delete(`${baseURL}/mysql/config/${id}`, {
+      data: { userDetails: { adminId: token.adminId } }
+    })
+      .then(() => { toast.success("Deleted"); getMysqlConfig(); })
+      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
+  };
+
+  const deleteMssqlConfig = async (id) => {
+    if (!confirm("Delete this MSSQL configuration?")) return;
+    const token = jwt_decode(cookies.auth);
+    await axios.delete(`${baseURL}/mssql/config/${id}`, {
+      data: { userDetails: { adminId: token.adminId } }
+    })
+      .then(() => { toast.success("Deleted"); getMssqlConfig(); })
+      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
+  };
+
+  const deleteLakehouseConfig = async (id) => {
+    if (!confirm("Delete this Lakehouse configuration?")) return;
+    const token = jwt_decode(cookies.auth);
+    await axios.delete(`${baseURL}/lakehouse/config/${id}`, {
+      data: { userDetails: { adminId: token.adminId } }
+    })
+      .then(() => { toast.success("Deleted"); getLakehouseConfig(); })
+      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
+  };
+
+
   const formatCreatedOn = (d) =>
     d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "2-digit", year: "numeric" }) : "";
 
 
   // Functions to GET credentials for all the different Platforms
 
-  // function getClientInfoById() {
-  //   axios.get(`${baseURL}/getClientInfoById`, {})
-  //     .then(function (response) {
-  //       if (Object.keys(response.data).length === 0) {
-  //         setEditMode(true);
-  //         setSaveUpdate(true);
-  //         setDomoAccountName("");
-  //         setDomoCreatedOn(null); // NEW
-  //         return;
-  //       }
-  //       decoded = jwt_decode(cookies.auth);
-  //       setOrgURL(decoded.companyName);
-  //       setClientId(response.data.clientDetails.admin_client_id);
-  //       setClientSecret(response.data.clientDetails.admin_client_secret);
-  //       setDomoAccountName(response.data.clientDetails.account_name || "");
-  //       setDomoCreatedOn(response.data.clientDetails.created_on || null); // NEW
-  //     })
-  //     .catch(function (error) {
-  //       console.log(error);
-  //     });
-  // }
 
-  // function getPowerBiClientInfoById() {
-  //   axios.get(`${baseURL}/getPowerBiClientInfoById`, {})
-  //     .then(function (response) {
-  //       if (Object.keys(response.data).length === 0) {
-  //         setSavePowerbiUpdate(true);
-  //         setPowerbiAccountName("");
-  //         setPowerbiCreatedOn(null); // NEW
-  //         return;
-  //       }
-  //       decoded = jwt_decode(cookies.auth);
-  //       setOrgURL(decoded.companyName);
-  //       setPowerbiClientId(response.data.clientDetails.admin_client_id);
-  //       setPowerbiClientSecret(response.data.clientDetails.admin_client_secret);
-  //       setPowerbiTenantId(response.data.clientDetails.admin_tenant_id);
-  //       setPowerbiAccountName(response.data.clientDetails.account_name || "");
-  //       setPowerbiCreatedOn(response.data.clientDetails.created_on || null); // NEW
-  //     })
-  //     .catch(function (error) { /* noop */ });
-  // }
-
-  // function getTableauClientInfoById() {
-  //   axios.get(`${baseURL}/getTableauClientInfoById`, {})
-  //     .then(function (response) {
-  //       if (Object.keys(response.data).length === 0) {
-  //         setSaveTableauUpdate(true);
-  //         setTableauAccountName("");
-  //         setTableauCreatedOn(null); // NEW
-  //         return;
-  //       }
-  //       decoded = jwt_decode(cookies.auth);
-  //       setOrgURL(decoded.companyName);
-  //       setTableauClientId(response.data.clientDetails.app_client_id);
-  //       setTableauSecretId(response.data.clientDetails.app_secret_id);
-  //       setTableauSecretValue(response.data.clientDetails.app_secret_value);
-  //       setTableauUsername(response.data.clientDetails.admin_username);
-  //       setTableauAccountName(response.data.clientDetails.account_name || "");
-  //       setTableauCreatedOn(response.data.clientDetails.created_on || null); // NEW
-  //     })
-  //     .catch(function (error) { /* noop */ });
-  // }
   function getClientInfoById() {
     axios.get(`${baseURL}/getClientInfoById`, {})
       .then(function (response) {
@@ -1073,177 +903,7 @@ const Configure = () => {
   }
 
 
-  // // ---------------- DOMO ----------------
-  // function saveCredentials() {
-  //   if (orgUrl && clientId && clientSecret && domoAccountName) {
-  //     // Remove error messages
-  //     setFormError({});
 
-  //     const isNewCredential = saveUpdate || isConfiguring;
-  //     const body = {
-  //       adminClientId: clientId,
-  //       adminClientSecret: clientSecret,
-  //       accountName: domoAccountName,       // <- NEW
-  //     };
-
-  //     const axiosRequest = isNewCredential
-  //       ? axios.post(`${baseURL}/saveClientConfiguration`, body)
-  //       : axios.put(`${baseURL}/updateClientConfiguration`, body);
-
-  //     axiosRequest
-  //       .then(function () {
-  //         setEditMode(false);
-  //         setIsConfiguring(false);
-  //         setSaveUpdate(false);
-  //         setClientIdVisibility(false);
-  //         setClientSecretVisibility(false);
-
-  //         axios.post(`${baseURL}/logAdminEvent`, {
-  //           eventType: "client secrets saved",
-  //           info: "",
-  //         });
-
-  //         toast.success(
-  //           isNewCredential ? "Credentials Added Successfully" : "Credentials Updated Successfully"
-  //         );
-  //         closeModal();
-  //       })
-  //       .catch((error) => {
-  //         if (error.response && error.response.data === "Duplicate Entry") {
-  //           setFormError({ duplicateClientData: "Provided client details already exist." });
-  //         } else {
-  //           toast.error("Something went Wrong, Please try again later");
-  //         }
-  //       });
-  //   } else {
-  //     const err = {};
-  //     if (!orgUrl) err.orgUrl = "Organisational URL is mandatory";
-  //     if (!clientId) err.clientId = "Client ID is mandatory";
-  //     if (!clientSecret) err.clientSecret = "Client Secret is mandatory";
-  //     if (!domoAccountName) err.accountName = "Account name is mandatory";
-  //     setFormError(err);
-  //   }
-  // }
-
-  // // ---------------- POWER BI ----------------
-  // function savePowerbiCredentials() {
-  //   if (orgUrl && powerbiClientId && powerbiClientSecret && powerbiTenantId && powerbiAccountName) {
-  //     // Remove error messages
-  //     setFormError({});
-
-  //     const isNewCredential = savePowerbiUpdate || isConfiguring;
-  //     const body = {
-  //       adminClientId: powerbiClientId,
-  //       adminClientSecret: powerbiClientSecret,
-  //       adminTenantId: powerbiTenantId,
-  //       accountName: powerbiAccountName,     // <- NEW
-  //     };
-
-  //     const axiosRequest = isNewCredential
-  //       ? axios.post(`${baseURL}/savePowerbiClientConfiguration`, body)
-  //       : axios.put(`${baseURL}/updatePowerbiClientConfiguration`, body);
-
-  //     axiosRequest
-  //       .then(function () {
-  //         setEditMode(false);
-  //         setIsConfiguring(false);
-  //         setSavePowerbiUpdate(false);
-  //         setPowerbiClientIdVisibility(false);
-  //         setPowerbiClientSecretVisibility(false);
-  //         setTenantIdVisibility(false);
-
-  //         axios.post(`${baseURL}/logAdminEvent`, {
-  //           eventType: "PowerBi client secrets saved",
-  //           info: "",
-  //         });
-
-  //         toast.success(
-  //           isNewCredential ? "Credentials Added Successfully" : "Credentials Updated Successfully"
-  //         );
-  //         closeModal();
-  //       })
-  //       .catch((error) => {
-  //         if (error.response && error.response.data === "Duplicate Entry") {
-  //           setFormError({ duplicateClientData: "Provided client details already exist." });
-  //         } else {
-  //           toast.error("Something went Wrong, Please try again later");
-  //         }
-  //       });
-  //   } else {
-  //     const err = {};
-  //     if (!orgUrl) err.orgUrl = "Organisational URL is mandatory";
-  //     if (!powerbiClientId) err.powerbiClientId = "App Client ID is mandatory";
-  //     if (!powerbiClientSecret) err.powerbiClientSecret = "App Client Secret is mandatory";
-  //     if (!powerbiTenantId) err.powerbiTenantId = "Tenant ID is mandatory";
-  //     if (!powerbiAccountName) err.accountName = "Account name is mandatory";
-  //     setFormError(err);
-  //   }
-  // }
-
-  // // ---------------- TABLEAU ----------------
-  // function saveTableauCredentials() {
-  //   if (
-  //     orgUrl &&
-  //     tableauClientId &&
-  //     tableauSecretId &&
-  //     tableauSecretValue &&
-  //     tableauUsername &&
-  //     tableauAccountName
-  //   ) {
-  //     // Remove error messages
-  //     setFormError({});
-
-  //     const isNewCredential = saveTableauUpdate || isConfiguring;
-  //     const body = {
-  //       appClientId: tableauClientId,
-  //       appSecretId: tableauSecretId,
-  //       appSecretValue: tableauSecretValue,
-  //       adminUsername: tableauUsername,
-  //       accountName: tableauAccountName,     // <- NEW
-  //     };
-
-  //     const axiosRequest = isNewCredential
-  //       ? axios.post(`${baseURL}/saveTableauClientConfiguration`, body)
-  //       : axios.put(`${baseURL}/updateTableauClientConfiguration`, body);
-
-  //     axiosRequest
-  //       .then(function () {
-  //         setEditMode(false);
-  //         setIsConfiguring(false);
-  //         setSaveTableauUpdate(false);
-  //         setTableauClientIdVisibility(false);
-  //         setTableauSecretIdVisibility(false);
-  //         setTableauSecretValueVisibility(false);
-  //         setAdminUsernameVisibility(false);
-
-  //         axios.post(`${baseURL}/logAdminEvent`, {
-  //           eventType: "Tableau client secrets saved",
-  //           info: "",
-  //         });
-
-  //         toast.success(
-  //           isNewCredential ? "Credentials Added Successfully" : "Credentials Updated Successfully"
-  //         );
-  //         closeModal();
-  //       })
-  //       .catch((error) => {
-  //         if (error.response && error.response.data === "Duplicate Entry") {
-  //           setFormError({ duplicateClientData: "Provided client details already exist." });
-  //         } else {
-  //           toast.error("Something went Wrong, Please try again later");
-  //         }
-  //       });
-  //   } else {
-  //     const err = {};
-  //     if (!orgUrl) err.orgUrl = "Organisational URL is mandatory";
-  //     if (!tableauClientId) err.tableauClientId = "App Client ID is mandatory";
-  //     if (!tableauSecretId) err.tableauSecretId = "App Secret ID is mandatory";
-  //     if (!tableauSecretValue) err.tableauSecretValue = "App Secret Value is mandatory";
-  //     if (!tableauUsername) err.tableauUsername = "Username is mandatory";
-  //     if (!tableauAccountName) err.accountName = "Account name is mandatory";
-  //     setFormError(err);
-  //   }
-  // }
 
   function saveCredentials() {
     const domoDraft = draft.DOMO ?? {};
@@ -1416,6 +1076,40 @@ const Configure = () => {
   }
 
 
+  // ----- DELETE HELPERS -----
+  const deleteDomoConfig = async (id) => {
+    if (!confirm("Delete this DOMO configuration?")) return;
+    const token = jwt_decode(cookies.auth);
+    await axios.delete(`${baseURL}/clientInfo/${id}`, {
+      data: { userDetails: { organisationId: token.organisationId, adminId: token.adminId } }
+    })
+      .then(() => {
+        toast.success("Deleted");
+        getClientInfoById();
+      })
+      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
+  };
+
+  const deletePowerbiConfig = async (id) => {
+    if (!confirm("Delete this Power BI configuration?")) return;
+    const token = jwt_decode(cookies.auth);
+    await axios.delete(`${baseURL}/powerbi/clientInfo/${id}`, {
+      data: { userDetails: { organisationId: token.organisationId, adminId: token.adminId } }
+    })
+      .then(() => { toast.success("Deleted"); getPowerBiClientInfoById(); })
+      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
+  };
+
+  const deleteTableauConfig = async (id) => {
+    if (!confirm("Delete this Tableau configuration?")) return;
+    const token = jwt_decode(cookies.auth);
+    await axios.delete(`${baseURL}/tableau/clientInfo/${id}`, {
+      data: { userDetails: { organisationId: token.organisationId, adminId: token.adminId } }
+    })
+      .then(() => { toast.success("Deleted"); getTableauClientInfoById(); })
+      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
+  };
+
 
 
 
@@ -1567,6 +1261,10 @@ const Configure = () => {
       MSSQL: { username: "", password: "", server: "" },
       Lakehouse: { azureClientId: "", azureClientSecret: "", sqlServer: "", sqlDatabase: "" },
     });
+    // 🔹 Clear BI account-names so they never prefill
+    setDomoAccountName("");
+    setPowerbiAccountName("");
+    setTableauAccountName("");
     setIsModalOpen(true);
   };
 
@@ -1703,7 +1401,7 @@ const Configure = () => {
   };
 
   // Card helpers
-  const CardShell = ({ platform, category, title, subtitle, children, onEdit }) => (
+  const CardShell = ({ platform, category, title, subtitle, children, onEdit, onDelete }) => (
     <div className="relative bg-white rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden group border border-gray-100">
       <div className="bg-gray-50 p-3 border-b flex items-center justify-between">
         <div className="flex items-center space-x-3">
@@ -1734,9 +1432,9 @@ const Configure = () => {
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-1.5">
             <button
+              onClick={onDelete}
               className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
               title="Delete"
-            // hook up when delete API exists
             >
               <FiTrash2 size={17} />
             </button>
@@ -1768,7 +1466,7 @@ const Configure = () => {
 
   return (
     <>
-      <Toaster position="top-right" />
+
       {primaryActiveTab && activeTab && (
         <div className="py-8 px-10">
           <label className="px-3 text-2xl text-gray-900 capitalize font-medium">
@@ -2001,6 +1699,7 @@ const Configure = () => {
                             </p>
                           }
                           onEdit={() => openEditModal("DOMO", cfg)}
+                          onDelete={() => deleteDomoConfig(cfg.id)}
                         >
                           <p className="text-sm text-gray-700 mb-2">
                             Created on:{" "}
@@ -2065,6 +1764,8 @@ const Configure = () => {
                             </p>
                           }
                           onEdit={() => openEditModal("PowerBi", cfg)}
+                          onDelete={() => deletePowerbiConfig(cfg.id)}
+
                         >
                           <p className="text-sm text-gray-700 mb-2">
                             Created on:{" "}
@@ -2130,6 +1831,8 @@ const Configure = () => {
                             </p>
                           }
                           onEdit={() => openEditModal("Tableau", cfg)}
+                          onDelete={() => deleteTableauConfig(cfg.id)}
+
                         >
                           <p className="text-sm text-gray-700 mb-2">
                             Created on:{" "}
@@ -2214,6 +1917,8 @@ const Configure = () => {
                           platform="Snowflake"
                           category="Database"
                           onEdit={() => openEditModal("Snowflake", cfg)}
+                          onDelete={() => deleteSnowflakeConfig(cfg.id)}
+
                         >
                           <p className="text-sm font-semibold text-gray-700 mb-1">
                             Username: <span className="text-gray-500 font-normal">{cfg.username}</span>
@@ -2271,6 +1976,8 @@ const Configure = () => {
                           platform="MySQL"
                           category="Database"
                           onEdit={() => openEditModal("MySQL", cfg)}
+                          onDelete={() => deleteMysqlConfig(cfg.id)}
+
                         >
                           <p className="text-sm font-semibold text-gray-700 mb-1">
                             Username: <span className="text-gray-500 font-normal">{cfg.username}</span>
@@ -2328,6 +2035,8 @@ const Configure = () => {
                           platform="MSSQL"
                           category="Database"
                           onEdit={() => openEditModal("MSSQL", cfg)}
+                          onDelete={() => deleteMssqlConfig(cfg.id)}
+
                         >
                           <p className="text-sm font-semibold text-gray-700 mb-1">
                             Username: <span className="text-gray-500 font-normal">{cfg.username}</span>
@@ -2386,6 +2095,8 @@ const Configure = () => {
                           category="Database"
                           title="Lakehouse"
                           onEdit={() => openEditModal("Lakehouse", cfg)}
+                          onDelete={() => deleteLakehouseConfig(cfg.id)}
+
                         >
                           <p className="text-sm text-gray-700 mb-2">
                             Created on:{" "}
@@ -2454,7 +2165,7 @@ const Configure = () => {
                 {/* Body - Scrollable */}
                 <div className="px-6 py-5 space-y-6 overflow-y-auto flex-1">
                   {/* Select Platform */}
-                  <div>
+                  {/* <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Select platform <span className="text-red-600">*</span>
                       {modalMode === "edit" && (
@@ -2467,14 +2178,48 @@ const Configure = () => {
                           (opt) => opt.value === modalSelectedPlatform
                         ) || null
                       }
-                      onChange={(opt) => setModalSelectedPlatform(opt?.value || null)}
+                      onChange={(opt) => {
+                        // Clear all BI account names when switching
+                        setDomoAccountName("");
+                        setPowerbiAccountName("");
+                        setTableauAccountName("");
+                        setModalSelectedPlatform(opt?.value || null);
+                      }}
                       options={primaryActiveTab === "BiPlatforms" ? biOptions : dbOptions}
                       placeholder="Choose a platform…"
                       isDisabled={modalMode === "edit"}
                       isClearable={modalMode !== "edit"}
                       classNamePrefix="select"
                     />
-                  </div>
+                  </div> */}
+
+                  {/* Select Platform – only in Add mode */}
+                  {modalMode === "add" && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Select platform <span className="text-red-600">*</span>
+                      </label>
+                      <Select
+                        value={
+                          (primaryActiveTab === "BiPlatforms" ? biOptions : dbOptions).find(
+                            (opt) => opt.value === modalSelectedPlatform
+                          ) || null
+                        }
+                        onChange={(opt) => {
+                          // Clear BI account names when switching
+                          setDomoAccountName("");
+                          setPowerbiAccountName("");
+                          setTableauAccountName("");
+                          setModalSelectedPlatform(opt?.value || null);
+                        }}
+                        options={primaryActiveTab === "BiPlatforms" ? biOptions : dbOptions}
+                        placeholder="Choose a platform…"
+                        isClearable
+                        classNamePrefix="select"
+                      />
+                    </div>
+                  )}
+
 
                   {/* Account Name (BI only) */}
                   {primaryActiveTab === "BiPlatforms" && modalSelectedPlatform && (
