@@ -1182,6 +1182,7 @@ const Dashboards = () => {
     );
     console.log("data", data)
 
+    setSelectedAccount({ value: data.account_id, label: data.account_name }); // label will be set later
     /* 3. AI FLAG */
     const aiFlag = data.is_ai_enabled;
     setIsAiEnabled(aiFlag);

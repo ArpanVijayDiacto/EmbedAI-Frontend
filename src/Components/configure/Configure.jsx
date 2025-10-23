@@ -940,6 +940,7 @@ const Configure = () => {
 
           toast.success(isNewCredential ? "Credentials Added Successfully" : "Credentials Updated Successfully");
           closeModal();
+          getClientInfoById(); // Refresh data after save
         })
         .catch((error) => {
           if (error.response && error.response.data === "Duplicate Entry") {
@@ -994,6 +995,7 @@ const Configure = () => {
 
           toast.success(isNewCredential ? "Credentials Added Successfully" : "Credentials Updated Successfully");
           closeModal();
+          getPowerBiClientInfoById(); // Refresh data after save
         })
         .catch((error) => {
           if (error.response && error.response.data === "Duplicate Entry") {
@@ -1056,6 +1058,7 @@ const Configure = () => {
 
           toast.success(isNewCredential ? "Credentials Added Successfully" : "Credentials Updated Successfully");
           closeModal();
+          getTableauClientInfoById(); // Refresh data after save
         })
         .catch((error) => {
           if (error.response && error.response.data === "Duplicate Entry") {
@@ -1353,13 +1356,43 @@ const Configure = () => {
 
 
 
+  // const closeModal = () => {
+  //   setIsModalOpen(false);
+  //   setEditMode(false);
+  //   setIsConfiguring(false);
+  //   setFormError({});
+  // };
+
   const closeModal = () => {
     setIsModalOpen(false);
     setEditMode(false);
     setIsConfiguring(false);
     setFormError({});
+    
+    // Reset all visibility states
+    setClientIdVisibility(false);
+    setClientSecretVisibility(false);
+    setPowerbiClientIdVisibility(false);
+    setPowerbiClientSecretVisibility(false);
+    setTenantIdVisibility(false);
+    setTableauSecretIdVisibility(false);
+    setTableauClientIdVisibility(false);
+    setTableauSecretValueVisibility(false);
+    setAdminUsernameVisibility(false);
+    setSnowUsernameVisibility(false);
+    setSnowPasswordVisibility(false);
+    setSnowAccountIdVisibility(false);
+    setMysqlUsernameVisibility(false);
+    setMysqlPasswordVisibility(false);
+    setMysqlHostVisibility(false);
+    setMssqlUsernameVisibility(false);
+    setMssqlPasswordVisibility(false);
+    setMssqlServerVisibility(false);
+    setLhAzureClientIdVisibility(false);
+    setLhAzureClientSecretVisibility(false);
+    setLhSqlServerVisibility(false);
+    setLhSqlDatabaseVisibility(false);
   };
-
 
 
   // Save dispatcher from modal based on selected platform and current primary tab
