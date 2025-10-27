@@ -772,8 +772,8 @@ const Configure = () => {
   const deleteSnowflakeConfig = async (id) => {
     if (!confirm("Delete this Snowflake configuration?")) return;
     const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/snowflake/config/${id}`, {
-      data: { userDetails: { adminId: token.adminId } }
+    await axios.delete(`${baseURL}/deleteDatabaseCredentials/${id}`, {
+      data: {  databasePlatformFlag: 'Snowflake' }
     })
       .then(() => { toast.success("Deleted"); getSnowflakeConfig(); })
       .catch((e) => toast.error(e?.response?.data || "Delete failed"));
@@ -782,8 +782,8 @@ const Configure = () => {
   const deleteMysqlConfig = async (id) => {
     if (!confirm("Delete this MySQL configuration?")) return;
     const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/mysql/config/${id}`, {
-      data: { userDetails: { adminId: token.adminId } }
+    await axios.delete(`${baseURL}/deleteDatabaseCredentials/${id}`, {
+      data: {  databasePlatformFlag: 'MYSQL' }
     })
       .then(() => { toast.success("Deleted"); getMysqlConfig(); })
       .catch((e) => toast.error(e?.response?.data || "Delete failed"));
@@ -792,8 +792,8 @@ const Configure = () => {
   const deleteMssqlConfig = async (id) => {
     if (!confirm("Delete this MSSQL configuration?")) return;
     const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/mssql/config/${id}`, {
-      data: { userDetails: { adminId: token.adminId } }
+    await axios.delete(`${baseURL}/deleteDatabaseCredentials/${id}`, {
+      data: {  databasePlatformFlag: 'MSSQL' }
     })
       .then(() => { toast.success("Deleted"); getMssqlConfig(); })
       .catch((e) => toast.error(e?.response?.data || "Delete failed"));
@@ -802,8 +802,8 @@ const Configure = () => {
   const deleteLakehouseConfig = async (id) => {
     if (!confirm("Delete this Lakehouse configuration?")) return;
     const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/lakehouse/config/${id}`, {
-      data: { userDetails: { adminId: token.adminId } }
+    await axios.delete(`${baseURL}/deleteDatabaseCredentials/${id}`, {
+      data: {  databasePlatformFlag: 'Lakehouse'}
     })
       .then(() => { toast.success("Deleted"); getLakehouseConfig(); })
       .catch((e) => toast.error(e?.response?.data || "Delete failed"));
@@ -1080,8 +1080,8 @@ const Configure = () => {
   const deleteDomoConfig = async (id) => {
     if (!confirm("Delete this DOMO configuration?")) return;
     const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/clientInfo/${id}`, {
-      data: { userDetails: { organisationId: token.organisationId, adminId: token.adminId } }
+    await axios.delete(`${baseURL}/deleteBiPlatformCredentials/${id}`, {
+      data: {  dashboardPlatformFlag: 0}
     })
       .then(() => {
         toast.success("Deleted");
@@ -1093,8 +1093,8 @@ const Configure = () => {
   const deletePowerbiConfig = async (id) => {
     if (!confirm("Delete this Power BI configuration?")) return;
     const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/powerbi/clientInfo/${id}`, {
-      data: { userDetails: { organisationId: token.organisationId, adminId: token.adminId } }
+    await axios.delete(`${baseURL}/deleteBiPlatformCredentials/${id}`, {
+      data: { dashboardPlatformFlag: 1}
     })
       .then(() => { toast.success("Deleted"); getPowerBiClientInfoById(); })
       .catch((e) => toast.error(e?.response?.data || "Delete failed"));
@@ -1103,8 +1103,8 @@ const Configure = () => {
   const deleteTableauConfig = async (id) => {
     if (!confirm("Delete this Tableau configuration?")) return;
     const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/tableau/clientInfo/${id}`, {
-      data: { userDetails: { organisationId: token.organisationId, adminId: token.adminId } }
+    await axios.delete(`${baseURL}/deleteBiPlatformCredentials/${id}`, {
+      data: { dashboardPlatformFlag:2}
     })
       .then(() => { toast.success("Deleted"); getTableauClientInfoById(); })
       .catch((e) => toast.error(e?.response?.data || "Delete failed"));
