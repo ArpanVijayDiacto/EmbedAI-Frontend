@@ -45,8 +45,6 @@ import {
 import { AiOutlineMinusCircle, AiOutlinePlusCircle } from "react-icons/ai";
 import { FeatureContext } from "../../context/FeatureContext.jsx";
 
-
-
 const Datasets = () => {
   /* ─────────────── Theme & outlet context ─────────────── */
   const { selectedColor } = useTheme();
@@ -56,9 +54,7 @@ const Datasets = () => {
   const navigate = useNavigate();
   const [showMyAssetsOnly, setShowMyAssetsOnly] = useState(false);
 
-const [isAssetsLoading, setIsAssetsLoading] = useState(false);
-
-
+  const [isAssetsLoading, setIsAssetsLoading] = useState(false);
 
   /* ─────────────── Snowflake connection ─────────────── */
   const [snowflakeAccounts, setSnowflakeAccounts] = useState([]);
@@ -264,7 +260,7 @@ const [isAssetsLoading, setIsAssetsLoading] = useState(false);
       console.log("token", token);
       if (!token) return {};
       const d = jwt_decode(token);
-      console.log('d', d)
+      console.log("d", d);
       return {
         adminId: d.adminId ?? d.id ?? d.userId ?? d.user_id,
         organisationId:
@@ -307,21 +303,16 @@ const [isAssetsLoading, setIsAssetsLoading] = useState(false);
         // don’t hard-fail UX; just warn so you can diagnose
         console.warn("logAssetEvent: missing user/org in JWT");
       }
-      await axios.post(
-        `${baseURL}/logAssetEvent`,
-        {
-          eventType,           // exact labels you requested
-          assetId,             // db/asset id when we have it
-          userId,
-          organisationId,
-        },
-        
-      );
+      await axios.post(`${baseURL}/logAssetEvent`, {
+        eventType, // exact labels you requested
+        assetId, // db/asset id when we have it
+        userId,
+        organisationId,
+      });
     } catch (e) {
       console.warn("logAssetEvent failed", e?.response?.data || e.message);
     }
   };
-
 
   /* ─────────────── Constants ─────────────── */
   const tablePlatforms = Object.entries(datasetsObject)
@@ -378,10 +369,10 @@ const [isAssetsLoading, setIsAssetsLoading] = useState(false);
     Array.isArray(v)
       ? v
       : typeof v === "string"
-        ? JSON.parse(v || "[]")
-        : v == null
-          ? []
-          : [v];
+      ? JSON.parse(v || "[]")
+      : v == null
+      ? []
+      : [v];
 
   /** Normalise rows from /getUserAssets (centralized schema) */
   const normalise = (rows) =>
@@ -466,45 +457,44 @@ const [isAssetsLoading, setIsAssetsLoading] = useState(false);
   // };
 
   // ⬇️ REPLACE your current fetchUserAssets with this version
-const fetchUserAssets = async () => {
-  setIsAssetsLoading(true);
-  try {
-    const { data } = await axios.get(`${baseURL}/getUserAssets`);
-    const {
-      snowflakeAssets = [],
-      mysqlAssets = [],
-      mssqlAssets = [],
-      excelAssets = [],
-      lakehouseAssets = [],
-    } = data || {};
-
-    const raw = [
-      ...snowflakeAssets,
-      ...mysqlAssets,
-      ...mssqlAssets,
-      ...excelAssets,
-      ...lakehouseAssets,
-    ];
-
-    let assets = [];
+  const fetchUserAssets = async () => {
+    setIsAssetsLoading(true);
     try {
-      assets = normalise(raw);
-    } catch (parseErr) {
-      console.error("Failed to normalise asset rows", parseErr);
-      enqueueSnackbar("Malformed data received from server", {
-        variant: "error",
-      });
+      const { data } = await axios.get(`${baseURL}/getUserAssets`);
+      const {
+        snowflakeAssets = [],
+        mysqlAssets = [],
+        mssqlAssets = [],
+        excelAssets = [],
+        lakehouseAssets = [],
+      } = data || {};
+
+      const raw = [
+        ...snowflakeAssets,
+        ...mysqlAssets,
+        ...mssqlAssets,
+        ...excelAssets,
+        ...lakehouseAssets,
+      ];
+
+      let assets = [];
+      try {
+        assets = normalise(raw);
+      } catch (parseErr) {
+        console.error("Failed to normalise asset rows", parseErr);
+        enqueueSnackbar("Malformed data received from server", {
+          variant: "error",
+        });
+      }
+
+      setDatabaseAssets(assets);
+    } catch (err) {
+      console.error("Error fetching user assets:", err);
+      enqueueSnackbar("Failed to fetch user assets", { variant: "error" });
+    } finally {
+      setIsAssetsLoading(false);
     }
-
-    setDatabaseAssets(assets);
-  } catch (err) {
-    console.error("Error fetching user assets:", err);
-    enqueueSnackbar("Failed to fetch user assets", { variant: "error" });
-  } finally {
-    setIsAssetsLoading(false);
-  }
-};
-
+  };
 
   const getCreatedAssetId = (data) => {
     console.log("getCreatedAssetId input:", data);
@@ -589,14 +579,11 @@ const fetchUserAssets = async () => {
     }
 
     if (showMyAssetsOnly) {
-
       const loggedInAdminId = getUserDetails().adminId;
       list = list.filter((asset) => {
         // console.log(asset ,asset.adminId , loggedInAdminId , asset.adminId === loggedInAdminId )
-        return asset.adminId === loggedInAdminId
-      }
-
-      );
+        return asset.adminId === loggedInAdminId;
+      });
     }
     return list;
   }, [databaseAssets, debouncedSearchText, platformFilter, showMyAssetsOnly]);
@@ -731,9 +718,18 @@ const fetchUserAssets = async () => {
       const { data } = await axios.get(`${baseURL}/api/snowflake/tables`, {
         params: { warehouse, database, schema, accountId, username },
       });
-      setSnowflakeTables(
-        (data.tables || []).map((t) => ({ label: t.name, value: t.name }))
-      );
+      let combinedArr = [
+        ...(data.tables || []).map((t) => ({
+          label: `${t.name} [Table]`,
+          value: t.name,
+        })),
+        ...(data.views || []).map((t) => ({
+          label: `${t.name} [View]`,
+          value: t.name,
+        })),
+      ];
+
+      setSnowflakeTables(combinedArr);
     } catch (error) {
       console.error("Error fetching tables:", error);
       setSnowflakeTables([]);
@@ -788,8 +784,8 @@ const fetchUserAssets = async () => {
     const cfg = mysqlConfig?.id
       ? mysqlConfig
       : mysqlConfig?.value?.id
-        ? mysqlConfig.value
-        : null;
+      ? mysqlConfig.value
+      : null;
 
     if (!cfg || !database) {
       console.error("Missing required parameters for MySQL tables fetch:", {
@@ -1026,8 +1022,8 @@ const fetchUserAssets = async () => {
     const next = Array.isArray(nextOptions)
       ? nextOptions
       : nextOptions
-        ? [nextOptions]
-        : [];
+      ? [nextOptions]
+      : [];
     setSelected(next);
 
     const names = next.map(getItemTableName).filter(Boolean);
@@ -1182,7 +1178,10 @@ const fetchUserAssets = async () => {
     //   .post(`${baseURL}/saveMysqlTableAsset`, buildDbPayload())
     //   .then(({ data }) => {
     try {
-      const { data } = await axios.post(`${baseURL}/saveMysqlTableAsset`, buildDbPayload());
+      const { data } = await axios.post(
+        `${baseURL}/saveMysqlTableAsset`,
+        buildDbPayload()
+      );
       handleCloseModal();
       handleDashboardModalClose();
       fetchUserAssets();
@@ -1254,7 +1253,9 @@ const fetchUserAssets = async () => {
 
   const deleteSnowflakeAsset = async (assetId) => {
     try {
-      await axios.post(`${baseURL}/deleteSnowflakeTableAssetCredentials`, { assetId });
+      await axios.post(`${baseURL}/deleteSnowflakeTableAssetCredentials`, {
+        assetId,
+      });
       enqueueSnackbar("Dataset deleted", { variant: "success" });
       fetchUserAssets();
 
@@ -1286,7 +1287,10 @@ const fetchUserAssets = async () => {
     //   .post(`${baseURL}/saveMssqlTableAssetCredentials`, buildDbPayload())
     //   .then(({ data }) => {
     try {
-      const { data } = await axios.post(`${baseURL}/saveMssqlTableAssetCredentials`, buildDbPayload());
+      const { data } = await axios.post(
+        `${baseURL}/saveMssqlTableAssetCredentials`,
+        buildDbPayload()
+      );
       handleCloseModal();
       handleDashboardModalClose();
       fetchUserAssets();
@@ -1295,7 +1299,7 @@ const fetchUserAssets = async () => {
       });
 
       const newId = singleSelection ? getCreatedAssetId(data) : null;
-      await logAssetEvent(ASSET_EVENTS.ADD, newId)
+      await logAssetEvent(ASSET_EVENTS.ADD, newId);
 
       if (singleSelection) {
         const newId = getCreatedAssetId(data);
@@ -1313,7 +1317,7 @@ const fetchUserAssets = async () => {
         enqueueSnackbar(msg, { variant: "error" });
       }
       // });
-    };
+    }
   }
 
   // const deleteMssqlAsset = (assetId) => {
@@ -1333,14 +1337,12 @@ const fetchUserAssets = async () => {
         .then(() => {
           enqueueSnackbar("Dataset deleted", { variant: "success" });
           fetchUserAssets();
-        })
+        });
       await logAssetEvent(ASSET_EVENTS.DELETE, assetId);
     } catch (error) {
       console.error("Error logging delete event for MSSQL asset:", error);
     }
-
   };
-
 
   // function saveLakehouseCredentials() {
   async function saveLakehouseCredentials() {
@@ -1348,11 +1350,14 @@ const fetchUserAssets = async () => {
       Array.isArray(selectedLakehouseTables) &&
       selectedLakehouseTables.length === 1;
 
-    axios
+    axios;
     // .post(`${baseURL}/saveLakehouseTableAssetCredentials`, buildDbPayload())
     // .then(({ data }) => {
     try {
-      const { data } = await axios.post(`${baseURL}/saveLakehouseTableAssetCredentials`, buildDbPayload());
+      const { data } = await axios.post(
+        `${baseURL}/saveLakehouseTableAssetCredentials`,
+        buildDbPayload()
+      );
       handleCloseModal();
       handleDashboardModalClose();
       fetchUserAssets();
@@ -1399,7 +1404,7 @@ const fetchUserAssets = async () => {
         });
       }
       // });
-    };
+    }
   }
 
   const deleteLakehouseAsset = async (assetId) => {
@@ -1409,12 +1414,11 @@ const fetchUserAssets = async () => {
         .then(() => {
           enqueueSnackbar("Dataset deleted", { variant: "success" });
           fetchUserAssets();
-        })
+        });
       await logAssetEvent(ASSET_EVENTS.DELETE, assetId);
     } catch (error) {
       console.error("Error logging delete event for Lakehouse asset:", error);
     }
-
   };
 
   // const deleteLakehouseAsset = (assetId) => {
@@ -1524,10 +1528,14 @@ const fetchUserAssets = async () => {
   }
 
   async function deleteExcelAsset(id) {
-
-    try { await axios.post(`${baseURL}/deleteExcelDataset`, { id }); enqueueSnackbar("Dataset deleted", { variant: "success" }); fetchUserAssets(); await logAssetEvent(ASSET_EVENTS.DELETE, id); }
-    catch { enqueueSnackbar("Failed to delete", { variant: "error" }); }
-
+    try {
+      await axios.post(`${baseURL}/deleteExcelDataset`, { id });
+      enqueueSnackbar("Dataset deleted", { variant: "success" });
+      fetchUserAssets();
+      await logAssetEvent(ASSET_EVENTS.DELETE, id);
+    } catch {
+      enqueueSnackbar("Failed to delete", { variant: "error" });
+    }
   }
   // function deleteExcelAsset(id) {
   //   axios
@@ -1639,8 +1647,8 @@ const fetchUserAssets = async () => {
         a.platform === "MSSQL"
           ? `${a.platform}|${a.database}|${a.schema}`
           : a.platform === "Lakehouse"
-            ? `${a.platform}|(no-db)|${a.schema || ""}`
-            : `${a.platform}|${a.database}`;
+          ? `${a.platform}|(no-db)|${a.schema || ""}`
+          : `${a.platform}|${a.database}`;
       if (!map.has(key)) {
         // const text = a.platform === 'MSSQL'
         //   ? `${a.platform}: ${a.database}.${a.schema}`
@@ -1649,8 +1657,8 @@ const fetchUserAssets = async () => {
           a.platform === "MSSQL"
             ? `${a.platform}: ${a.database}.${a.schema}`
             : a.platform === "Lakehouse"
-              ? `${a.platform}: schema ${a.schema || "(unknown)"}`
-              : `${a.platform}: ${a.database}`;
+            ? `${a.platform}: schema ${a.schema || "(unknown)"}`
+            : `${a.platform}: ${a.database}`;
         const iconSrc = platformIcon(a.platform);
         map.set(key, {
           text, // keep plain text for sorting/search if needed
@@ -1782,7 +1790,7 @@ const fetchUserAssets = async () => {
     const payload = {
       platform: selectedCombineGroup.platform,
       assetIds: ids,
-      name: trimmedName
+      name: trimmedName,
     };
     try {
       setIsCombining(true);
@@ -1844,7 +1852,9 @@ const fetchUserAssets = async () => {
     //   });
     try {
       await axios.post(`${baseURL}/shareAsset`, {
-        assetId: dbId, platform, users: [{ id: selectedUsers.id }],
+        assetId: dbId,
+        platform,
+        users: [{ id: selectedUsers.id }],
       });
       await logAssetEvent(ASSET_EVENTS.SHARE_USER, dbId);
       fetchUserAssets();
@@ -1869,7 +1879,9 @@ const fetchUserAssets = async () => {
     //   .then(() => {
     try {
       await axios.post(`${baseURL}/shareAssetToGroups`, {
-        assetId: dbId, platform, groupId: selectedGroup.id,
+        assetId: dbId,
+        platform,
+        groupId: selectedGroup.id,
       });
       await logAssetEvent(ASSET_EVENTS.SHARE_GROUP, dbId);
       /* optimistic UI flip so the group moves instantly */
@@ -1948,7 +1960,9 @@ const fetchUserAssets = async () => {
     const { dbId: assetId } = asset;
     const { id: groupId } = groupObject;
     try {
-      await axios.delete(`${baseURL}/unshareAssetFromGroup/${assetId}/${groupId}`);
+      await axios.delete(
+        `${baseURL}/unshareAssetFromGroup/${assetId}/${groupId}`
+      );
       // log the unshare action
       await logAssetEvent(ASSET_EVENTS.UNSHARE_GROUP, assetId);
       // optimistic UI: flip the flag so it re-appears in “shareable” list
@@ -2100,12 +2114,14 @@ const fetchUserAssets = async () => {
               >
                 {console.log("toggle state ", showMyAssetsOnly)}
                 <div
-                  className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${showMyAssetsOnly ? `bg-${selectedColor}-500` : "bg-gray-300"
-                    }`}
+                  className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${
+                    showMyAssetsOnly ? `bg-${selectedColor}-500` : "bg-gray-300"
+                  }`}
                 >
                   <div
-                    className={`bg-white w-5 h-5 rounded-full shadow-md transform transition-transform ${showMyAssetsOnly ? "translate-x-5" : "translate-x-0"
-                      }`}
+                    className={`bg-white w-5 h-5 rounded-full shadow-md transform transition-transform ${
+                      showMyAssetsOnly ? "translate-x-5" : "translate-x-0"
+                    }`}
                   />
                 </div>
 
@@ -2158,185 +2174,187 @@ const fetchUserAssets = async () => {
       )}
 
       {/* Grid View - only visible when activeTab === 'dashboard' */}
-        {primaryActiveTab === "Datasets" && activeTab === "datasets" && (
-          <>
-            <div className="flex-1 overflow-y-auto py-4">
-          {isAssetsLoading ? (
-            // Loader when loading
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 4xl:grid-cols-6 gap-5">
-              {Array.from({ length: 8 }).map((_, i) => (
-            <div
-              key={i}
-              className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden"
-            >
-              <div className="bg-gray-50 p-3 border-b">
-                <div className="h-6 w-24 bg-gray-200 animate-pulse rounded" />
+      {primaryActiveTab === "Datasets" && activeTab === "datasets" && (
+        <>
+          <div className="flex-1 overflow-y-auto py-4">
+            {isAssetsLoading ? (
+              // Loader when loading
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 4xl:grid-cols-6 gap-5">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden"
+                  >
+                    <div className="bg-gray-50 p-3 border-b">
+                      <div className="h-6 w-24 bg-gray-200 animate-pulse rounded" />
+                    </div>
+                    <div className="p-4 space-y-3">
+                      <div className="h-5 w-3/4 bg-gray-200 animate-pulse rounded" />
+                      <div className="h-4 w-1/2 bg-gray-200 animate-pulse rounded" />
+                      <div className="h-4 w-2/3 bg-gray-200 animate-pulse rounded" />
+                      <div className="h-4 w-1/3 bg-gray-200 animate-pulse rounded" />
+                    </div>
+                    <div className="bg-gray-50 px-3 py-2.5 border-t">
+                      <div className="h-8 w-20 bg-gray-200 animate-pulse rounded-full" />
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div className="p-4 space-y-3">
-                <div className="h-5 w-3/4 bg-gray-200 animate-pulse rounded" />
-                <div className="h-4 w-1/2 bg-gray-200 animate-pulse rounded" />
-                <div className="h-4 w-2/3 bg-gray-200 animate-pulse rounded" />
-                <div className="h-4 w-1/3 bg-gray-200 animate-pulse rounded" />
-              </div>
-              <div className="bg-gray-50 px-3 py-2.5 border-t">
-                <div className="h-8 w-20 bg-gray-200 animate-pulse rounded-full" />
-              </div>
-            </div>
-              ))}
-            </div>
-          ) : pagedAssets.length === 0 && currentAssets.length === 0 ? (
-            // No assets found when not loading and no data
-            <div className="flex flex-col items-center justify-center p-10 bg-gray-50 rounded-lg mt-4 border border-dashed border-gray-300">
-              <div className="text-gray-400 mb-4">
-            <IconTable size={48} />
-              </div>
-              <h3 className="text-gray-600 font-medium mb-2">
-            No assets found
-              </h3>
-            </div>
-          ) : (
-            // Assets Grid
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 4xl:grid-cols-6 gap-5">
-              {pagedAssets.map((asset) => (
-            <div
-              key={asset.id}
-              className={`relative bg-white rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden group
-              border ${asset.isCombined
-              ? "border-amber-300 ring-1 ring-amber-200"
-              : "border-gray-100"
-                }`}
-            >
-              {/* Header */}
-              <div
-                className={`${asset.isCombined ? "bg-amber-50" : "bg-gray-50"
-              } p-3 border-b flex items-center justify-between`}
-              >
-                <div className="flex items-center space-x-3">
-              <div className="bg-white p-1.5 border border-gray-200 rounded-md flex items-center justify-center w-9 h-9 shadow-sm">
-                <img
-                  src={asset.icon}
-                  alt={asset.platform}
-                  className="w-6 h-6 object-contain"
-                />
-              </div>
-              <div>
-                <h3 className="font-medium text-sm text-gray-800">
-                  {asset.platform}
+            ) : pagedAssets.length === 0 && currentAssets.length === 0 ? (
+              // No assets found when not loading and no data
+              <div className="flex flex-col items-center justify-center p-10 bg-gray-50 rounded-lg mt-4 border border-dashed border-gray-300">
+                <div className="text-gray-400 mb-4">
+                  <IconTable size={48} />
+                </div>
+                <h3 className="text-gray-600 font-medium mb-2">
+                  No assets found
                 </h3>
-                <p className="text-xs text-gray-500">Database</p>
               </div>
-                </div>
+            ) : (
+              // Assets Grid
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 4xl:grid-cols-6 gap-5">
+                {pagedAssets.map((asset) => (
+                  <div
+                    key={asset.id}
+                    className={`relative bg-white rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden group
+              border ${
+                asset.isCombined
+                  ? "border-amber-300 ring-1 ring-amber-200"
+                  : "border-gray-100"
+              }`}
+                  >
+                    {/* Header */}
+                    <div
+                      className={`${
+                        asset.isCombined ? "bg-amber-50" : "bg-gray-50"
+                      } p-3 border-b flex items-center justify-between`}
+                    >
+                      <div className="flex items-center space-x-3">
+                        <div className="bg-white p-1.5 border border-gray-200 rounded-md flex items-center justify-center w-9 h-9 shadow-sm">
+                          <img
+                            src={asset.icon}
+                            alt={asset.platform}
+                            className="w-6 h-6 object-contain"
+                          />
+                        </div>
+                        <div>
+                          <h3 className="font-medium text-sm text-gray-800">
+                            {asset.platform}
+                          </h3>
+                          <p className="text-xs text-gray-500">Database</p>
+                        </div>
+                      </div>
 
-                {/* Right side: show combined badge only */}
-                {asset.isCombined && (
-              <span
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 border border-amber-200"
-                title="This dataset is a combined asset"
-              >
-                Combined • {asset.memberAssetIds?.length ?? 0} Tables
-              </span>
-                )}
+                      {/* Right side: show combined badge only */}
+                      {asset.isCombined && (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 border border-amber-200"
+                          title="This dataset is a combined asset"
+                        >
+                          Combined • {asset.memberAssetIds?.length ?? 0} Tables
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Main content */}
+                    <div className="p-4 flex-grow bg-white">
+                      <div className="mb-4 w-11/12">
+                        <h4
+                          className={`font-bold bg-transparent text-${selectedColor}-500 mb-1 break-words whitespace-normal`}
+                        >
+                          {removeExtensionAndTruncate(asset.name)}
+                        </h4>
+                        <div className="h-px w-16 bg-gray-200 mb-3"></div>
+                      </div>
+
+                      {asset.platform === "Excel" ? (
+                        <p className="text-sm text-gray-700 mb-2">
+                          Date:{" "}
+                          <span className="text-gray-500 font-normal">
+                            {formatDate(asset.createdAt)}
+                          </span>
+                        </p>
+                      ) : (
+                        <>
+                          {asset.database && (
+                            <p className="text-sm font-semibold text-gray-700 mb-2">
+                              Database:{" "}
+                              <span className="text-gray-500 font-normal">
+                                {asset.database}
+                              </span>
+                            </p>
+                          )}
+                          {(asset.platform === "Snowflake" ||
+                            asset.platform === "Lakehouse") &&
+                            asset.schema && (
+                              <span className="text-sm font-semibold text-gray-700 mb-1">
+                                Schema:{" "}
+                                <span className="text-gray-500 font-normal">
+                                  {asset.schema}
+                                </span>
+                              </span>
+                            )}
+                          <p className="text-sm font-semibold text-gray-700 mb-2">
+                            Date:{" "}
+                            <span className="text-gray-500 font-normal">
+                              {formatDate(asset.createdAt)}
+                            </span>
+                          </p>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Footer */}
+                    <div className="bg-gray-50 px-3 py-2.5 border-t mt-auto">
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
+                            title="Share"
+                            onClick={() => handleShareAssetClick(asset)}
+                          >
+                            <IconShare size={17} />
+                          </button>
+
+                          <button
+                            className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
+                            title="Delete"
+                            onClick={() => handleDelete(asset)}
+                          >
+                            <IconTrash size={17} />
+                          </button>
+                          {/* View */}
+                          <button
+                            className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
+                            title="View"
+                            // onClick={() => navigate(`view/${asset.dbId}`)}
+                            onClick={() =>
+                              navigate(`view/${asset.assetId ?? asset.id}`)
+                            }
+                          >
+                            <IconEye size={17} />
+                          </button>
+                        </div>
+
+                        <div
+                          className={`p-[2px] rounded-full bg-${selectedColor}-600`}
+                        >
+                          <button
+                            className={`bg-white text-gray-800 flex items-center gap-1.5 px-6 py-1.5 text-md transition-all duration-200 font-medium rounded-full`}
+                            onClick={() => handleToggleInteract(asset)}
+                          >
+                            <span>Interact</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
+            )}
+          </div>
 
-              {/* Main content */}
-              <div className="p-4 flex-grow bg-white">
-                <div className="mb-4 w-11/12">
-              <h4
-                className={`font-bold bg-transparent text-${selectedColor}-500 mb-1 break-words whitespace-normal`}
-              >
-                {removeExtensionAndTruncate(asset.name)}
-              </h4>
-              <div className="h-px w-16 bg-gray-200 mb-3"></div>
-                </div>
-
-                {asset.platform === "Excel" ? (
-              <p className="text-sm text-gray-700 mb-2">
-                Date:{" "}
-                <span className="text-gray-500 font-normal">
-                  {formatDate(asset.createdAt)}
-                </span>
-              </p>
-                ) : (
-              <>
-                {asset.database && (
-                  <p className="text-sm font-semibold text-gray-700 mb-2">
-                Database:{" "}
-                <span className="text-gray-500 font-normal">
-                  {asset.database}
-                </span>
-                  </p>
-                )}
-                {(asset.platform === "Snowflake" ||
-                  asset.platform === "Lakehouse") &&
-                  asset.schema && (
-                <span className="text-sm font-semibold text-gray-700 mb-1">
-                  Schema:{" "}
-                  <span className="text-gray-500 font-normal">
-                    {asset.schema}
-                  </span>
-                </span>
-                  )}
-                <p className="text-sm font-semibold text-gray-700 mb-2">
-                  Date:{" "}
-                  <span className="text-gray-500 font-normal">
-                {formatDate(asset.createdAt)}
-                  </span>
-                </p>
-              </>
-                )}
-              </div>
-
-              {/* Footer */}
-              <div className="bg-gray-50 px-3 py-2.5 border-t mt-auto">
-                <div className="flex justify-between items-center">
-              <div className="flex items-center gap-1.5">
-                <button
-                  className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
-                  title="Share"
-                  onClick={() => handleShareAssetClick(asset)}
-                >
-                  <IconShare size={17} />
-                </button>
-
-                <button
-                  className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
-                  title="Delete"
-                  onClick={() => handleDelete(asset)}
-                >
-                  <IconTrash size={17} />
-                </button>
-                {/* View */}
-                <button
-                  className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
-                  title="View"
-                  // onClick={() => navigate(`view/${asset.dbId}`)}
-                  onClick={() =>
-                navigate(`view/${asset.assetId ?? asset.id}`)
-                  }
-                >
-                  <IconEye size={17} />
-                </button>
-              </div>
-
-              <div
-                className={`p-[2px] rounded-full bg-${selectedColor}-600`}
-              >
-                <button
-                  className={`bg-white text-gray-800 flex items-center gap-1.5 px-6 py-1.5 text-md transition-all duration-200 font-medium rounded-full`}
-                  onClick={() => handleToggleInteract(asset)}
-                >
-                  <span>Interact</span>
-                </button>
-              </div>
-                </div>
-              </div>
-            </div>
-              ))}
-            </div>
-          )}
-            </div>
-
-            {/* PAGINATION - Only show if there are results */}
+          {/* PAGINATION - Only show if there are results */}
           {total > 0 && (
             <div className="mt-8 border-t border-gray-200 bg-white px-4 py-3">
               <div className="flex items-center justify-between">
@@ -2405,10 +2423,11 @@ const fetchUserAssets = async () => {
                           <button
                             key={btn}
                             onClick={() => goToPage(btn)}
-                            className={`relative inline-flex items-center px-4 py-2 text-sm font-semibold focus:z-20 ${btn === page
-                              ? "z-10 bg-indigo-600 text-white"
-                              : "text-gray-900 ring-1 ring-gray-300 ring-inset hover:bg-gray-50"
-                              }`}
+                            className={`relative inline-flex items-center px-4 py-2 text-sm font-semibold focus:z-20 ${
+                              btn === page
+                                ? "z-10 bg-indigo-600 text-white"
+                                : "text-gray-900 ring-1 ring-gray-300 ring-inset hover:bg-gray-50"
+                            }`}
                           >
                             {btn}
                           </button>
@@ -2761,7 +2780,7 @@ const fetchUserAssets = async () => {
                                         Array.isArray(selectedTables) &&
                                         Array.isArray(snowflakeTables) &&
                                         selectedTables.length ===
-                                        snowflakeTables.length &&
+                                          snowflakeTables.length &&
                                         snowflakeTables.length > 0
                                       }
                                       onChange={(e) => {
@@ -2950,7 +2969,7 @@ const fetchUserAssets = async () => {
                                         Array.isArray(selectedMysqlTables) &&
                                         Array.isArray(mysqlTables) &&
                                         selectedMysqlTables.length ===
-                                        mysqlTables.length &&
+                                          mysqlTables.length &&
                                         mysqlTables.length > 0
                                       }
                                       onChange={(e) => {
@@ -3184,7 +3203,7 @@ const fetchUserAssets = async () => {
                                     id="selectAllMssqlTables"
                                     checked={
                                       selectedMssqlTables.length ===
-                                      mssqlTables.length &&
+                                        mssqlTables.length &&
                                       mssqlTables.length > 0
                                     }
                                     onChange={(e) => {
@@ -3446,7 +3465,7 @@ const fetchUserAssets = async () => {
                                       Array.isArray(selectedLakehouseTables) &&
                                       Array.isArray(lakehouseTables) &&
                                       selectedLakehouseTables.length ===
-                                      lakehouseTables.length &&
+                                        lakehouseTables.length &&
                                       lakehouseTables.length > 0
                                     }
                                     onChange={(e) => {
@@ -3776,8 +3795,8 @@ const fetchUserAssets = async () => {
                                 {row.platform === "MSSQL"
                                   ? `${row.database}.${row.schema}`
                                   : row.platform === "Lakehouse"
-                                    ? row.schema || "-"
-                                    : row.database || "-"}
+                                  ? row.schema || "-"
+                                  : row.database || "-"}
                               </td>
                             </tr>
                           );
@@ -3814,10 +3833,11 @@ const fetchUserAssets = async () => {
                   Close
                 </button>
                 <button
-                  className={`px-6 py-2 rounded text-white ${selectedCombineIds.size >= 2 && combineDatasetName.trim()
-                    ? `bg-${selectedColor}-500 hover:bg-${selectedColor}-600`
-                    : "bg-gray-300 cursor-not-allowed"
-                    }`}
+                  className={`px-6 py-2 rounded text-white ${
+                    selectedCombineIds.size >= 2 && combineDatasetName.trim()
+                      ? `bg-${selectedColor}-500 hover:bg-${selectedColor}-600`
+                      : "bg-gray-300 cursor-not-allowed"
+                  }`}
                   disabled={
                     selectedCombineIds.size < 2 ||
                     !combineDatasetName.trim() ||
