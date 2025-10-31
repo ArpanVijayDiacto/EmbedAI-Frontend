@@ -130,7 +130,6 @@ const Interact = () => {
     const baselineTextRef = useRef("");
     const recognitionRef = useRef(null);
     const silenceTimerRef = useRef(null);
-
     const [isCollapsed, setIsCollapsed] = useState(true);
     const toggleCollapse = () => setIsCollapsed(!isCollapsed);
 
@@ -156,7 +155,7 @@ const Interact = () => {
     const [isLoadingResponse, setIsLoadingResponse] = useState(false);
     const [showRecommendedQuestions, setShowRecommendedQuestions] =
         useState(true);
-
+    console.log("chatMessages ", chatMessages);
     const [activeTable, setActiveTable] = useState(null);
     const [allDataSamples, setAllDataSamples] = useState({});
 
@@ -609,10 +608,17 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
         } else {
             endpoint = `${baseURL}/v1/ai/api/ask-question/${selectedAsset.value}`;
         }
-
+        let previousInteractions = [];
+        if(chatMessages.length > 0){
+            previousInteractions = chatMessages.filter(msg => msg.type === 'ai').map(msg => ({ 
+                question: msg.data.question || "",
+                query: msg.data.query || ""
+            }));
+        }
         const payload = {
             assetId: selectedAsset.value,
             table: selectedAsset.label,
+            previousInteractions
         };
         if (isDirectSQL) {
             payload.queryInput = query.sql;
@@ -631,6 +637,25 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
             askControllersRef.current = eventSource; // overwrite with EventSource for aborting
             let aiResponseText = "";
 
+            eventSource.addEventListener("relevance" ,async function(event){
+                eventSource.close();
+                const parsed = JSON.parse(event.data);
+                setChatMessages((prev) =>
+                    prev.map((m) =>
+                        m.id === thinkingId
+                            ? {
+                                ...m,
+                                thinking: false,
+                                text: parsed.message, // Clear text to allow VisualizationComponent to render
+                                data: null
+                            }
+                            : m
+                    )
+                );
+                setChartLoadingId(null);
+                setIsLoadingResponse(false);
+                currentThinkingIdRef.current = null;
+            })
             eventSource.addEventListener("done", async function (event) {
                 eventSource.close();
                 const parsed = JSON.parse(event.data);
@@ -657,6 +682,7 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
                             : m
                     )
                 );
+                
                 if (featureObject["AI Flow"]) {
                     const promises = [];
                     if (featureObject["AI Flow"]["Insights"]) {
@@ -847,6 +873,7 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
             assetId: selectedAsset.value,
             table: selectedAsset.label,
             queryInput: sql,
+            
         };
 
         try {
@@ -883,7 +910,7 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
                             : m
                     )
                 );
-
+                
                 const empty = isEmptyResult(tableData);
                 const singleCell = !empty && isSingleCell(tableData);
 
@@ -1353,23 +1380,6 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
                                 const isStopped =
                                     msg.text === "⏹ Stopped" || msg.text === "Command stopped";
 
-                                // width classes — preserve your original vibe; special-case paused text
-                                // let widthClasses;
-                                // if (isUser) {
-                                //     widthClasses = "max-w-[80%]";
-                                // }
-                                // else if (isStopped) {
-                                //     // keep it readable and not full viz width
-                                //     widthClasses = "max-w-[70%]";
-                                // }
-                                // else if (isViz) {
-                                //     widthClasses = "min-w-[85%] max-w-[95%]";
-                                // } else {
-                                //     widthClasses = "max-w-[95%]";
-                                // }
-                                // bubble width policy:
-                                // • viz → fill row but stay clampable (flex-1  min-w-0)
-                                // • user/stopped/other → keep your previous max widths
                                 let widthClasses;
                                 if (isViz) {
                                     widthClasses = "flex-1 min-w-0"; // 👈 the fix
