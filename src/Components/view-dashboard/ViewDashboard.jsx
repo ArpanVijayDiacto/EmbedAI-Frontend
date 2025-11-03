@@ -156,6 +156,8 @@ const ViewDashboard = () => {
       content: "Hello, I'm your AI assistant. How can I help you today?",
     },
   ]);
+
+  console.log("messages:", messages);
   const [inputValue, setInputValue] = useState("");
   const [aiIsThinking, setAiIsThinking] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -465,7 +467,9 @@ const ViewDashboard = () => {
     if (!thinkingId) return;
     setMessages((prev) =>
       prev.map((m) =>
-        m.id === thinkingId ? { ...m, content: "⏹ Stopped" , thinking: false } : m
+        m.id === thinkingId
+          ? { ...m, content: "⏹ Stopped", thinking: false }
+          : m
       )
     );
     currentThinkingIdRef.current = null;
@@ -1330,11 +1334,29 @@ const ViewDashboard = () => {
       if (platform === "Excel")
         endpoint = `v1/ai/api/ask-question-for-excel/${assetId}`;
       else endpoint = `v1/ai/api/ask-question/${assetId}`;
-
+      let previousInteractions = [];
+      if (messages.length > 0) {
+        console.log(
+          messages,
+          messages.filter((msg) => msg.role === "ai"),
+          messages
+            .filter((msg) => msg.role === "ai")
+            .map((msg) => {
+              console.log(msg);
+            })
+        );
+        previousInteractions = messages
+          .filter((msg) => msg.role === "ai" && msg.data)
+          .map((msg) => ({
+            question: msg.data.question || "",
+            query: msg.data.query || "",
+          }));
+      }
       /* Build payload so only one field is sent */
       const payload = {
         userDetails: { adminId: decoded?.adminId },
         dashboardId: id,
+        previousInteractions,
       };
       if (isDirectSQL) {
         payload.queryInput = query.sql; // ← run SQL directly
@@ -1349,7 +1371,26 @@ const ViewDashboard = () => {
 
       eventSourceRef.current = eventSource; // overwrite with EventSource for aborting
       let aiResponseText = "";
-
+      eventSource.addEventListener("relevance", async function (event) {
+        eventSource.close();
+        const parsed = JSON.parse(event.data);
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === thinkingMsgId
+              ? {
+                  role: "ai",
+                  id: thinkingMsgId,
+                  content: parsed.message,
+                  thinking: false,
+                  data: null,
+                }
+              : msg
+          )
+        );
+        setChartLoadingId(null);
+        setIsLoadingResponse(false);
+        currentThinkingIdRef.current = null;
+      });
       eventSource.addEventListener("done", async function (event) {
         eventSource.close();
         const parsed = JSON.parse(event.data);
@@ -1575,7 +1616,7 @@ const ViewDashboard = () => {
       currentThinkingIdRef.current = null;
       setAiIsThinking(false);
       setChartLoadingId(null);
-    } 
+    }
   };
 
   const refreshMessageWithSQL = async (messageId, sql) => {
@@ -1664,24 +1705,24 @@ const ViewDashboard = () => {
         eventSource.close();
         const parsed = JSON.parse(event.data);
         setMessages((prev) =>
-        prev.map((m) =>
-          m.id === messageId
-            ? {
-                ...m,
-                content: "",
-                thinking: false,
-                data: {
-                  ...m.data,
-                  domoResult: parsed.result,
-                  query: parsed.query,
-                  question: questionContent,
-                  noData: Boolean(parsed.noData),
-                  noVisual: Boolean(parsed.noVisual),
-                },
-              }
-            : m
-        )
-      );
+          prev.map((m) =>
+            m.id === messageId
+              ? {
+                  ...m,
+                  content: "",
+                  thinking: false,
+                  data: {
+                    ...m.data,
+                    domoResult: parsed.result,
+                    query: parsed.query,
+                    question: questionContent,
+                    noData: Boolean(parsed.noData),
+                    noVisual: Boolean(parsed.noVisual),
+                  },
+                }
+              : m
+          )
+        );
         // ---- guards ----
         const empty = parsed.noData || isEmptyResult(parsed.result);
         const singleCell = !empty && isSingleCell(parsed.result);
