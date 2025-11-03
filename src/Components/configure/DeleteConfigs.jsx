@@ -427,30 +427,39 @@ export default function DeleteConfigs({
         try {
             setDeleting(true);
             if (kind === "BI") {
-                const commonData = {
-                    userDetails: {
-                        organisationId: token.organisationId,
-                        adminId: token.adminId,
-                    },
-                };
+
                 if (platform === "DOMO") {
-                    await axios.delete(`${baseURL}/clientInfo/${configId}`, { data: commonData });
+                    await axios.delete(`${baseURL}/deleteBiPlatformCredentials/${configId}`, {
+                        data: { dashboardPlatformFlag: 0 }
+                    })
                 } else if (platform === "PowerBi") {
-                    await axios.delete(`${baseURL}/powerbi/clientInfo/${configId}`, { data: commonData });
+                    await axios.delete(`${baseURL}/deleteBiPlatformCredentials/${configId}`, {
+                        data: { dashboardPlatformFlag: 1 }
+                    })
                 } else if (platform === "Tableau") {
-                    await axios.delete(`${baseURL}/tableau/clientInfo/${configId}`, { data: commonData });
+                    await axios.delete(`${baseURL}/deleteBiPlatformCredentials/${configId}`, {
+                        data: { dashboardPlatformFlag: 2 }
+                    })
                 }
             } else {
                 // DB deletes only require adminId per your backend
-                const commonData = { userDetails: { adminId: token.adminId } };
+
                 if (platform === "Snowflake") {
-                    await axios.delete(`${baseURL}/snowflake/config/${configId}`, { data: commonData });
+                    await axios.delete(`${baseURL}/deleteDatabaseCredentials/${configId}`, {
+                        data: { databasePlatformFlag: 'Snowflake' }
+                    })
                 } else if (platform === "MySQL") {
-                    await axios.delete(`${baseURL}/mysql/config/${configId}`, { data: commonData });
+                    await axios.delete(`${baseURL}/deleteDatabaseCredentials/${configId}`, {
+                        data: { databasePlatformFlag: 'MySQL' }
+                    })
                 } else if (platform === "MSSQL") {
-                    await axios.delete(`${baseURL}/mssql/config/${configId}`, { data: commonData });
+                    await axios.delete(`${baseURL}/deleteDatabaseCredentials/${configId}`, {
+                        data: { databasePlatformFlag: 'MSSQL' }
+                    })
                 } else if (platform === "Lakehouse") {
-                    await axios.delete(`${baseURL}/lakehouse/config/${configId}`, { data: commonData });
+                    await axios.delete(`${baseURL}/deleteDatabaseCredentials/${configId}`, {
+                        data: { databasePlatformFlag: 'Lakehouse' }
+                    })
                 }
             }
             toast.success("Deleted");
