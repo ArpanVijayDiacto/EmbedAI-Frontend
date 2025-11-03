@@ -529,6 +529,52 @@ const Interact = () => {
     };
 
 
+    // Context extraction
+
+    const extractLastAIBubbleContext = (msgs) => {
+        // find last AI bubble that has data (completed, not thinking)
+        for (let i = msgs.length - 1; i >= 0; i--) {
+            const m = msgs[i];
+            if (m?.type === "ai" && m?.data && !m?.thinking) {
+                const prevQ = m.data.question || "";
+                const prevSQL = m.data.query || "";
+                const cols =
+                    Array.isArray(m.data.domoResult?.columns)
+                        ? m.data.domoResult.columns.map(c => c.name).filter(Boolean)
+                        : [];
+                const insights =
+                    Array.isArray(m.data.insights) ? m.data.insights.slice(0, 2) : [];
+                return {
+                    previous_question: prevQ,
+                    previous_sql: prevSQL,
+                    previous_result_columns: cols,
+                    previous_insights: insights,
+                };
+            }
+        }
+        return null;
+    };
+
+    const makeAugmentedQuestion = (plainQuestion, prevCtx) => {
+        if (!prevCtx) return plainQuestion;
+        const lines = [];
+        lines.push("[PREVIOUS TURN CONTEXT]");
+        if (prevCtx.previous_question)
+            lines.push(`• User asked: "${prevCtx.previous_question}"`);
+        if (prevCtx.previous_sql)
+            lines.push(`• SQL used: ${prevCtx.previous_sql}`);
+        if (prevCtx.previous_result_columns?.length)
+            lines.push(`• Result columns: ${prevCtx.previous_result_columns.join(", ")}`);
+        if (prevCtx.previous_insights?.length)
+            lines.push(`• Key insights: ${prevCtx.previous_insights.join(" | ")}`);
+        lines.push("");
+        lines.push("Answer this new question in continuity:");
+        lines.push(`"${plainQuestion}"`);
+        return lines.join("\n");
+    };
+
+
+
     /* ---------------------------------------------------------------
 sendMessage — UPDATED to handle new messages and refresh existing ones
 --------------------------------------------------------------- */
@@ -624,10 +670,41 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
 
         try {
             // const { data: ask } = await axios.post(endpoint, payload, { signal: askCtrl.signal });
-            const sseUrl = `${endpoint}?payload=${JSON.stringify(
-                payload
-            )}&token=${token}`;
+            // const sseUrl = `${endpoint}?payload=${JSON.stringify(
+            //     payload
+            // )}&token=${token}`;
+
+
+
+
+            // const sseUrl = `${endpoint}?payload=${encodeURIComponent(JSON.stringify(payload))}&token=${encodeURIComponent(token || "")}`;
+
+            // const eventSource = new EventSource(sseUrl);
+
+            // 1) what previous context we found (last AI card)
+            const prevCtx = extractLastAIBubbleContext(chatMessages);
+            console.log("[CTX:last-turn]", prevCtx);
+
+            // 2) the final question we are sending (augmented or plain)
+            const isDirectSQL = typeof query === "object" && query.sql;
+            if (isDirectSQL) {
+                payload.queryInput = query.sql;
+            } else {
+                // if you added the one-turn memory augmentation:
+                const augmented = makeAugmentedQuestion(queryText, prevCtx);
+                payload.question = augmented;
+            }
+            console.log("[ASK:payload.question]", payload.question);
+
+            // 3) whole payload (so you can inspect assetId/table too)
+            console.log("[ASK:payload]", payload);
+
+            // then build the encoded URL and open the EventSource
+            const sseUrl = `${endpoint}?payload=${encodeURIComponent(JSON.stringify(payload))}&token=${encodeURIComponent(token || "")}`;
             const eventSource = new EventSource(sseUrl);
+
+
+
             askControllersRef.current = eventSource; // overwrite with EventSource for aborting
             let aiResponseText = "";
 
@@ -850,9 +927,11 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
         };
 
         try {
-            const sseUrl = `${endpoint}?payload=${JSON.stringify(
-                payload
-            )}&token=${token}`;
+            // const sseUrl = `${endpoint}?payload=${JSON.stringify(
+            //     payload
+            // )}&token=${token}`;
+            const sseUrl = `${endpoint}?payload=${encodeURIComponent(JSON.stringify(payload))}&token=${encodeURIComponent(token || "")}`;
+
             const eventSource = new EventSource(sseUrl);
 
             // askControllersRef.current = eventSource; // overwrite with EventSource for aborting
@@ -1534,8 +1613,8 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
                                 {isLoadingPrompts ? (
                                     <div
                                         className={`mt-3 flex items-center gap-2 text-xs text-gray-600 italic bg-white/80 rounded-lg p-3 backdrop-blur-sm transition-all duration-500 ease-in-out ${suggestionsCollapsed
-                                                ? "max-h-0 opacity-0 overflow-hidden"
-                                                : "max-h-16 opacity-100"
+                                            ? "max-h-0 opacity-0 overflow-hidden"
+                                            : "max-h-16 opacity-100"
                                             }`}
                                     >
                                         <div className="w-4 h-4 border-2 border-indigo-200 border-t-indigo-500 rounded-full animate-spin" />
@@ -1545,8 +1624,8 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
                                     !suggestionsCollapsed && (
                                         <div
                                             className={`flex flex-col gap-2.5 mt-2 transition-all duration-500 ease-in-out overflow-hidden ${suggestionsCollapsed
-                                                    ? "max-h-0 opacity-0"
-                                                    : "max-h-96 opacity-100"
+                                                ? "max-h-0 opacity-0"
+                                                : "max-h-96 opacity-100"
                                                 }`}
                                         >
                                             {recommendedQuestions.map((q, idx) => (
@@ -1610,8 +1689,8 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
                                 type="submit"
                                 disabled={!message.trim() || isLoadingResponse}
                                 className={`p-2 rounded-full text-white ml-1 ${!message.trim() || isLoadingResponse
-                                        ? "bg-gray-300 cursor-not-allowed"
-                                        : "bg-gradient-app btn-with-hover-effect"
+                                    ? "bg-gray-300 cursor-not-allowed"
+                                    : "bg-gradient-app btn-with-hover-effect"
                                     }`}
                             >
                                 <IconSend size={16} />
@@ -1663,8 +1742,8 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
                                                 <button
                                                     key={tableName}
                                                     className={`inline-flex items-center h-10 px-4 -mb-px text-sm text-center ${activeTable === tableName
-                                                            ? "text-blue-600 bg-transparent border-b-2 border-blue-500 "
-                                                            : "text-gray-700 bg-transparent border-b-2 border-transparent  hover:border-gray-400"
+                                                        ? "text-blue-600 bg-transparent border-b-2 border-blue-500 "
+                                                        : "text-gray-700 bg-transparent border-b-2 border-transparent  hover:border-gray-400"
                                                         } sm:text-base whitespace-nowrap cursor-pointer focus:outline-none transition-colors`}
                                                     onClick={() => handleTabClick(tableName)}
                                                 >
@@ -1744,8 +1823,8 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
                                                                     <td
                                                                         key={colIndex}
                                                                         className={`px-6 py-4 whitespace-nowrap text-sm ${colIndex === 0
-                                                                                ? "font-medium text-gray-900"
-                                                                                : "text-gray-700"
+                                                                            ? "font-medium text-gray-900"
+                                                                            : "text-gray-700"
                                                                             }`}
                                                                     >
                                                                         {row[key] === null ? (

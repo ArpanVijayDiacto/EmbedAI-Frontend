@@ -23,6 +23,8 @@ import { BiNetworkChart } from "react-icons/bi";
 import { TbDatabase } from "react-icons/tb";
 import { FeatureContext } from "../../context/FeatureContext.jsx";
 import Select from "react-select";
+import DeleteConfigs from "./DeleteConfigs.jsx";
+
 
 const Configure = () => {
   const { selectedColor } = useTheme();
@@ -178,7 +180,21 @@ const Configure = () => {
   const [tableauConfigId, setTableauConfigId] = useState(null);
   // DB configId states already exist (snowConfigId, mysqlConfigId, mssqlConfigId, lhConfigId)
 
+  // ---- Delete modal wiring ----
+  const [deleteModal, setDeleteModal] = useState({
+    open: false,
+    kind: null,       // 'BI' | 'DB'
+    platform: null,   // platform name
+    configId: null,
+  });
 
+  const openDeleteModal = (kind, platform, id) => {
+    setDeleteModal({ open: true, kind, platform, configId: id });
+  };
+
+  const closeDeleteModal = () => {
+    setDeleteModal({ open: false, kind: null, platform: null, configId: null });
+  };
 
   useEffect(() => {
     const [initialPrimaryActiveTab, valueObject] = Object.entries(
@@ -1368,7 +1384,7 @@ const Configure = () => {
     setEditMode(false);
     setIsConfiguring(false);
     setFormError({});
-    
+
     // Reset all visibility states
     setClientIdVisibility(false);
     setClientSecretVisibility(false);
@@ -1732,7 +1748,9 @@ const Configure = () => {
                             </p>
                           }
                           onEdit={() => openEditModal("DOMO", cfg)}
-                          onDelete={() => deleteDomoConfig(cfg.id)}
+                          // onDelete={() => deleteDomoConfig(cfg.id)}
+                          onDelete={() => openDeleteModal('BI', 'DOMO', cfg.id)}
+
                         >
                           <p className="text-sm text-gray-700 mb-2">
                             Created on:{" "}
@@ -1797,7 +1815,9 @@ const Configure = () => {
                             </p>
                           }
                           onEdit={() => openEditModal("PowerBi", cfg)}
-                          onDelete={() => deletePowerbiConfig(cfg.id)}
+                          // onDelete={() => deletePowerbiConfig(cfg.id)}
+                          onDelete={() => openDeleteModal('BI', 'PowerBi', cfg.id)}
+
 
                         >
                           <p className="text-sm text-gray-700 mb-2">
@@ -1864,7 +1884,8 @@ const Configure = () => {
                             </p>
                           }
                           onEdit={() => openEditModal("Tableau", cfg)}
-                          onDelete={() => deleteTableauConfig(cfg.id)}
+                          // onDelete={() => deleteTableauConfig(cfg.id)}
+                          onDelete={() => openDeleteModal('BI', 'Tableau', cfg.id)}
 
                         >
                           <p className="text-sm text-gray-700 mb-2">
@@ -1950,7 +1971,8 @@ const Configure = () => {
                           platform="Snowflake"
                           category="Database"
                           onEdit={() => openEditModal("Snowflake", cfg)}
-                          onDelete={() => deleteSnowflakeConfig(cfg.id)}
+                          // onDelete={() => deleteSnowflakeConfig(cfg.id)}
+                          onDelete={() => openDeleteModal('DB', 'Snowflake', cfg.id)}
 
                         >
                           <p className="text-sm font-semibold text-gray-700 mb-1">
@@ -2009,7 +2031,9 @@ const Configure = () => {
                           platform="MySQL"
                           category="Database"
                           onEdit={() => openEditModal("MySQL", cfg)}
-                          onDelete={() => deleteMysqlConfig(cfg.id)}
+                          // onDelete={() => deleteMysqlConfig(cfg.id)}
+                          onDelete={() => openDeleteModal('DB', 'MySQL', cfg.id)}
+
 
                         >
                           <p className="text-sm font-semibold text-gray-700 mb-1">
@@ -2068,7 +2092,9 @@ const Configure = () => {
                           platform="MSSQL"
                           category="Database"
                           onEdit={() => openEditModal("MSSQL", cfg)}
-                          onDelete={() => deleteMssqlConfig(cfg.id)}
+                          // onDelete={() => deleteMssqlConfig(cfg.id)}
+                          onDelete={() => openDeleteModal('DB', 'MSSQL', cfg.id)}
+
 
                         >
                           <p className="text-sm font-semibold text-gray-700 mb-1">
@@ -2128,7 +2154,9 @@ const Configure = () => {
                           category="Database"
                           title="Lakehouse"
                           onEdit={() => openEditModal("Lakehouse", cfg)}
-                          onDelete={() => deleteLakehouseConfig(cfg.id)}
+                          // onDelete={() => deleteLakehouseConfig(cfg.id)}
+
+                          onDelete={() => openDeleteModal('DB', 'Lakehouse', cfg.id)}
 
                         >
                           <p className="text-sm text-gray-700 mb-2">
@@ -3223,6 +3251,28 @@ const Configure = () => {
               </div>
             </div>
           )}
+
+          <DeleteConfigs
+            isOpen={deleteModal.open}
+            onClose={closeDeleteModal}
+            kind={deleteModal.kind}
+            platform={deleteModal.platform}
+            configId={deleteModal.configId}
+            onDeleted={() => {
+              // refresh the right list after delete
+              if (deleteModal.kind === "BI") {
+                if (deleteModal.platform === "DOMO") getClientInfoById();
+                else if (deleteModal.platform === "PowerBi") getPowerBiClientInfoById();
+                else if (deleteModal.platform === "Tableau") getTableauClientInfoById();
+              } else {
+                if (deleteModal.platform === "Snowflake") getSnowflakeConfig();
+                else if (deleteModal.platform === "MySQL") getMysqlConfig();
+                else if (deleteModal.platform === "MSSQL") getMssqlConfig();
+                else if (deleteModal.platform === "Lakehouse") getLakehouseConfig();
+              }
+            }}
+          />
+
 
 
           {/* End of Modal Content */}
