@@ -657,8 +657,8 @@ sendMessage — UPDATED to handle new messages and refresh existing ones
         let previousInteractions = [];
         if(chatMessages.length > 0){
             previousInteractions = chatMessages.filter(msg => msg.type === 'ai').map(msg => ({ 
-                question: msg.data.question || "",
-                query: msg.data.query || ""
+                question: msg?.data?.question || "",
+                query: msg?.data?.query || ""
             }));
         }
         const payload = {
