@@ -153,6 +153,35 @@ function VisualizationComponent({
     const [editedQuery, setEditedQuery] = useState(query);
     const [isCopied, setCopied] = useState(false);
 
+    const [showSaveInput, setShowSaveInput] = useState(false);
+    const [saveText, setSaveText] = useState("");
+    const [saveTextError, setSaveTextError] = useState("");
+
+    useEffect(() => {
+        // 🔁 Adjust these keys to match your real data structure
+        const previousQ =
+            data?.previousQuestion ||
+            data?.prevQuestion ||
+            ""; // previous asked question
+
+        const currentQ =
+            data?.currentQuestion ||
+            data?.question ||
+            ""; // actual question for this answer
+
+        const combined = [previousQ, currentQ].filter(Boolean).join(" | ");
+
+        setSaveText(combined);
+        setSaveTextError("");
+    }, [data]);
+
+    useEffect(() => {
+        if (isSaved) {
+            setShowSaveInput(false);
+        }
+    }, [isSaved]);
+
+
     useEffect(() => {
         setEditedQuery(query);
         const moneyCol =
@@ -271,18 +300,521 @@ function VisualizationComponent({
     const isBuildingCharts = chartsLoading && !hasCharts;
     const isBuildingInsights = chartsLoading && !hasInsights;
 
+    // return (
+    //     <div
+    //         ref={fullScreenRef}
+    //         className={`bg-gray-50 rounded-lg p-3 shadow-sm w-full relative ${isFullScreen ? "overflow-auto bg-white" : ""
+    //             }`}
+    //     >
+    //         <div className="flex justify-between items-center mb-3">
+    //             {showSaveInput && (
+    //                 <div className="mb-3 bg-white border rounded-md p-3 text-sm">
+    //                     <label className="block text-gray-700 mb-1 font-medium">
+    //                         Save query description <span className="text-red-500">*</span>
+    //                     </label>
+    //                     <input
+    //                         type="text"
+    //                         value={saveText}
+    //                         onChange={(e) => {
+    //                             setSaveText(e.target.value);
+    //                             if (e.target.value.trim()) setSaveTextError("");
+    //                         }}
+    //                         className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 ${saveTextError
+    //                                 ? "border-red-500 focus:ring-red-500"
+    //                                 : "border-gray-300 focus:ring-blue-500"
+    //                             }`}
+    //                         placeholder="Add a short description for this saved query"
+    //                     />
+    //                     {saveTextError && (
+    //                         <p className="text-xs text-red-500 mt-1">{saveTextError}</p>
+    //                     )}
+
+    //                     <div className="flex justify-end gap-2 mt-3">
+    //                         <button
+    //                             type="button"
+    //                             onClick={() => {
+    //                                 setShowSaveInput(false);
+    //                                 setSaveTextError("");
+    //                             }}
+    //                             className="px-4 py-1.5 text-xs font-medium border rounded-md bg-white text-gray-700 hover:bg-gray-100"
+    //                         >
+    //                             Cancel
+    //                         </button>
+    //                         <button
+    //                             type="button"
+    //                             disabled={isSaving}
+    //                             onClick={() => {
+    //                                 if (!saveText.trim()) {
+    //                                     setSaveTextError("This field is required.");
+    //                                     return;
+    //                                 }
+    //                                 // ✅ keep payload exactly the same as before
+    //                                 onSaveQuery?.(messageId, data);
+    //                             }}
+    //                             className={`px-4 py-1.5 text-xs font-medium rounded-md text-white ${isSaving ? "bg-blue-400 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700"
+    //                                 }`}
+    //                         >
+    //                             {isSaving ? "Saving..." : "Save"}
+    //                         </button>
+    //                     </div>
+    //                 </div>
+    //             )}
+
+    //             <h3 className="font-medium text-gray-800 text-sm">Answer</h3>
+    //             <div className="flex items-center space-x-2">
+    //                 <Tooltip title={isSaved ? "Saved" : "Save Query"}>
+    //                     {/* <button
+    //                         onClick={() => onSaveQuery?.(messageId, data)}
+    //                         disabled={isSaved || isSaving}
+    //                         className={`p-1.5 border rounded-md ${isSaved
+    //                             ? "text-white bg-green-600 cursor-not-allowed"
+    //                             : "text-gray-600 hover:text-blue-600 hover:bg-blue-50"
+    //                             }`}
+    //                     > */}
+    //                     <button
+    //                         onClick={() => {
+    //                             if (isSaved || isSaving) return;
+    //                             setShowSaveInput((prev) => !prev);
+    //                             setSaveTextError("");
+    //                         }}
+    //                         disabled={isSaved || isSaving}
+    //                         className={`p-1.5 border rounded-md ${isSaved
+    //                             ? "text-white bg-green-600 cursor-not-allowed"
+    //                             : "text-gray-600 hover:text-blue-600 hover:bg-blue-50"
+    //                             }`}
+    //                     >
+
+    //                         {isSaving ? (
+    //                             <span>Saving...</span>
+    //                         ) : isSaved ? (
+    //                             <div className="flex items-center gap-1">
+    //                                 <IconCheck size={16} />
+    //                                 <span>Saved</span>
+    //                             </div>
+    //                         ) : (
+    //                             <div className="flex items-center gap-1">
+    //                                 <IconBookmark size={16} />
+    //                                 <span>Save Query</span>
+    //                             </div>
+    //                         )}
+    //                     </button>
+    //                 </Tooltip>
+
+    //                 <div className="relative" ref={exportDropdownRef}>
+    //                     <Tooltip title="Export Data">
+    //                         <button
+    //                             onClick={() => setIsExportDropdownOpen((o) => !o)}
+    //                             className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50 transition flex items-center"
+    //                         >
+    //                             <IconDownload className="h-4 w-4" />
+    //                             <IconChevronDown className="h-3 w-3 ml-1" />
+    //                         </button>
+    //                     </Tooltip>
+
+    //                     {isExportDropdownOpen && (
+    //                         <div className="absolute right-0 mt-1 w-48 bg-white border rounded-md shadow-lg z-10">
+    //                             <ul className="py-1 text-sm">
+    //                                 <li>
+    //                                     <button
+    //                                         onClick={() => handleExport("csv")}
+    //                                         className="block w-full text-left px-4 py-2 hover:bg-gray-100"
+    //                                     >
+    //                                         Export CSV
+    //                                     </button>
+    //                                 </li>
+    //                                 <li>
+    //                                     <button
+    //                                         onClick={() => handleExport("xlsx")}
+    //                                         className="block w-full text-left px-4 py-2 hover:bg-gray-100"
+    //                                     >
+    //                                         Export Excel
+    //                                     </button>
+    //                                 </li>
+    //                             </ul>
+    //                         </div>
+    //                     )}
+    //                 </div>
+
+    //                 <Tooltip title={isFullScreen ? "Exit Fullscreen" : "Fullscreen"}>
+    //                     <button
+    //                         onClick={toggleFullScreen}
+    //                         className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
+    //                     >
+    //                         {isFullScreen ? (
+    //                             <IconArrowsDiagonalMinimize2 className="h-4 w-4" />
+    //                         ) : (
+    //                             <IconArrowsDiagonal className="h-4 w-4" />
+    //                         )}
+    //                     </button>
+    //                 </Tooltip>
+    //             </div>
+    //         </div>
+
+    //         {!hasDataGrid && !chartsLoading && (
+    //             <div className="bg-white border shadow-sm rounded mb-6 p-6 text-center">
+    //                 <p className="text-gray-600 font-medium">No data available to display.</p>
+    //             </div>
+    //         )}
+
+    //         {hasDataGrid && (
+    //             <div className="bg-white border shadow-sm rounded mb-6 overflow-hidden">
+    //                 <StripedDataGrid
+    //                     rows={rowsDG}
+    //                     columns={columnsDG}
+    //                     pagination
+    //                     pageSizeOptions={[25, 50, 100]}
+    //                     initialState={{ pagination: { paginationModel: { page: 0, pageSize: 25 } } }}
+    //                     disableSelectionOnClick
+    //                     disableRowSelectionOnClick
+    //                     rowHeight={40}
+    //                     columnHeaderHeight={48}
+    //                     autoHeight
+    //                     sx={{
+    //                         border: "none",
+    //                         width: "100%",
+    //                         maxWidth: "100%",
+    //                         overflow: "hidden",
+    //                         "& .MuiDataGrid-main": {
+    //                             minHeight: 0,
+    //                             maxWidth: "100%",
+    //                             overflow: "hidden",
+    //                         },
+    //                         "& .MuiDataGrid-virtualScroller": {
+    //                             overflowY: "auto",
+    //                             overflowX: "auto",
+    //                             maxWidth: "100%",
+    //                         },
+    //                         "& .MuiDataGrid-columnHeaders": {
+    //                             backgroundColor: "#e5e7eb",
+    //                             borderBottom: "1px solid #d1d5db",
+    //                             maxWidth: "100%",
+    //                         },
+    //                         "& .MuiDataGrid-columnHeaderTitle": { fontWeight: 700, color: "#111827" },
+    //                         "& .MuiDataGrid-cell": { borderBottom: "1px solid #f1f5f9", fontSize: "0.775rem" },
+    //                         "& .MuiDataGrid-row:hover": { backgroundColor: "#f8fafc" },
+    //                         "& .MuiDataGrid-columnSeparator": { display: "none" },
+    //                         "& .MuiDataGrid-footerContainer": {
+    //                             borderTop: "1px solid #e5e7eb",
+    //                             backgroundColor: "#fafafa",
+    //                         },
+    //                     }}
+    //                 />
+    //             </div>
+    //         )}
+
+    //         {isBuildingCharts ? (
+    //             <TinyLoader msg="Building charts" />
+    //         ) : hasCharts ? (
+    //             <div className="bg-white border shadow-sm rounded mb-6 p-4">
+    //                 <div className="flex items-center justify-between p-4 border-b">
+    //                     <div className="relative" ref={viewDropdownRef}>
+    //                         <button
+    //                             onClick={() => setIsViewDropdownOpen((o) => !o)}
+    //                             className="flex items-center px-4 py-2 text-sm font-medium text-gray-800 bg-white border border-gray-300 rounded-md hover:bg-gray-100"
+    //                         >
+    //                             <IconChartBar size={16} className="mr-2" />
+    //                             Available Charts
+    //                             <IconChevronDown size={16} className="ml-2" />
+    //                         </button>
+
+    //                         {isViewDropdownOpen && (
+    //                             <div className="absolute left-0 mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-10">
+    //                                 <div className="py-1">
+    //                                     {chart_types.map((ct) => (
+    //                                         <button
+    //                                             key={ct}
+    //                                             onClick={() => {
+    //                                                 setActiveChartType(ct);
+    //                                                 setIsViewDropdownOpen(false);
+    //                                             }}
+    //                                             className="block w-full text-left px-4 py-2 hover:bg-gray-100 capitalize"
+    //                                         >
+    //                                             {ct}
+    //                                         </button>
+    //                                     ))}
+    //                                 </div>
+    //                             </div>
+    //                         )}
+    //                     </div>
+
+    //                     {/* Sort dropdown (animated, click-outside close, active states) */}
+    //                     <div className="relative" ref={sortDropdownRef}>
+    //                         <button
+    //                             type="button"
+    //                             aria-haspopup="menu"
+    //                             aria-expanded={isSortOpen}
+    //                             onClick={() => {
+    //                                 setIsViewDropdownOpen(false); // keep old behavior
+    //                                 setIsSortOpen((o) => !o);
+    //                             }}
+    //                             className="ml-2 inline-flex items-center px-4 py-2 text-sm font-medium
+    //             bg-white border border-gray-300 rounded-md text-gray-800
+    //             hover:bg-gray-100 transition"
+    //                         >
+    //                             Sort
+    //                             <IconChevronDown
+    //                                 size={16}
+    //                                 className={`ml-2 transition-transform duration-200 ${isSortOpen ? "rotate-180" : ""}`}
+    //                             />
+    //                         </button>
+
+    //                         <div
+    //                             role="menu"
+    //                             aria-hidden={!isSortOpen}
+    //                             className={`absolute right-0 mt-1 w-68 bg-white border border-gray-200 rounded-md shadow-lg z-20
+    //             origin-top-right transform transition ease-out duration-150
+    //             ${isSortOpen ? "opacity-100 scale-100" : "opacity-0 scale-95 pointer-events-none"}`}
+    //                         >
+    //                             <div className="py-1 text-sm">
+    //                                 {/* helper to render a button with active state */}
+    //                                 {(() => {
+    //                                     const isActive = (mode, dir, seriesName = null) =>
+    //                                         sortState.mode === mode &&
+    //                                         sortState.direction === dir &&
+    //                                         (mode !== "series" || sortState.seriesName === seriesName);
+
+    //                                     const baseBtn =
+    //                                         "flex items-center w-full text-left px-4 py-2 hover:bg-gray-100";
+    //                                     const activeCls =
+    //                                         "bg-blue-50 text-blue-700 hover:bg-blue-50 font-medium";
+
+    //                                     return (
+    //                                         <>
+    //                                             {/* None */}
+    //                                             <button
+    //                                                 role="menuitem"
+    //                                                 className={`${baseBtn} ${sortState.mode === "none" ? activeCls : ""}`}
+    //                                                 onClick={() => {
+    //                                                     setSortState({ mode: "none", seriesName: null, direction: "asc" });
+    //                                                     setIsSortOpen(false);
+    //                                                 }}
+    //                                             >
+    //                                                 {sortState.mode === "none" ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+    //                                                 None (original)
+    //                                             </button>
+
+    //                                             <div className="border-t my-1" />
+    //                                             <div className="px-4 py-1 text-xs text-gray-500 uppercase">By Category</div>
+
+    //                                             {/* Category Asc */}
+    //                                             <button
+    //                                                 role="menuitem"
+    //                                                 className={`${baseBtn} ${isActive("category", "asc") ? activeCls : ""}`}
+    //                                                 onClick={() => {
+    //                                                     setSortState({ mode: "category", seriesName: null, direction: "asc" });
+    //                                                     setIsSortOpen(false);
+    //                                                 }}
+    //                                             >
+    //                                                 {isActive("category", "asc") ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+    //                                                 A→Z / Small→Large
+    //                                             </button>
+
+    //                                             {/* Category Desc */}
+    //                                             <button
+    //                                                 role="menuitem"
+    //                                                 className={`${baseBtn} ${isActive("category", "desc") ? activeCls : ""}`}
+    //                                                 onClick={() => {
+    //                                                     setSortState({ mode: "category", seriesName: null, direction: "desc" });
+    //                                                     setIsSortOpen(false);
+    //                                                 }}
+    //                                             >
+    //                                                 {isActive("category", "desc") ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+    //                                                 Z→A / Large→Small
+    //                                             </button>
+
+    //                                             <div className="border-t my-1" />
+    //                                             <div className="px-4 py-1 text-xs text-gray-500 uppercase">By Series</div>
+
+    //                                             {(chart_type_mappings[activeChartType]?.series || []).map((s) => (
+    //                                                 <div key={s.name} className="px-2 pb-1">
+    //                                                     <div className="px-2 py-1 text-[11px] text-gray-600">{s.name}</div>
+    //                                                     <div className="flex">
+    //                                                         {/* Series Asc */}
+    //                                                         <button
+    //                                                             role="menuitem"
+    //                                                             className={`${baseBtn} flex-1 ${isActive("series", "asc", s.name) ? activeCls : ""}`}
+    //                                                             onClick={() => {
+    //                                                                 setSortState({ mode: "series", seriesName: s.name, direction: "asc" });
+    //                                                                 setIsSortOpen(false);
+    //                                                             }}
+    //                                                         >
+    //                                                             {isActive("series", "asc", s.name) ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+    //                                                             Ascending
+    //                                                         </button>
+    //                                                         {/* Series Desc */}
+    //                                                         <button
+    //                                                             role="menuitem"
+    //                                                             className={`${baseBtn} flex-1 ${isActive("series", "desc", s.name) ? activeCls : ""}`}
+    //                                                             onClick={() => {
+    //                                                                 setSortState({ mode: "series", seriesName: s.name, direction: "desc" });
+    //                                                                 setIsSortOpen(false);
+    //                                                             }}
+    //                                                         >
+    //                                                             {isActive("series", "desc", s.name) ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+    //                                                             Descending
+    //                                                         </button>
+    //                                                     </div>
+    //                                                 </div>
+    //                                             ))}
+    //                                         </>
+    //                                     );
+    //                                 })()}
+    //                             </div>
+    //                         </div>
+    //                     </div>
+    //                 </div>
+
+    //                 {activeChartType && chart_type_mappings[activeChartType] && (
+    //                     <ChartRenderer
+    //                         chartType={activeChartType}
+    //                         mapping={chart_type_mappings[activeChartType]}
+    //                         columns={domoResult?.columns || []}
+    //                         formatValueFunc={formatValue}
+    //                         sortState={sortState}
+    //                     />
+    //                 )}
+    //             </div>
+    //         ) : (
+    //             hasDataGrid && (
+    //                 <div className="bg-white border shadow-sm rounded mb-6 p-4 text-center">
+    //                     <p className="text-gray-700">No suitable chart could be generated for this data.</p>
+    //                 </div>
+    //             )
+    //         )}
+
+    //         {isBuildingInsights ? (
+    //             <TinyLoader msg="Extracting key insights" />
+    //         ) : (
+    //             hasInsights && (
+    //                 <div className="mb-6 px-4">
+    //                     <div className="flex justify-between items-start mb-3">
+    //                         <div className="flex items-center">
+    //                             <IconBulb size={18} className="mr-2 text-yellow-500" />
+    //                             <h3 className="font-medium text-gray-900">Key Insights</h3>
+    //                         </div>
+
+    //                         <Tooltip title={isCopied ? "Copied" : "Copy insights"}>
+    //                             <button
+    //                                 onClick={() => {
+    //                                     navigator.clipboard
+    //                                         .writeText(insightPoints.join("\n"))
+    //                                         .then(() => {
+    //                                             setCopied(true);
+    //                                             setTimeout(() => setCopied(false), 2000);
+    //                                         });
+    //                                 }}
+    //                                 className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
+    //                             >
+    //                                 {isCopied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+    //                             </button>
+    //                         </Tooltip>
+    //                     </div>
+
+    //                     <ul className="list-none space-y-1 text-sm">
+    //                         {insightPoints.map((insight, index) => (
+    //                             <li key={index} className="flex">
+    //                                 <span className="text-blue-600 mr-2">-</span>
+    //                                 <span>{insight}</span>
+    //                             </li>
+    //                         ))}
+    //                     </ul>
+    //                 </div>
+    //             )
+    //         )}
+
+    //         {query && (
+    //             <div className="border-t">
+    //                 <div className="px-4 py-3 flex justify-between items-center text-sm bg-gray-50">
+    //                     <button onClick={() => setIsSqlOpen((o) => !o)} className="flex items-center">
+    //                         <span>View SQL Query</span>
+    //                         {isSqlOpen ? (
+    //                             <IconChevronDown size={18} className="ml-2" />
+    //                         ) : (
+    //                             <IconChevronRight size={18} className="ml-2" />
+    //                         )}
+    //                     </button>
+
+    //                     {isSqlOpen &&
+    //                         (isEditingSql ? (
+    //                             <div className="flex space-x-2">
+    //                                 <button
+    //                                     onClick={() => {
+    //                                         setEditingSql(false);
+    //                                         setEditedQuery(query);
+    //                                     }}
+    //                                     className="p-1.5 border rounded-md text-gray-600 hover:text-red-600 hover:bg-red-50 flex items-center"
+    //                                 >
+    //                                     <IconX size={16} className="mr-1" /> Cancel
+    //                                 </button>
+    //                                 <button
+    //                                     onClick={() => {
+    //                                         if (editedQuery.trim()) {
+    //                                             setEditingSql(false);
+    //                                             setIsSqlOpen(false);
+    //                                             onRefreshWithSQL?.(messageId, editedQuery);
+    //                                         }
+    //                                     }}
+    //                                     className="p-1.5 border rounded-md text-gray-600 hover:text-green-600 hover:bg-green-50 flex items-center"
+    //                                 >
+    //                                     <IconPlayerPlayFilled size={16} className="mr-1" /> Run
+    //                                 </button>
+    //                             </div>
+    //                         ) : (
+    //                             <button
+    //                                 onClick={() => setEditingSql(true)}
+    //                                 className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50 flex items-center"
+    //                             >
+    //                                 <IconEdit size={16} className="mr-1" /> Edit Query
+    //                             </button>
+    //                         ))}
+    //                 </div>
+
+    //                 {isSqlOpen && (
+    //                     <div className="bg-gray-900 text-gray-100 p-4">
+    //                         {isEditingSql ? (
+    //                             <textarea
+    //                                 value={editedQuery}
+    //                                 onChange={(e) => setEditedQuery(e.target.value)}
+    //                                 className="w-full h-40 p-2 text-sm font-mono bg-gray-800 text-white rounded-md"
+    //                             />
+    //                         ) : (
+    //                             <ReactMarkdown
+    //                                 children={`\`\`\`sql
+    //                                     ${query}
+    //                                     \`\`\``}
+
+    //                                 remarkPlugins={[remarkGfm]}
+    //                                 components={{
+    //                                     code: ({ ...props }) => (
+    //                                         <SyntaxHighlighter style={oneDark} language="sql" {...props} />
+    //                                     ),
+    //                                 }}
+    //                             />
+    //                         )}
+    //                     </div>
+    //                 )}
+    //             </div>
+    //         )}
+    //     </div>
+    // );
+
     return (
-        <div
-            ref={fullScreenRef}
-            className={`bg-gray-50 rounded-lg p-3 shadow-sm w-full relative ${isFullScreen ? "overflow-auto bg-white" : ""
-                }`}
-        >
-            <div className="flex justify-between items-center mb-3">
-                <h3 className="font-medium text-gray-800 text-sm">Answer</h3>
-                <div className="flex items-center space-x-2">
+    <div
+        ref={fullScreenRef}
+        className={`bg-gray-50 rounded-lg p-3 shadow-sm w-full relative ${isFullScreen ? "overflow-auto bg-white" : ""
+            }`}
+    >
+        <div className="flex justify-between items-center mb-3">
+            <h3 className="font-medium text-gray-800 text-sm">Answer</h3>
+            <div className="flex items-center space-x-2 relative">
+                <div className="relative">
                     <Tooltip title={isSaved ? "Saved" : "Save Query"}>
                         <button
-                            onClick={() => onSaveQuery?.(messageId, data)}
+                            onClick={() => {
+                                if (isSaved || isSaving) return;
+                                setShowSaveInput((prev) => !prev);
+                                setSaveTextError("");
+                            }}
                             disabled={isSaved || isSaving}
                             className={`p-1.5 border rounded-md ${isSaved
                                 ? "text-white bg-green-600 cursor-not-allowed"
@@ -304,404 +836,443 @@ function VisualizationComponent({
                             )}
                         </button>
                     </Tooltip>
+{showSaveInput && (
+    <div className="absolute right-0 top-full mt-2 w-80 bg-white border rounded-md shadow-lg z-50 p-4">
+        <label className="block text-gray-700 mb-1 font-medium text-sm">
+            Save query description <span className="text-red-500">*</span>
+        </label>
+        <textarea
+            value={saveText}
+            onChange={(e) => {
+                setSaveText(e.target.value);
+                if (e.target.value.trim()) setSaveTextError("");
+            }}
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 text-sm resize-none overflow-y-auto max-h-32 ${saveTextError
+                ? "border-red-500 focus:ring-red-500"
+                : "border-gray-300 focus:ring-blue-500"
+                }`}
+            placeholder="Add a short description for this saved query"
+            rows="3"
+        />
+        {saveTextError && (
+            <p className="text-xs text-red-500 mt-1">{saveTextError}</p>
+        )}
 
-                    <div className="relative" ref={exportDropdownRef}>
-                        <Tooltip title="Export Data">
-                            <button
-                                onClick={() => setIsExportDropdownOpen((o) => !o)}
-                                className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50 transition flex items-center"
-                            >
-                                <IconDownload className="h-4 w-4" />
-                                <IconChevronDown className="h-3 w-3 ml-1" />
-                            </button>
-                        </Tooltip>
+        <div className="flex justify-end gap-2 mt-3">
+            <button
+                type="button"
+                onClick={() => {
+                    setShowSaveInput(false);
+                    setSaveTextError("");
+                }}
+                className="px-4 py-1.5 text-xs font-medium border rounded-md bg-white text-gray-700 hover:bg-gray-100"
+            >
+                Cancel
+            </button>
+            <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => {
+                    if (!saveText.trim()) {
+                        setSaveTextError("This field is required.");
+                        return;
+                    }
+                    onSaveQuery?.(messageId, data);
+                }}
+                className={`px-4 py-1.5 text-xs font-medium rounded-md text-white ${isSaving ? "bg-blue-400 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700"
+                    }`}
+            >
+                {isSaving ? "Saving..." : "Save"}
+            </button>
+        </div>
+    </div>
+)}
+                </div>
 
-                        {isExportDropdownOpen && (
-                            <div className="absolute right-0 mt-1 w-48 bg-white border rounded-md shadow-lg z-10">
-                                <ul className="py-1 text-sm">
-                                    <li>
+                <div className="relative" ref={exportDropdownRef}>
+                    <Tooltip title="Export Data">
+                        <button
+                            onClick={() => setIsExportDropdownOpen((o) => !o)}
+                            className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50 transition flex items-center"
+                        >
+                            <IconDownload className="h-4 w-4" />
+                            <IconChevronDown className="h-3 w-3 ml-1" />
+                        </button>
+                    </Tooltip>
+
+                    {isExportDropdownOpen && (
+                        <div className="absolute right-0 mt-1 w-48 bg-white border rounded-md shadow-lg z-10">
+                            <ul className="py-1 text-sm">
+                                <li>
+                                    <button
+                                        onClick={() => handleExport("csv")}
+                                        className="block w-full text-left px-4 py-2 hover:bg-gray-100"
+                                    >
+                                        Export CSV
+                                    </button>
+                                </li>
+                                <li>
+                                    <button
+                                        onClick={() => handleExport("xlsx")}
+                                        className="block w-full text-left px-4 py-2 hover:bg-gray-100"
+                                    >
+                                        Export Excel
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+                    )}
+                </div>
+
+                <Tooltip title={isFullScreen ? "Exit Fullscreen" : "Fullscreen"}>
+                    <button
+                        onClick={toggleFullScreen}
+                        className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
+                    >
+                        {isFullScreen ? (
+                            <IconArrowsDiagonalMinimize2 className="h-4 w-4" />
+                        ) : (
+                            <IconArrowsDiagonal className="h-4 w-4" />
+                        )}
+                    </button>
+                </Tooltip>
+            </div>
+        </div>
+
+        {!hasDataGrid && !chartsLoading && (
+            <div className="bg-white border shadow-sm rounded mb-6 p-6 text-center">
+                <p className="text-gray-600 font-medium">No data available to display.</p>
+            </div>
+        )}
+
+        {hasDataGrid && (
+            <div className="bg-white border shadow-sm rounded mb-6 overflow-hidden">
+                <StripedDataGrid
+                    rows={rowsDG}
+                    columns={columnsDG}
+                    pagination
+                    pageSizeOptions={[25, 50, 100]}
+                    initialState={{ pagination: { paginationModel: { page: 0, pageSize: 25 } } }}
+                    disableSelectionOnClick
+                    disableRowSelectionOnClick
+                    rowHeight={40}
+                    columnHeaderHeight={48}
+                    autoHeight
+                    sx={{
+                        border: "none",
+                        width: "100%",
+                        maxWidth: "100%",
+                        overflow: "hidden",
+                        "& .MuiDataGrid-main": {
+                            minHeight: 0,
+                            maxWidth: "100%",
+                            overflow: "hidden",
+                        },
+                        "& .MuiDataGrid-virtualScroller": {
+                            overflowY: "auto",
+                            overflowX: "auto",
+                            maxWidth: "100%",
+                        },
+                        "& .MuiDataGrid-columnHeaders": {
+                            backgroundColor: "#e5e7eb",
+                            borderBottom: "1px solid #d1d5db",
+                            maxWidth: "100%",
+                        },
+                        "& .MuiDataGrid-columnHeaderTitle": { fontWeight: 700, color: "#111827" },
+                        "& .MuiDataGrid-cell": { borderBottom: "1px solid #f1f5f9", fontSize: "0.775rem" },
+                        "& .MuiDataGrid-row:hover": { backgroundColor: "#f8fafc" },
+                        "& .MuiDataGrid-columnSeparator": { display: "none" },
+                        "& .MuiDataGrid-footerContainer": {
+                            borderTop: "1px solid #e5e7eb",
+                            backgroundColor: "#fafafa",
+                        },
+                    }}
+                />
+            </div>
+        )}
+
+        {isBuildingCharts ? (
+            <TinyLoader msg="Building charts" />
+        ) : hasCharts ? (
+            <div className="bg-white border shadow-sm rounded mb-6 p-4">
+                <div className="flex items-center justify-between p-4 border-b">
+                    <div className="relative" ref={viewDropdownRef}>
+                        <button
+                            onClick={() => setIsViewDropdownOpen((o) => !o)}
+                            className="flex items-center px-4 py-2 text-sm font-medium text-gray-800 bg-white border border-gray-300 rounded-md hover:bg-gray-100"
+                        >
+                            <IconChartBar size={16} className="mr-2" />
+                            Available Charts
+                            <IconChevronDown size={16} className="ml-2" />
+                        </button>
+
+                        {isViewDropdownOpen && (
+                            <div className="absolute left-0 mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-10">
+                                <div className="py-1">
+                                    {chart_types.map((ct) => (
                                         <button
-                                            onClick={() => handleExport("csv")}
-                                            className="block w-full text-left px-4 py-2 hover:bg-gray-100"
+                                            key={ct}
+                                            onClick={() => {
+                                                setActiveChartType(ct);
+                                                setIsViewDropdownOpen(false);
+                                            }}
+                                            className="block w-full text-left px-4 py-2 hover:bg-gray-100 capitalize"
                                         >
-                                            Export CSV
+                                            {ct}
                                         </button>
-                                    </li>
-                                    <li>
-                                        <button
-                                            onClick={() => handleExport("xlsx")}
-                                            className="block w-full text-left px-4 py-2 hover:bg-gray-100"
-                                        >
-                                            Export Excel
-                                        </button>
-                                    </li>
-                                </ul>
+                                    ))}
+                                </div>
                             </div>
                         )}
                     </div>
 
-                    <Tooltip title={isFullScreen ? "Exit Fullscreen" : "Fullscreen"}>
+                    <div className="relative" ref={sortDropdownRef}>
                         <button
-                            onClick={toggleFullScreen}
-                            className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
+                            type="button"
+                            aria-haspopup="menu"
+                            aria-expanded={isSortOpen}
+                            onClick={() => {
+                                setIsViewDropdownOpen(false);
+                                setIsSortOpen((o) => !o);
+                            }}
+                            className="ml-2 inline-flex items-center px-4 py-2 text-sm font-medium bg-white border border-gray-300 rounded-md text-gray-800 hover:bg-gray-100 transition"
                         >
-                            {isFullScreen ? (
-                                <IconArrowsDiagonalMinimize2 className="h-4 w-4" />
-                            ) : (
-                                <IconArrowsDiagonal className="h-4 w-4" />
-                            )}
+                            Sort
+                            <IconChevronDown
+                                size={16}
+                                className={`ml-2 transition-transform duration-200 ${isSortOpen ? "rotate-180" : ""}`}
+                            />
                         </button>
-                    </Tooltip>
-                </div>
-            </div>
 
-            {!hasDataGrid && !chartsLoading && (
-                <div className="bg-white border shadow-sm rounded mb-6 p-6 text-center">
-                    <p className="text-gray-600 font-medium">No data available to display.</p>
-                </div>
-            )}
+                        <div
+                            role="menu"
+                            aria-hidden={!isSortOpen}
+                            className={`absolute right-0 mt-1 w-68 bg-white border border-gray-200 rounded-md shadow-lg z-20 origin-top-right transform transition ease-out duration-150 ${isSortOpen ? "opacity-100 scale-100" : "opacity-0 scale-95 pointer-events-none"}`}
+                        >
+                            <div className="py-1 text-sm">
+                                {(() => {
+                                    const isActive = (mode, dir, seriesName = null) =>
+                                        sortState.mode === mode &&
+                                        sortState.direction === dir &&
+                                        (mode !== "series" || sortState.seriesName === seriesName);
 
-            {hasDataGrid && (
-                <div className="bg-white border shadow-sm rounded mb-6 overflow-hidden">
-                    <StripedDataGrid
-                        rows={rowsDG}
-                        columns={columnsDG}
-                        pagination
-                        pageSizeOptions={[25, 50, 100]}
-                        initialState={{ pagination: { paginationModel: { page: 0, pageSize: 25 } } }}
-                        disableSelectionOnClick
-                        disableRowSelectionOnClick
-                        rowHeight={40}
-                        columnHeaderHeight={48}
-                        autoHeight
-                        sx={{
-                            border: "none",
-                            width: "100%",
-                            maxWidth: "100%",
-                            overflow: "hidden",
-                            "& .MuiDataGrid-main": {
-                                minHeight: 0,
-                                maxWidth: "100%",
-                                overflow: "hidden",
-                            },
-                            "& .MuiDataGrid-virtualScroller": {
-                                overflowY: "auto",
-                                overflowX: "auto",
-                                maxWidth: "100%",
-                            },
-                            "& .MuiDataGrid-columnHeaders": {
-                                backgroundColor: "#e5e7eb",
-                                borderBottom: "1px solid #d1d5db",
-                                maxWidth: "100%",
-                            },
-                            "& .MuiDataGrid-columnHeaderTitle": { fontWeight: 700, color: "#111827" },
-                            "& .MuiDataGrid-cell": { borderBottom: "1px solid #f1f5f9", fontSize: "0.775rem" },
-                            "& .MuiDataGrid-row:hover": { backgroundColor: "#f8fafc" },
-                            "& .MuiDataGrid-columnSeparator": { display: "none" },
-                            "& .MuiDataGrid-footerContainer": {
-                                borderTop: "1px solid #e5e7eb",
-                                backgroundColor: "#fafafa",
-                            },
-                        }}
-                    />
-                </div>
-            )}
+                                    const baseBtn = "flex items-center w-full text-left px-4 py-2 hover:bg-gray-100";
+                                    const activeCls = "bg-blue-50 text-blue-700 hover:bg-blue-50 font-medium";
 
-            {isBuildingCharts ? (
-                <TinyLoader msg="Building charts" />
-            ) : hasCharts ? (
-                <div className="bg-white border shadow-sm rounded mb-6 p-4">
-                    <div className="flex items-center justify-between p-4 border-b">
-                        <div className="relative" ref={viewDropdownRef}>
-                            <button
-                                onClick={() => setIsViewDropdownOpen((o) => !o)}
-                                className="flex items-center px-4 py-2 text-sm font-medium text-gray-800 bg-white border border-gray-300 rounded-md hover:bg-gray-100"
-                            >
-                                <IconChartBar size={16} className="mr-2" />
-                                Available Charts
-                                <IconChevronDown size={16} className="ml-2" />
-                            </button>
-
-                            {isViewDropdownOpen && (
-                                <div className="absolute left-0 mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-10">
-                                    <div className="py-1">
-                                        {chart_types.map((ct) => (
+                                    return (
+                                        <>
                                             <button
-                                                key={ct}
+                                                role="menuitem"
+                                                className={`${baseBtn} ${sortState.mode === "none" ? activeCls : ""}`}
                                                 onClick={() => {
-                                                    setActiveChartType(ct);
-                                                    setIsViewDropdownOpen(false);
+                                                    setSortState({ mode: "none", seriesName: null, direction: "asc" });
+                                                    setIsSortOpen(false);
                                                 }}
-                                                className="block w-full text-left px-4 py-2 hover:bg-gray-100 capitalize"
                                             >
-                                                {ct}
+                                                {sortState.mode === "none" ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+                                                None (original)
                                             </button>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
 
-                        {/* Sort dropdown (animated, click-outside close, active states) */}
-                        <div className="relative" ref={sortDropdownRef}>
-                            <button
-                                type="button"
-                                aria-haspopup="menu"
-                                aria-expanded={isSortOpen}
-                                onClick={() => {
-                                    setIsViewDropdownOpen(false); // keep old behavior
-                                    setIsSortOpen((o) => !o);
-                                }}
-                                className="ml-2 inline-flex items-center px-4 py-2 text-sm font-medium
-                bg-white border border-gray-300 rounded-md text-gray-800
-                hover:bg-gray-100 transition"
-                            >
-                                Sort
-                                <IconChevronDown
-                                    size={16}
-                                    className={`ml-2 transition-transform duration-200 ${isSortOpen ? "rotate-180" : ""}`}
-                                />
-                            </button>
+                                            <div className="border-t my-1" />
+                                            <div className="px-4 py-1 text-xs text-gray-500 uppercase">By Category</div>
 
-                            <div
-                                role="menu"
-                                aria-hidden={!isSortOpen}
-                                className={`absolute right-0 mt-1 w-68 bg-white border border-gray-200 rounded-md shadow-lg z-20
-                origin-top-right transform transition ease-out duration-150
-                ${isSortOpen ? "opacity-100 scale-100" : "opacity-0 scale-95 pointer-events-none"}`}
-                            >
-                                <div className="py-1 text-sm">
-                                    {/* helper to render a button with active state */}
-                                    {(() => {
-                                        const isActive = (mode, dir, seriesName = null) =>
-                                            sortState.mode === mode &&
-                                            sortState.direction === dir &&
-                                            (mode !== "series" || sortState.seriesName === seriesName);
+                                            <button
+                                                role="menuitem"
+                                                className={`${baseBtn} ${isActive("category", "asc") ? activeCls : ""}`}
+                                                onClick={() => {
+                                                    setSortState({ mode: "category", seriesName: null, direction: "asc" });
+                                                    setIsSortOpen(false);
+                                                }}
+                                            >
+                                                {isActive("category", "asc") ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+                                                A→Z / Small→Large
+                                            </button>
 
-                                        const baseBtn =
-                                            "flex items-center w-full text-left px-4 py-2 hover:bg-gray-100";
-                                        const activeCls =
-                                            "bg-blue-50 text-blue-700 hover:bg-blue-50 font-medium";
+                                            <button
+                                                role="menuitem"
+                                                className={`${baseBtn} ${isActive("category", "desc") ? activeCls : ""}`}
+                                                onClick={() => {
+                                                    setSortState({ mode: "category", seriesName: null, direction: "desc" });
+                                                    setIsSortOpen(false);
+                                                }}
+                                            >
+                                                {isActive("category", "desc") ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+                                                Z→A / Large→Small
+                                            </button>
 
-                                        return (
-                                            <>
-                                                {/* None */}
-                                                <button
-                                                    role="menuitem"
-                                                    className={`${baseBtn} ${sortState.mode === "none" ? activeCls : ""}`}
-                                                    onClick={() => {
-                                                        setSortState({ mode: "none", seriesName: null, direction: "asc" });
-                                                        setIsSortOpen(false);
-                                                    }}
-                                                >
-                                                    {sortState.mode === "none" ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
-                                                    None (original)
-                                                </button>
+                                            <div className="border-t my-1" />
+                                            <div className="px-4 py-1 text-xs text-gray-500 uppercase">By Series</div>
 
-                                                <div className="border-t my-1" />
-                                                <div className="px-4 py-1 text-xs text-gray-500 uppercase">By Category</div>
-
-                                                {/* Category Asc */}
-                                                <button
-                                                    role="menuitem"
-                                                    className={`${baseBtn} ${isActive("category", "asc") ? activeCls : ""}`}
-                                                    onClick={() => {
-                                                        setSortState({ mode: "category", seriesName: null, direction: "asc" });
-                                                        setIsSortOpen(false);
-                                                    }}
-                                                >
-                                                    {isActive("category", "asc") ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
-                                                    A→Z / Small→Large
-                                                </button>
-
-                                                {/* Category Desc */}
-                                                <button
-                                                    role="menuitem"
-                                                    className={`${baseBtn} ${isActive("category", "desc") ? activeCls : ""}`}
-                                                    onClick={() => {
-                                                        setSortState({ mode: "category", seriesName: null, direction: "desc" });
-                                                        setIsSortOpen(false);
-                                                    }}
-                                                >
-                                                    {isActive("category", "desc") ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
-                                                    Z→A / Large→Small
-                                                </button>
-
-                                                <div className="border-t my-1" />
-                                                <div className="px-4 py-1 text-xs text-gray-500 uppercase">By Series</div>
-
-                                                {(chart_type_mappings[activeChartType]?.series || []).map((s) => (
-                                                    <div key={s.name} className="px-2 pb-1">
-                                                        <div className="px-2 py-1 text-[11px] text-gray-600">{s.name}</div>
-                                                        <div className="flex">
-                                                            {/* Series Asc */}
-                                                            <button
-                                                                role="menuitem"
-                                                                className={`${baseBtn} flex-1 ${isActive("series", "asc", s.name) ? activeCls : ""}`}
-                                                                onClick={() => {
-                                                                    setSortState({ mode: "series", seriesName: s.name, direction: "asc" });
-                                                                    setIsSortOpen(false);
-                                                                }}
-                                                            >
-                                                                {isActive("series", "asc", s.name) ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
-                                                                Ascending
-                                                            </button>
-                                                            {/* Series Desc */}
-                                                            <button
-                                                                role="menuitem"
-                                                                className={`${baseBtn} flex-1 ${isActive("series", "desc", s.name) ? activeCls : ""}`}
-                                                                onClick={() => {
-                                                                    setSortState({ mode: "series", seriesName: s.name, direction: "desc" });
-                                                                    setIsSortOpen(false);
-                                                                }}
-                                                            >
-                                                                {isActive("series", "desc", s.name) ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
-                                                                Descending
-                                                            </button>
-                                                        </div>
+                                            {(chart_type_mappings[activeChartType]?.series || []).map((s) => (
+                                                <div key={s.name} className="px-2 pb-1">
+                                                    <div className="px-2 py-1 text-[11px] text-gray-600">{s.name}</div>
+                                                    <div className="flex">
+                                                        <button
+                                                            role="menuitem"
+                                                            className={`${baseBtn} flex-1 ${isActive("series", "asc", s.name) ? activeCls : ""}`}
+                                                            onClick={() => {
+                                                                setSortState({ mode: "series", seriesName: s.name, direction: "asc" });
+                                                                setIsSortOpen(false);
+                                                            }}
+                                                        >
+                                                            {isActive("series", "asc", s.name) ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+                                                            Ascending
+                                                        </button>
+                                                        <button
+                                                            role="menuitem"
+                                                            className={`${baseBtn} flex-1 ${isActive("series", "desc", s.name) ? activeCls : ""}`}
+                                                            onClick={() => {
+                                                                setSortState({ mode: "series", seriesName: s.name, direction: "desc" });
+                                                                setIsSortOpen(false);
+                                                            }}
+                                                        >
+                                                            {isActive("series", "desc", s.name) ? <IconCheck size={16} className="mr-2" /> : <span className="w-4 mr-2" />}
+                                                            Descending
+                                                        </button>
                                                     </div>
-                                                ))}
-                                            </>
-                                        );
-                                    })()}
-                                </div>
+                                                </div>
+                                            ))}
+                                        </>
+                                    );
+                                })()}
                             </div>
                         </div>
                     </div>
-
-                    {activeChartType && chart_type_mappings[activeChartType] && (
-                        <ChartRenderer
-                            chartType={activeChartType}
-                            mapping={chart_type_mappings[activeChartType]}
-                            columns={domoResult?.columns || []}
-                            formatValueFunc={formatValue}
-                            sortState={sortState}
-                        />
-                    )}
                 </div>
-            ) : (
-                hasDataGrid && (
-                    <div className="bg-white border shadow-sm rounded mb-6 p-4 text-center">
-                        <p className="text-gray-700">No suitable chart could be generated for this data.</p>
+
+                {activeChartType && chart_type_mappings[activeChartType] && (
+                    <ChartRenderer
+                        chartType={activeChartType}
+                        mapping={chart_type_mappings[activeChartType]}
+                        columns={domoResult?.columns || []}
+                        formatValueFunc={formatValue}
+                        sortState={sortState}
+                    />
+                )}
+            </div>
+        ) : (
+            hasDataGrid && (
+                <div className="bg-white border shadow-sm rounded mb-6 p-4 text-center">
+                    <p className="text-gray-700">No suitable chart could be generated for this data.</p>
+                </div>
+            )
+        )}
+
+        {isBuildingInsights ? (
+            <TinyLoader msg="Extracting key insights" />
+        ) : (
+            hasInsights && (
+                <div className="mb-6 px-4">
+                    <div className="flex justify-between items-start mb-3">
+                        <div className="flex items-center">
+                            <IconBulb size={18} className="mr-2 text-yellow-500" />
+                            <h3 className="font-medium text-gray-900">Key Insights</h3>
+                        </div>
+
+                        <Tooltip title={isCopied ? "Copied" : "Copy insights"}>
+                            <button
+                                onClick={() => {
+                                    navigator.clipboard
+                                        .writeText(insightPoints.join("\n"))
+                                        .then(() => {
+                                            setCopied(true);
+                                            setTimeout(() => setCopied(false), 2000);
+                                        });
+                                }}
+                                className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
+                            >
+                                {isCopied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+                            </button>
+                        </Tooltip>
                     </div>
-                )
-            )}
 
-            {isBuildingInsights ? (
-                <TinyLoader msg="Extracting key insights" />
-            ) : (
-                hasInsights && (
-                    <div className="mb-6 px-4">
-                        <div className="flex justify-between items-start mb-3">
-                            <div className="flex items-center">
-                                <IconBulb size={18} className="mr-2 text-yellow-500" />
-                                <h3 className="font-medium text-gray-900">Key Insights</h3>
-                            </div>
+                    <ul className="list-none space-y-1 text-sm">
+                        {insightPoints.map((insight, index) => (
+                            <li key={index} className="flex">
+                                <span className="text-blue-600 mr-2">-</span>
+                                <span>{insight}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )
+        )}
 
-                            <Tooltip title={isCopied ? "Copied" : "Copy insights"}>
+        {query && (
+            <div className="border-t">
+                <div className="px-4 py-3 flex justify-between items-center text-sm bg-gray-50">
+                    <button onClick={() => setIsSqlOpen((o) => !o)} className="flex items-center">
+                        <span>View SQL Query</span>
+                        {isSqlOpen ? (
+                            <IconChevronDown size={18} className="ml-2" />
+                        ) : (
+                            <IconChevronRight size={18} className="ml-2" />
+                        )}
+                    </button>
+
+                    {isSqlOpen &&
+                        (isEditingSql ? (
+                            <div className="flex space-x-2">
                                 <button
                                     onClick={() => {
-                                        navigator.clipboard
-                                            .writeText(insightPoints.join("\n"))
-                                            .then(() => {
-                                                setCopied(true);
-                                                setTimeout(() => setCopied(false), 2000);
-                                            });
+                                        setEditingSql(false);
+                                        setEditedQuery(query);
                                     }}
-                                    className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50"
+                                    className="p-1.5 border rounded-md text-gray-600 hover:text-red-600 hover:bg-red-50 flex items-center"
                                 >
-                                    {isCopied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+                                    <IconX size={16} className="mr-1" /> Cancel
                                 </button>
-                            </Tooltip>
-                        </div>
-
-                        <ul className="list-none space-y-1 text-sm">
-                            {insightPoints.map((insight, index) => (
-                                <li key={index} className="flex">
-                                    <span className="text-blue-600 mr-2">-</span>
-                                    <span>{insight}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                )
-            )}
-
-            {query && (
-                <div className="border-t">
-                    <div className="px-4 py-3 flex justify-between items-center text-sm bg-gray-50">
-                        <button onClick={() => setIsSqlOpen((o) => !o)} className="flex items-center">
-                            <span>View SQL Query</span>
-                            {isSqlOpen ? (
-                                <IconChevronDown size={18} className="ml-2" />
-                            ) : (
-                                <IconChevronRight size={18} className="ml-2" />
-                            )}
-                        </button>
-
-                        {isSqlOpen &&
-                            (isEditingSql ? (
-                                <div className="flex space-x-2">
-                                    <button
-                                        onClick={() => {
-                                            setEditingSql(false);
-                                            setEditedQuery(query);
-                                        }}
-                                        className="p-1.5 border rounded-md text-gray-600 hover:text-red-600 hover:bg-red-50 flex items-center"
-                                    >
-                                        <IconX size={16} className="mr-1" /> Cancel
-                                    </button>
-                                    <button
-                                        onClick={() => {
-                                            if (editedQuery.trim()) {
-                                                setEditingSql(false);
-                                                setIsSqlOpen(false);
-                                                onRefreshWithSQL?.(messageId, editedQuery);
-                                            }
-                                        }}
-                                        className="p-1.5 border rounded-md text-gray-600 hover:text-green-600 hover:bg-green-50 flex items-center"
-                                    >
-                                        <IconPlayerPlayFilled size={16} className="mr-1" /> Run
-                                    </button>
-                                </div>
-                            ) : (
                                 <button
-                                    onClick={() => setEditingSql(true)}
-                                    className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50 flex items-center"
-                                >
-                                    <IconEdit size={16} className="mr-1" /> Edit Query
-                                </button>
-                            ))}
-                    </div>
-
-                    {isSqlOpen && (
-                        <div className="bg-gray-900 text-gray-100 p-4">
-                            {isEditingSql ? (
-                                <textarea
-                                    value={editedQuery}
-                                    onChange={(e) => setEditedQuery(e.target.value)}
-                                    className="w-full h-40 p-2 text-sm font-mono bg-gray-800 text-white rounded-md"
-                                />
-                            ) : (
-                                <ReactMarkdown
-                                    children={`\`\`\`sql
-                                        ${query}
-                                        \`\`\``}
-
-                                    remarkPlugins={[remarkGfm]}
-                                    components={{
-                                        code: ({ ...props }) => (
-                                            <SyntaxHighlighter style={oneDark} language="sql" {...props} />
-                                        ),
+                                    onClick={() => {
+                                        if (editedQuery.trim()) {
+                                            setEditingSql(false);
+                                            setIsSqlOpen(false);
+                                            onRefreshWithSQL?.(messageId, editedQuery);
+                                        }
                                     }}
-                                />
-                            )}
-                        </div>
-                    )}
+                                    className="p-1.5 border rounded-md text-gray-600 hover:text-green-600 hover:bg-green-50 flex items-center"
+                                >
+                                    <IconPlayerPlayFilled size={16} className="mr-1" /> Run
+                                </button>
+                            </div>
+                        ) : (
+                            <button
+                                onClick={() => setEditingSql(true)}
+                                className="p-1.5 border rounded-md text-gray-600 hover:text-blue-600 hover:bg-blue-50 flex items-center"
+                            >
+                                <IconEdit size={16} className="mr-1" /> Edit Query
+                            </button>
+                        ))}
                 </div>
-            )}
-        </div>
-    );
+
+                {isSqlOpen && (
+                    <div className="bg-gray-900 text-gray-100 p-4">
+                        {isEditingSql ? (
+                            <textarea
+                                value={editedQuery}
+                                onChange={(e) => setEditedQuery(e.target.value)}
+                                className="w-full h-40 p-2 text-sm font-mono bg-gray-800 text-white rounded-md"
+                            />
+                        ) : (
+                            <ReactMarkdown
+                                children={`\`\`\`sql
+${query}
+\`\`\``}
+                                remarkPlugins={[remarkGfm]}
+                                components={{
+                                    code: ({ ...props }) => (
+                                        <SyntaxHighlighter style={oneDark} language="sql" {...props} />
+                                    ),
+                                }}
+                            />
+                        )}
+                    </div>
+                )}
+            </div>
+        )}
+    </div>
+);
+
 }
 
 function areVizPropsEqual(prev, next) {
