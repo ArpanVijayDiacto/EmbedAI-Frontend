@@ -1,6 +1,32 @@
+import React, {
+  useCallback,
+  useMemo,
+  useState,
+  useEffect,
+  useContext,
+} from "react";
+import Select, { components } from "react-select";
+import axios from "axios";
+import { useSnackbar } from "notistack";
 
 
-import React, { useState, useEffect, useContext } from "react";
+
+import {
+  TbSettingsCode,
+  TbPlus,
+  TbChevronRight,
+  TbChevronLeft,
+  TbInfoCircle,
+  TbEye,
+  TbEyeOff,
+  TbChevronsLeft, // ⬅️ add this
+  TbChevronsRight,
+  RxCross2,
+} from "../../icons/Icons.jsx";
+
+import BiPlatforms from "./BiPlatforms.jsx";
+import Databases from "./Databases.jsx";
+
 import PowerBi from "../../assets/powerbi.png";
 import tableau from "../../assets/tableau.png";
 import Domo from "../../assets/domo.png";
@@ -8,3277 +34,1730 @@ import Snowflake from "../../assets/snowflake.png";
 import MySQL from "../../assets/mysqllogo3.png";
 import MsSQL from "../../assets/MsSql.png";
 import Lakehouse from "../../assets/lakehouse.png";
-import Excel from "../../assets/excel.png";
-import { FiEdit, FiPlus, FiShare2, FiTrash2, FiEye } from "react-icons/fi";
-import { GrConfigure } from "react-icons/gr";
-import ConfigureWrench from "../../assets/Configure.png";
-import { useCookies } from "react-cookie";
-import jwt_decode from "jwt-decode";
-import axios from "axios";
-import { baseURL } from "../../constants.js";
-import { HiOutlineEye, HiOutlineEyeOff } from "react-icons/hi";
-import toast, { Toaster } from "react-hot-toast";
-import { useTheme } from "../../ThemeContext.jsx"; // Import useTheme
-import { BiNetworkChart } from "react-icons/bi";
-import { TbDatabase } from "react-icons/tb";
+import Clickhouse from "../../assets/clickhouse_logo.png";
+
+import { baseURL } from "../../constants";
+import Pagination from "../../utils/Pagination.jsx";
 import { FeatureContext } from "../../context/FeatureContext.jsx";
-import Select from "react-select";
-import DeleteConfigs from "./DeleteConfigs.jsx";
 
-
-const Configure = () => {
-  const { selectedColor } = useTheme();
-
-  // -------------OLD VERSION FUNCTIONS AND STATES-------------------------
-  const [editMode, setEditMode] = useState(false);
-  const [saveUpdate, setSaveUpdate] = useState(false);
-  const [savePowerbiUpdate, setSavePowerbiUpdate] = useState(false);
-  const [saveTableauUpdate, setSaveTableauUpdate] = useState(false);
-  const [orgUrl, setOrgURL] = useState("");
-  const [clientId, setClientId] = useState("");
-  const [clientSecret, setClientSecret] = useState("");
-  const [powerbiClientId, setPowerbiClientId] = useState("");
-  const [powerbiClientSecret, setPowerbiClientSecret] = useState("");
-  const [powerbiTenantId, setPowerbiTenantId] = useState("");
-  const [tableauClientId, setTableauClientId] = useState("");
-  const [tableauSecretId, setTableauSecretId] = useState("");
-  const [tableauSecretValue, setTableauSecretValue] = useState("");
-  const [tableauUsername, setTableauUsername] = useState("");
-  const [cookies, setCookie] = useCookies(["auth"]);
-  const [formError, setFormError] = useState({});
-  const [clientIdVisibility, setClientIdVisibility] = useState(false);
-  const [clientSecretVisibility, setClientSecretVisibility] = useState(false);
-  const [powerbiClientIdVisibility, setPowerbiClientIdVisibility] =
-    useState(false);
-  const [powerbiClientSecretVisibility, setPowerbiClientSecretVisibility] =
-    useState(false);
-  const [tenantIdVisibility, setTenantIdVisibility] = useState(false);
-  const [tableauSecretIdVisibility, setTableauSecretIdVisibility] =
-    useState(false);
-  const [tableauClientIdVisibility, setTableauClientIdVisibility] =
-    useState(false);
-  const [tableauSecretValueVisibility, setTableauSecretValueVisibility] =
-    useState(false);
-  const [adminUsernameVisibility, setAdminUsernameVisibility] = useState(false);
-  const [hasDomo, setHasDomo] = useState(false);
-  const [hasTableau, setHasTableau] = useState(false);
-  const [hasPowerBI, setHasPowerBI] = useState(false);
-
-  /* ─── SNOWFLAKE-ONLY STATE START ──────────────────────── */
-  const [saveSnowflakeUpdate, setSaveSnowflakeUpdate] = useState(false);
-  const [snowUsername, setSnowUsername] = useState("");
-  const [snowPassword, setSnowPassword] = useState("");
-  const [snowAccountId, setSnowAccountId] = useState("");
-  const [snowConfigId, setSnowConfigId] = useState(null); // returned id for PUT
-  const [snowUsernameVisibility, setSnowUsernameVisibility] = useState(false);
-  const [snowPasswordVisibility, setSnowPasswordVisibility] = useState(false);
-  const [snowAccountIdVisibility, setSnowAccountIdVisibility] = useState(false);
-  /* ─── SNOWFLAKE-ONLY STATE END ────────────────────────── */
-
-  /* ─── MYSQL-ONLY STATE START ──────────────────────── */
-  const [saveMysqlUpdate, setSaveMysqlUpdate] = useState(false);
-  const [mysqlUsername, setMysqlUsername] = useState("");
-  const [mysqlPassword, setMysqlPassword] = useState("");
-  const [mysqlHost, setMysqlHost] = useState("");
-  const [mysqlConfigId, setMysqlConfigId] = useState(null); // returned id for PUT
-
-  const [mysqlUsernameVisibility, setMysqlUsernameVisibility] = useState(false);
-  const [mysqlPasswordVisibility, setMysqlPasswordVisibility] = useState(false);
-  const [mysqlHostVisibility, setMysqlHostVisibility] = useState(false);
-  /* ─── MYSQL-ONLY STATE END ────────────────────────── */
-
-  /* ─── MSSQL-ONLY STATE START ──────────────────────── */
-  const [saveMssqlUpdate, setSaveMssqlUpdate] = useState(false);
-  const [mssqlUsername, setMssqlUsername] = useState("");
-  const [mssqlPassword, setMssqlPassword] = useState("");
-  const [mssqlServer, setMssqlServer] = useState(""); // server_name
-  const [mssqlConfigId, setMssqlConfigId] = useState(null);
-
-  const [mssqlUsernameVisibility, setMssqlUsernameVisibility] = useState(false);
-  const [mssqlPasswordVisibility, setMssqlPasswordVisibility] = useState(false);
-  const [mssqlServerVisibility, setMssqlServerVisibility] = useState(false);
-  /* ─── MSSQL-ONLY STATE END ────────────────────────── */
-
-  /* ─── LAKEHOUSE-ONLY STATE START ──────────────────────── */
-  const [saveLakehouseUpdate, setSaveLakehouseUpdate] = useState(false);
-  const [lhAzureClientId, setLhAzureClientId] = useState("");
-  const [lhAzureClientSecret, setLhAzureClientSecret] = useState("");
-  // const [lhAzureTenantId, setLhAzureTenantId] = useState("");
-  const [lhSqlServer, setLhSqlServer] = useState("");
-  const [lhSqlDatabase, setLhSqlDatabase] = useState("");
-  const [lhConfigId, setLhConfigId] = useState(null);
-
-  const [lhAzureClientIdVisibility, setLhAzureClientIdVisibility] =
-    useState(false);
-  const [lhAzureClientSecretVisibility, setLhAzureClientSecretVisibility] =
-    useState(false);
-  // const [lhAzureTenantIdVisibility, setLhAzureTenantIdVisibility] =
-  //   useState(false);
-  const [lhSqlServerVisibility, setLhSqlServerVisibility] = useState(false);
-  const [lhSqlDatabaseVisibility, setLhSqlDatabaseVisibility] = useState(false);
-  /* ─── LAKEHOUSE-ONLY STATE END ────────────────────────── */
-
-  const featureObject = useContext(FeatureContext);
-
-  const [hasSnowflake, setHasSnowflake] = useState(false);
-  // const [platformFlag, setPlatformFlag] = useState(null);
-
-  let decoded = {};
-
-  const primaryTabMapping = {
-    Embed: "BiPlatforms",
-    "AI Chat": "Databases",
-  };
-
-  const primaryTabReverseMapping = {
-    BiPlatforms: "Embed",
-    Databases: "AI Chat",
-  };
-
-  const [primaryActiveTab, setPrimaryActiveTab] = useState(null);
-
-  const [activeTab, setActiveTab] = useState(null);
-
-  const [draft, setDraft] = useState({
-    DOMO: { clientId: "", clientSecret: "", accountName: "" },
-    PowerBi: { clientId: "", clientSecret: "", tenantId: "", accountName: "" },
-    Tableau: { clientId: "", secretId: "", secretValue: "", username: "", accountName: "" },
-    Snowflake: { username: "", password: "", accountId: "" },
-    MySQL: { username: "", password: "", host: "" },
-    MSSQL: { username: "", password: "", server: "" },
-    Lakehouse: { azureClientId: "", azureClientSecret: "", sqlServer: "", sqlDatabase: "" },
-  });
-
-
-  // Created-on timestamps per connector
-  const [domoCreatedOn, setDomoCreatedOn] = useState(null);
-  const [powerbiCreatedOn, setPowerbiCreatedOn] = useState(null);
-  const [tableauCreatedOn, setTableauCreatedOn] = useState(null);
-
-
-
-  // If you also want it for datasets, add these too:
-  const [snowflakeCreatedOn, setSnowflakeCreatedOn] = useState(null);
-  const [mysqlCreatedOn, setMysqlCreatedOn] = useState(null);
-  const [mssqlCreatedOn, setMssqlCreatedOn] = useState(null);
-  const [lakehouseCreatedOn, setLakehouseCreatedOn] = useState(null);
-
-
-  /* Multiple-config lists per platform */
-  const [domoConfigs, setDomoConfigs] = useState([]);         // [{id, account_name, created_on, ...}]
-  const [powerbiConfigs, setPowerbiConfigs] = useState([]);   // same
-  const [tableauConfigs, setTableauConfigs] = useState([]);
-
-  const [snowflakeConfigs, setSnowflakeConfigs] = useState([]); // [{id, username, account_id, created_at, ...}]
-  const [mysqlConfigs, setMysqlConfigs] = useState([]);
-  const [mssqlConfigs, setMssqlConfigs] = useState([]);
-  const [lakehouseConfigs, setLakehouseConfigs] = useState([]);
-
-  /* configId of the item currently being edited (set in openEditModal) */
-  const [domoConfigId, setDomoConfigId] = useState(null);
-  const [powerbiConfigId, setPowerbiConfigId] = useState(null);
-  const [tableauConfigId, setTableauConfigId] = useState(null);
-  // DB configId states already exist (snowConfigId, mysqlConfigId, mssqlConfigId, lhConfigId)
-
-  // ---- Delete modal wiring ----
-  const [deleteModal, setDeleteModal] = useState({
-    open: false,
-    kind: null,       // 'BI' | 'DB'
-    platform: null,   // platform name
-    configId: null,
-  });
-
-  const openDeleteModal = (kind, platform, id) => {
-    setDeleteModal({ open: true, kind, platform, configId: id });
-  };
-
-  const closeDeleteModal = () => {
-    setDeleteModal({ open: false, kind: null, platform: null, configId: null });
-  };
-
-  useEffect(() => {
-    const [initialPrimaryActiveTab, valueObject] = Object.entries(
-      featureObject
-    ).filter(([_, value]) => value)[0];
-    const [initialActiveTab, value] = Object.entries(valueObject).filter(
-      ([key, value]) => value
-    )[0];
-    setPrimaryActiveTab(primaryTabMapping[initialPrimaryActiveTab]);
-    setActiveTab(initialActiveTab);
-    platformVisibility(initialActiveTab);
-  }, []);
-  // useEffect(() => {
-  //   const decodedToken = localStorage.getItem("auth")
-  //     ? jwt_decode(localStorage.getItem("auth"))
-  //     : null;
-  //   const flag = decodedToken.platformFlag;
-  //   console.log("initialActiveTab", initialActiveTab);
-  // }, []);
-
-  const handleTabClick = (tabName) => {
-    // console.log("secondary tab name", tabName);
-    setActiveTab(tabName);
-    setEditMode(false);
-
-    if (primaryActiveTab === "Databases") {
-      if (tabName === "Snowflake") getSnowflakeConfig();
-      else if (tabName === "MySQL") getMysqlConfig();
-      else if (tabName === "MSSQL") getMssqlConfig();
-      else if (tabName === "Lakehouse") getLakehouseConfig();
-    }
-
-    if (primaryActiveTab === "BiPlatforms") {
-      if (tabName === "DOMO") getClientInfoById();
-      else if (tabName === "PowerBi") getPowerBiClientInfoById();
-      else if (tabName === "Tableau") getTableauClientInfoById();
-    }
-  };
-  const handlePrimaryTabClick = (tabName) => {
-    setPrimaryActiveTab(tabName);
-    setEditMode(false);
-    const [activeTab, value] = Object.entries(
-      featureObject[primaryTabReverseMapping[tabName]]
-    ).filter(([key, value]) => value)[0];
-    // choose default secondary tab for each primary tab
-    if (tabName === "BiPlatforms") {
-      //set the active based on what are available in featureObject
-      setActiveTab(activeTab); // or first visible BI tab if you prefer
-      if (activeTab === "DOMO") getClientInfoById();
-      else if (activeTab === "PowerBi") getPowerBiClientInfoById();
-      else if (activeTab === "Tableau") getTableauClientInfoById();
-    } else if (tabName === "Databases") {
-      setActiveTab(activeTab);
-      if (activeTab === "Snowflake") getSnowflakeConfig();
-      else if (activeTab === "MySQL") getMysqlConfig();
-      else if (activeTab === "MSSQL") getMssqlConfig();
-    }
-  };
-
-
-
-  const [isConfiguring, setIsConfiguring] = useState(false);
-
-  // Which type of user sees which platforms
-
-  function platformVisibility(activeTab) {
-    if (activeTab === "PowerBi") {
-      getPowerBiClientInfoById();
-    } else if (activeTab === "DOMO") {
-      getClientInfoById();
-    } else if (activeTab === "Tableau") {
-      getTableauClientInfoById();
-    }
-    if (activeTab === "Snowflake") {
-      getSnowflakeConfig();
-    } else if (activeTab === "MySQL") {
-      getMysqlConfig();
-    } else if (activeTab === "MSSQL") {
-      getMssqlConfig();
-    } else if (activeTab === "Lakehouse") {
-      getLakehouseConfig();
-    }
-  }
-
-
-
-
-  const getSnowflakeConfig = () => {
-    const token = jwt_decode(cookies.auth);
-    axios
-      .get(`${baseURL}/getSnowflakeConfigById`, {
-        data: { userDetails: { adminId: token.adminId } }, // keep as-is per your API
-      })
-      .then((res) => {
-        const list = res.data?.snowflakeConfig ?? [];
-        setSnowflakeConfigs(list);
-        if (!list.length) {
-          setSaveSnowflakeUpdate(true);
-          setSnowflakeCreatedOn(null);
-        } else {
-          // Keep single-state defaults for backwards compatibility
-          const cfg = list[0];
-          setSnowUsername(cfg.username || "");
-          setSnowPassword(cfg.password || "");
-          setSnowAccountId(cfg.account_id || "");
-          setSnowConfigId(cfg.id || null);
-          setSnowflakeCreatedOn(cfg.created_at || null);
-        }
-      })
-      .catch((err) => {
-        if (err.response?.status === 404) setSaveSnowflakeUpdate(true);
-        else console.error(err);
-      });
-  };
-
-
-  const saveSnowflakeCredentials = () => {
-    const sfDraft = draft.Snowflake ?? {};
-    const { username: sUser, password: sPass, accountId: sAcc } = sfDraft;
-
-    if (!sUser || !sPass || !sAcc) {
-      const err = {};
-      if (!sUser) err.snowUsername = "Username is mandatory";
-      if (!sPass) err.snowPassword = "Password is mandatory";
-      if (!sAcc) err.snowAccountId = "Account ID is mandatory";
-      setFormError(err);
-      return;
-    }
-
-    setFormError({});
-    const token = jwt_decode(cookies.auth);
-    const body = {
-      userDetails: {
-        adminId: token.adminId,
-        organisationId: token.organisationId,
-      },
-      username: sUser,
-      password: sPass,
-      accountId: sAcc,
-      configId: snowConfigId,
-    };
-
-    const isNew = saveSnowflakeUpdate || isConfiguring;
-    const request = isNew
-      ? axios.post(`${baseURL}/saveSnowflakeConfiguration`, body)
-      : axios.put(`${baseURL}/updateSnowflakeConfiguration`, body);
-
-    request
-      .then(() => {
-        toast.success(isNew ? "Credentials Added Successfully" : "Credentials Updated Successfully");
-        setEditMode(false);
-        setIsConfiguring(false);
-        setSaveSnowflakeUpdate(false);
-        setSnowUsernameVisibility(false);
-        setSnowPasswordVisibility(false);
-        setSnowAccountIdVisibility(false);
-        getSnowflakeConfig();
-        closeModal();
-      })
-      .catch((error) => {
-        if (error.response?.status === 409) {
-          setFormError({ duplicateSnowflakeData: error.response.data.error });
-        } else toast.error("Something went wrong, please try again later");
-      });
-  };
-
-
-
-  /* ─── SNOWFLAKE-ONLY END ────────────────────────── */
-
-  /* ─── MYSQL-ONLY: GET ---------------------------------------------------- */
-
-  const getMysqlConfig = () => {
-    const token = jwt_decode(cookies.auth);
-    axios
-      .get(`${baseURL}/getMysqlConfigById`, {
-        data: { userDetails: { userId: token.adminId } }, // keep your current shape
-      })
-      .then((res) => {
-        const list = res.data?.mysqlConfig ?? [];
-        setMysqlConfigs(list);
-        if (!list.length) {
-          setSaveMysqlUpdate(true);
-          setMysqlCreatedOn(null);
-        } else {
-          const cfg = list[0];
-          setMysqlUsername(cfg.username || "");
-          setMysqlPassword(cfg.password || "");
-          setMysqlHost(cfg.host || "");
-          setMysqlConfigId(cfg.id || null);
-          setMysqlCreatedOn(cfg.created_at || cfg.created_on || null);
-        }
-      })
-      .catch((err) => {
-        if (err.response?.status === 404) setSaveMysqlUpdate(true);
-        else console.error(err);
-      });
-  };
-
-
-  const saveMysqlCredentials = () => {
-    const myDraft = draft.MySQL ?? {};
-    const { username: mUser, password: mPass, host: mHost } = myDraft;
-
-    if (!mUser || !mPass || !mHost) {
-      const err = {};
-      if (!mUser) err.mysqlUsername = "Username is mandatory";
-      if (!mPass) err.mysqlPassword = "Password is mandatory";
-      if (!mHost) err.mysqlHost = "Host is mandatory";
-      setFormError(err);
-      return;
-    }
-
-    setFormError({});
-
-    const body = {
-      username: mUser,
-      password: mPass,
-      host: mHost,
-      configId: mysqlConfigId,
-    };
-
-    const isNew = saveMysqlUpdate || isConfiguring;
-    const request = isNew
-      ? axios.post(`${baseURL}/saveMysqlConfiguration`, body)
-      : axios.put(`${baseURL}/updateMysqlConfiguration`, body);
-
-    request
-      .then(() => {
-        toast.success(isNew ? "Credentials Added Successfully" : "Credentials Updated Successfully");
-        setEditMode(false);
-        setIsConfiguring(false);
-        setSaveMysqlUpdate(false);
-        setMysqlUsernameVisibility(false);
-        setMysqlPasswordVisibility(false);
-        setMysqlHostVisibility(false);
-        getMysqlConfig();
-        closeModal();
-      })
-      .catch((error) => {
-        if (error.response?.status === 409) {
-          setFormError({ duplicateMysqlData: error.response.data.error });
-        } else toast.error("Something went wrong, please try again later");
-      });
-  };
-
-
-  // const getMssqlConfig = () => {
-  //   const token = jwt_decode(cookies.auth);
-  //   axios
-  //     .get(`${baseURL}/getMssqlConfigById`, {
-  //       data: { userDetails: { adminId: token.adminId } },
-  //     })
-  //     .then((res) => {
-  //       if (!res.data.mssqlConfig?.length) {
-  //         setSaveMssqlUpdate(true);
-  //         setMssqlCreatedOn(null);
-  //       } else {
-  //         const cfg = res.data.mssqlConfig[0];
-  //         setMssqlUsername(cfg.username);
-  //         setMssqlPassword(cfg.password);
-  //         setMssqlServer(cfg.server_name);
-  //         setMssqlConfigId(cfg.id);
-  //         setMssqlCreatedOn(cfg.created_at || null);
-  //       }
-  //     })
-  //     .catch((err) => {
-  //       if (err.response?.status === 404) setSaveMssqlUpdate(true);
-  //       else console.error(err);
-  //     });
-  // };
-
-  // const saveMssqlCredentials = () => {
-
-  //   if (!mssqlUsername || !mssqlPassword || !mssqlServer) {
-  //     const err = {};
-  //     if (!mssqlUsername) err.mssqlUsername = "Username is mandatory";
-  //     if (!mssqlPassword) err.mssqlPassword = "Password is mandatory";
-  //     if (!mssqlServer) err.mssqlServer = "Server name is mandatory";
-  //     setFormError(err);
-  //     return;
-  //   }
-
-  //   setFormError({});
-  //   const token = jwt_decode(cookies.auth);
-
-  //   const body = {
-  //     userDetails: {
-  //       adminId: token.adminId,
-  //       organisationId: token.organisationId,
-  //     },
-  //     username: mssqlUsername,
-  //     password: mssqlPassword,
-  //     serverName: mssqlServer,
-  //     configId: mssqlConfigId,
-  //   };
-
-  //   const isNew = saveMssqlUpdate || isConfiguring;
-  //   const request = isNew
-  //     ? axios.post(`${baseURL}/saveMssqlConfiguration`, body)
-  //     : axios.put(`${baseURL}/updateMssqlConfiguration`, body);
-
-  //   request
-  //     .then(() => {
-  //       toast.success(
-  //         isNew
-  //           ? "Credentials Added Successfully"
-  //           : "Credentials Updated Successfully"
-  //       );
-  //       setEditMode(false);
-  //       setIsConfiguring(false);
-  //       setSaveMssqlUpdate(false);
-  //       setMssqlUsernameVisibility(false);
-  //       setMssqlPasswordVisibility(false);
-  //       setMssqlServerVisibility(false);
-  //       getMssqlConfig();
-  //       closeModal();
-  //     })
-  //     .catch((error) => {
-  //       if (error.response?.status === 409) {
-  //         setFormError({ duplicateMssqlData: error.response.data.error });
-  //       } else toast.error("Something went wrong, please try again later");
-  //     });
-  // };
-
-  const getMssqlConfig = () => {
-    const token = jwt_decode(cookies.auth);
-    axios
-      .get(`${baseURL}/getMssqlConfigById`, {
-        data: { userDetails: { adminId: token.adminId } },
-      })
-      .then((res) => {
-        const list = res.data?.mssqlConfig ?? [];
-        setMssqlConfigs(list);
-        if (!list.length) {
-          setSaveMssqlUpdate(true);
-          setMssqlCreatedOn(null);
-        } else {
-          const cfg = list[0];
-          setMssqlUsername(cfg.username || "");
-          setMssqlPassword(cfg.password || "");
-          setMssqlServer(cfg.server_name || "");
-          setMssqlConfigId(cfg.id || null);
-          setMssqlCreatedOn(cfg.created_at || null);
-        }
-      })
-      .catch((err) => {
-        if (err.response?.status === 404) setSaveMssqlUpdate(true);
-        else console.error(err);
-      });
-  };
-
-
-  const saveMssqlCredentials = () => {
-    const msDraft = draft.MSSQL ?? {};
-    const { username: msUser, password: msPass, server: msServer } = msDraft;
-
-    if (!msUser || !msPass || !msServer) {
-      const err = {};
-      if (!msUser) err.mssqlUsername = "Username is mandatory";
-      if (!msPass) err.mssqlPassword = "Password is mandatory";
-      if (!msServer) err.mssqlServer = "Server name is mandatory";
-      setFormError(err);
-      return;
-    }
-
-    setFormError({});
-    const token = jwt_decode(cookies.auth);
-
-    const body = {
-      userDetails: {
-        adminId: token.adminId,
-        organisationId: token.organisationId,
-      },
-      username: msUser,
-      password: msPass,
-      serverName: msServer,
-      configId: mssqlConfigId,
-    };
-
-    const isNew = saveMssqlUpdate || isConfiguring;
-    const request = isNew
-      ? axios.post(`${baseURL}/saveMssqlConfiguration`, body)
-      : axios.put(`${baseURL}/updateMssqlConfiguration`, body);
-
-    request
-      .then(() => {
-        toast.success(isNew ? "Credentials Added Successfully" : "Credentials Updated Successfully");
-        setEditMode(false);
-        setIsConfiguring(false);
-        setSaveMssqlUpdate(false);
-        setMssqlUsernameVisibility(false);
-        setMssqlPasswordVisibility(false);
-        setMssqlServerVisibility(false);
-        getMssqlConfig();
-        closeModal();
-      })
-      .catch((error) => {
-        if (error.response?.status === 409) {
-          setFormError({ duplicateMssqlData: error.response.data.error });
-        } else toast.error("Something went wrong, please try again later");
-      });
-  };
-
-
-
-  /* ─── LAKEHOUSE-ONLY START ──────────────────────── */
-  // const getLakehouseConfig = () => {
-  //   const token = jwt_decode(cookies.auth);
-  //   axios
-  //     .get(`${baseURL}/getLakehouseConfigById`, {
-  //       data: { userDetails: { adminId: token.adminId } },
-  //     })
-  //     .then((res) => {
-  //       if (!res.data.lakehouseConfig?.length) {
-  //         setSaveLakehouseUpdate(true); // will POST on first save
-  //         setLhCreatedOn(null);
-  //       } else {
-  //         const cfg = res.data.lakehouseConfig[0];
-  //         setLhAzureClientId(cfg.azure_client_id);
-  //         setLhAzureClientSecret(cfg.azure_client_secret);
-  //         // setLhAzureTenantId(cfg.azure_tenant_id);
-  //         setLhSqlServer(cfg.sql_server);
-  //         setLhSqlDatabase(cfg.sql_database);
-  //         setLhConfigId(cfg.id);
-  //         setLakehouseCreatedOn(cfg.created_at || cfg.created_on || null);
-  //       }
-  //     })
-  //     .catch((err) => {
-  //       // 404 == not configured -> fine
-  //       if (err.response?.status === 404) setSaveLakehouseUpdate(true);
-  //       else console.error(err);
-  //     });
-  // };
-
-  // const saveLakehouseCredentials = () => {
-  //   if (
-  //     !lhAzureClientId ||
-  //     !lhAzureClientSecret ||
-  //     // !lhAzureTenantId ||
-  //     !lhSqlServer ||
-  //     !lhSqlDatabase
-  //   ) {
-  //     const err = {};
-  //     if (!lhAzureClientId)
-  //       err.lhAzureClientId = "Azure Client ID is mandatory";
-  //     if (!lhAzureClientSecret)
-  //       err.lhAzureClientSecret = "Azure Client Secret is mandatory";
-  //     // if (!lhAzureTenantId)
-  //     //   err.lhAzureTenantId = "Azure Tenant ID is mandatory";
-  //     if (!lhSqlServer) err.lhSqlServer = "SQL Server is mandatory";
-  //     if (!lhSqlDatabase) err.lhSqlDatabase = "SQL Database is mandatory";
-  //     setFormError(err);
-  //     return;
-  //   }
-
-  //   setFormError({});
-  //   const token = jwt_decode(cookies.auth);
-  //   const body = {
-  //     userDetails: {
-  //       adminId: token.adminId,
-  //       organisationId: token.organisationId,
-  //     },
-  //     azure_client_id: lhAzureClientId,
-  //     azure_client_secret: lhAzureClientSecret,
-  //     // azure_tenant_id: lhAzureTenantId,
-  //     sql_server: lhSqlServer,
-  //     sql_database: lhSqlDatabase,
-  //     configId: lhConfigId, // PUT needs it
-  //   };
-
-  //   const isNew = saveLakehouseUpdate || isConfiguring;
-  //   const request = isNew
-  //     ? axios.post(`${baseURL}/saveLakehouseConfiguration`, body)
-  //     : axios.put(`${baseURL}/updateLakehouseConfiguration`, body);
-
-  //   request
-  //     .then(() => {
-  //       toast.success(
-  //         isNew
-  //           ? "Credentials Added Successfully"
-  //           : "Credentials Updated Successfully"
-  //       );
-  //       setEditMode(false);
-  //       setIsConfiguring(false);
-  //       setSaveLakehouseUpdate(false);
-  //       setLhAzureClientIdVisibility(false);
-  //       setLhAzureClientSecretVisibility(false);
-  //       // setLhAzureTenantIdVisibility(false);
-  //       setLhSqlServerVisibility(false);
-  //       setLhSqlDatabaseVisibility(false);
-  //       getLakehouseConfig(); // refresh state
-  //       closeModal();
-  //     })
-  //     .catch((error) => {
-  //       if (error.response?.status === 409) {
-  //         setFormError({ duplicateLakehouseData: error.response.data.error });
-  //       } else toast.error("Something went wrong, please try again later");
-  //     });
-  // };
-
-
-  const getLakehouseConfig = () => {
-    const token = jwt_decode(cookies.auth);
-    axios
-      .get(`${baseURL}/getLakehouseConfigById`, {
-        data: { userDetails: { adminId: token.adminId } },
-      })
-      .then((res) => {
-        const list = res.data?.lakehouseConfig ?? [];
-        setLakehouseConfigs(list);
-        if (!list.length) {
-          setSaveLakehouseUpdate(true);
-          setLakehouseCreatedOn(null);
-        } else {
-          const cfg = list[0];
-          setLhAzureClientId(cfg.azure_client_id || "");
-          setLhAzureClientSecret(cfg.azure_client_secret || "");
-          setLhSqlServer(cfg.sql_server || "");
-          setLhSqlDatabase(cfg.sql_database || "");
-          setLhConfigId(cfg.id || null);
-          setLakehouseCreatedOn(cfg.created_at || cfg.created_on || null);
-        }
-      })
-      .catch((err) => {
-        if (err.response?.status === 404) setSaveLakehouseUpdate(true);
-        else console.error(err);
-      });
-  };
-
-
-  const saveLakehouseCredentials = () => {
-    const lhDraft = draft.Lakehouse ?? {};
-    const {
-      azureClientId: aId,
-      azureClientSecret: aSecret,
-      sqlServer: sServer,
-      sqlDatabase: sDb
-    } = lhDraft;
-
-    if (!aId || !aSecret || !sServer || !sDb) {
-      const err = {};
-      if (!aId) err.lhAzureClientId = "Azure Client ID is mandatory";
-      if (!aSecret) err.lhAzureClientSecret = "Azure Client Secret is mandatory";
-      if (!sServer) err.lhSqlServer = "SQL Server is mandatory";
-      if (!sDb) err.lhSqlDatabase = "SQL Database is mandatory";
-      setFormError(err);
-      return;
-    }
-
-    setFormError({});
-    const token = jwt_decode(cookies.auth);
-    const body = {
-      userDetails: {
-        adminId: token.adminId,
-        organisationId: token.organisationId,
-      },
-      azure_client_id: aId,
-      azure_client_secret: aSecret,
-      sql_server: sServer,
-      sql_database: sDb,
-      configId: lhConfigId,
-    };
-
-    const isNew = saveLakehouseUpdate || isConfiguring;
-    const request = isNew
-      ? axios.post(`${baseURL}/saveLakehouseConfiguration`, body)
-      : axios.put(`${baseURL}/updateLakehouseConfiguration`, body);
-
-    request
-      .then(() => {
-        toast.success(isNew ? "Credentials Added Successfully" : "Credentials Updated Successfully");
-        setEditMode(false);
-        setIsConfiguring(false);
-        setSaveLakehouseUpdate(false);
-        setLhAzureClientIdVisibility(false);
-        setLhAzureClientSecretVisibility(false);
-        setLhSqlServerVisibility(false);
-        setLhSqlDatabaseVisibility(false);
-        getLakehouseConfig();
-        closeModal();
-      })
-      .catch((error) => {
-        if (error.response?.status === 409) {
-          setFormError({ duplicateLakehouseData: error.response.data.error });
-        } else toast.error("Something went wrong, please try again later");
-      });
-  };
-
-
-  const deleteSnowflakeConfig = async (id) => {
-    if (!confirm("Delete this Snowflake configuration?")) return;
-    const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/deleteDatabaseCredentials/${id}`, {
-      data: {  databasePlatformFlag: 'Snowflake' }
-    })
-      .then(() => { toast.success("Deleted"); getSnowflakeConfig(); })
-      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
-  };
-
-  const deleteMysqlConfig = async (id) => {
-    if (!confirm("Delete this MySQL configuration?")) return;
-    const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/deleteDatabaseCredentials/${id}`, {
-      data: {  databasePlatformFlag: 'MYSQL' }
-    })
-      .then(() => { toast.success("Deleted"); getMysqlConfig(); })
-      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
-  };
-
-  const deleteMssqlConfig = async (id) => {
-    if (!confirm("Delete this MSSQL configuration?")) return;
-    const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/deleteDatabaseCredentials/${id}`, {
-      data: {  databasePlatformFlag: 'MSSQL' }
-    })
-      .then(() => { toast.success("Deleted"); getMssqlConfig(); })
-      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
-  };
-
-  const deleteLakehouseConfig = async (id) => {
-    if (!confirm("Delete this Lakehouse configuration?")) return;
-    const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/deleteDatabaseCredentials/${id}`, {
-      data: {  databasePlatformFlag: 'Lakehouse'}
-    })
-      .then(() => { toast.success("Deleted"); getLakehouseConfig(); })
-      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
-  };
-
-
-  const formatCreatedOn = (d) =>
-    d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "2-digit", year: "numeric" }) : "";
-
-
-  // Functions to GET credentials for all the different Platforms
-
-
-  function getClientInfoById() {
-    axios.get(`${baseURL}/getClientInfoById`, {})
-      .then(function (response) {
-        // Expecting array now at response.data.clientDetails (fallback to [])
-        const list = response.data?.clientDetails ?? [];
-        setDomoConfigs(list); // keep raw items; render-time will read fields
-        if (list.length === 0) {
-          setEditMode(true);
-          setSaveUpdate(true);
-          setDomoAccountName("");
-          setDomoCreatedOn(null);
-          return;
-        }
-
-        // Keep last-known single states for backwards compatibility in other spots
-        const first = list[0];
-        decoded = jwt_decode(cookies.auth);
-        setOrgURL(decoded.companyName || "");
-        setClientId(first.admin_client_id || "");
-        setClientSecret(first.admin_client_secret || "");
-        setDomoAccountName(first.account_name || "");
-        setDomoCreatedOn(first.created_on || null);
-      })
-      .catch(function (error) {
-        console.log(error);
-      });
-  }
-
-  function getPowerBiClientInfoById() {
-    axios.get(`${baseURL}/getPowerBiClientInfoById`, {})
-      .then(function (response) {
-        const list = response.data?.clientDetails ?? [];
-        setPowerbiConfigs(list);
-        if (list.length === 0) {
-          setSavePowerbiUpdate(true);
-          setPowerbiAccountName("");
-          setPowerbiCreatedOn(null);
-          return;
-        }
-        const first = list[0];
-        decoded = jwt_decode(cookies.auth);
-        setOrgURL(decoded.companyName || "");
-        setPowerbiClientId(first.admin_client_id || "");
-        setPowerbiClientSecret(first.admin_client_secret || "");
-        setPowerbiTenantId(first.admin_tenant_id || "");
-        setPowerbiAccountName(first.account_name || "");
-        setPowerbiCreatedOn(first.created_on || null);
-      })
-      .catch(function (error) { /* noop */ });
-  }
-
-  function getTableauClientInfoById() {
-    axios.get(`${baseURL}/getTableauClientInfoById`, {})
-      .then(function (response) {
-        const list = response.data?.clientDetails ?? [];
-        setTableauConfigs(list);
-        if (list.length === 0) {
-          setSaveTableauUpdate(true);
-          setTableauAccountName("");
-          setTableauCreatedOn(null);
-          return;
-        }
-        const first = list[0];
-        decoded = jwt_decode(cookies.auth);
-        setOrgURL(decoded.companyName || "");
-        setTableauClientId(first.app_client_id || "");
-        setTableauSecretId(first.app_secret_id || "");
-        setTableauSecretValue(first.app_secret_value || "");
-        setTableauUsername(first.admin_username || "");
-        setTableauAccountName(first.account_name || "");
-        setTableauCreatedOn(first.created_on || null);
-      })
-      .catch(function (error) { /* noop */ });
-  }
-
-
-
-  // Function to Edit the Credentials for all platforms
-  function handleEdit() {
-    setEditMode(true);
-    setSaveUpdate(false);
-    setSaveTableauUpdate(false);
-    setSavePowerbiUpdate(false);
-  }
-
-
-
-
-  function saveCredentials() {
-    const domoDraft = draft.DOMO ?? {};
-    const { clientId: dClientId, clientSecret: dClientSecret } = domoDraft;
-
-    if (dClientId && dClientSecret && domoAccountName) {
-      setFormError({});
-
-      const isNewCredential = saveUpdate || isConfiguring;
-      const body = {
-        adminClientId: dClientId,
-        adminClientSecret: dClientSecret,
-        accountName: domoAccountName,
-        configId: domoConfigId, // <-- required for PUT
-      };
-
-
-      const axiosRequest = isNewCredential
-        ? axios.post(`${baseURL}/saveClientConfiguration`, body)
-        : axios.put(`${baseURL}/updateClientConfiguration`, body);
-
-      axiosRequest
-        .then(function () {
-          setEditMode(false);
-          setIsConfiguring(false);
-          setSaveUpdate(false);
-          setClientIdVisibility(false);
-          setClientSecretVisibility(false);
-
-          axios.post(`${baseURL}/logAdminEvent`, {
-            eventType: "client secrets saved",
-            info: "",
-          });
-
-          toast.success(isNewCredential ? "Credentials Added Successfully" : "Credentials Updated Successfully");
-          closeModal();
-          getClientInfoById(); // Refresh data after save
-        })
-        .catch((error) => {
-          if (error.response && error.response.data === "Duplicate Entry") {
-            setFormError({ duplicateClientData: "Provided client details already exist." });
-          } else {
-            toast.error("Something went Wrong, Please try again later");
-          }
-        });
-    } else {
-      const err = {};
-      if (!dClientId) err.clientId = "Client ID is mandatory";
-      if (!dClientSecret) err.clientSecret = "Client Secret is mandatory";
-      if (!domoAccountName) err.accountName = "Account name is mandatory";
-      setFormError(err);
-    }
-  }
-
-
-  function savePowerbiCredentials() {
-    const pbDraft = draft.PowerBi ?? {};
-    const { clientId: pClientId, clientSecret: pClientSecret, tenantId: pTenantId } = pbDraft;
-
-    if (pClientId && pClientSecret && pTenantId && powerbiAccountName) {
-      setFormError({});
-
-      const isNewCredential = savePowerbiUpdate || isConfiguring;
-      const body = {
-        adminClientId: pClientId,
-        adminClientSecret: pClientSecret,
-        adminTenantId: pTenantId,
-        accountName: powerbiAccountName,
-        configId: powerbiConfigId, // <-- required for PUT
-      };
-
-      const axiosRequest = isNewCredential
-        ? axios.post(`${baseURL}/savePowerbiClientConfiguration`, body)
-        : axios.put(`${baseURL}/updatePowerbiClientConfiguration`, body);
-
-      axiosRequest
-        .then(function () {
-          setEditMode(false);
-          setIsConfiguring(false);
-          setSavePowerbiUpdate(false);
-          setPowerbiClientIdVisibility(false);
-          setPowerbiClientSecretVisibility(false);
-          setTenantIdVisibility(false);
-
-          axios.post(`${baseURL}/logAdminEvent`, {
-            eventType: "PowerBi client secrets saved",
-            info: "",
-          });
-
-          toast.success(isNewCredential ? "Credentials Added Successfully" : "Credentials Updated Successfully");
-          closeModal();
-          getPowerBiClientInfoById(); // Refresh data after save
-        })
-        .catch((error) => {
-          if (error.response && error.response.data === "Duplicate Entry") {
-            setFormError({ duplicateClientData: "Provided client details already exist." });
-          } else {
-            toast.error("Something went Wrong, Please try again later");
-          }
-        });
-    } else {
-      const err = {};
-      if (!pClientId) err.powerbiClientId = "App Client ID is mandatory";
-      if (!pClientSecret) err.powerbiClientSecret = "App Client Secret is mandatory";
-      if (!pTenantId) err.powerbiTenantId = "Tenant ID is mandatory";
-      if (!powerbiAccountName) err.accountName = "Account name is mandatory";
-      setFormError(err);
-    }
-  }
-
-  function saveTableauCredentials() {
-    const tbDraft = draft.Tableau ?? {};
-    const {
-      clientId: tClientId,
-      secretId: tSecretId,
-      secretValue: tSecretValue,
-      username: tUsername,
-
-    } = tbDraft;
-
-    if (tClientId && tSecretId && tSecretValue && tUsername && tableauAccountName) {
-      setFormError({});
-
-      const isNewCredential = saveTableauUpdate || isConfiguring;
-      const body = {
-        appClientId: tClientId,
-        appSecretId: tSecretId,
-        appSecretValue: tSecretValue,
-        adminUsername: tUsername,
-        accountName: tableauAccountName,
-        configId: tableauConfigId, // <-- required for PUT
-      };
-
-      const axiosRequest = isNewCredential
-        ? axios.post(`${baseURL}/saveTableauClientConfiguration`, body)
-        : axios.put(`${baseURL}/updateTableauClientConfiguration`, body);
-
-      axiosRequest
-        .then(function () {
-          setEditMode(false);
-          setIsConfiguring(false);
-          setSaveTableauUpdate(false);
-          setTableauClientIdVisibility(false);
-          setTableauSecretIdVisibility(false);
-          setTableauSecretValueVisibility(false);
-          setAdminUsernameVisibility(false);
-
-          axios.post(`${baseURL}/logAdminEvent`, {
-            eventType: "Tableau client secrets saved",
-            info: "",
-          });
-
-          toast.success(isNewCredential ? "Credentials Added Successfully" : "Credentials Updated Successfully");
-          closeModal();
-          getTableauClientInfoById(); // Refresh data after save
-        })
-        .catch((error) => {
-          if (error.response && error.response.data === "Duplicate Entry") {
-            setFormError({ duplicateClientData: "Provided client details already exist." });
-          } else {
-            toast.error("Something went Wrong, Please try again later");
-          }
-        });
-    } else {
-      const err = {};
-      if (!tClientId) err.tableauClientId = "App Client ID is mandatory";
-      if (!tSecretId) err.tableauSecretId = "App Secret ID is mandatory";
-      if (!tSecretValue) err.tableauSecretValue = "App Secret Value is mandatory";
-      if (!tUsername) err.tableauUsername = "Username is mandatory";
-      if (!tableauAccountName) err.accountName = "Account name is mandatory";
-      setFormError(err);
-    }
-  }
-
-
-  // ----- DELETE HELPERS -----
-  const deleteDomoConfig = async (id) => {
-    if (!confirm("Delete this DOMO configuration?")) return;
-    const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/deleteBiPlatformCredentials/${id}`, {
-      data: {  dashboardPlatformFlag: 0}
-    })
-      .then(() => {
-        toast.success("Deleted");
-        getClientInfoById();
-      })
-      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
-  };
-
-  const deletePowerbiConfig = async (id) => {
-    if (!confirm("Delete this Power BI configuration?")) return;
-    const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/deleteBiPlatformCredentials/${id}`, {
-      data: { dashboardPlatformFlag: 1}
-    })
-      .then(() => { toast.success("Deleted"); getPowerBiClientInfoById(); })
-      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
-  };
-
-  const deleteTableauConfig = async (id) => {
-    if (!confirm("Delete this Tableau configuration?")) return;
-    const token = jwt_decode(cookies.auth);
-    await axios.delete(`${baseURL}/deleteBiPlatformCredentials/${id}`, {
-      data: { dashboardPlatformFlag:2}
-    })
-      .then(() => { toast.success("Deleted"); getTableauClientInfoById(); })
-      .catch((e) => toast.error(e?.response?.data || "Delete failed"));
-  };
-
-
-
-
-  const handleToggleVisibility = (event) => {
-    // const button = event.currentTarget;
-    // const visibilityType = button.dataset.visibilityType;
-    const visibilityType = event.currentTarget.dataset.visibilityType;
-    // const type = event.dataset.visibilityType;
-
-    switch (visibilityType) {
-      case "clientId":
-        setClientIdVisibility((prev) => !prev);
-        break;
-      case "clientSecret":
-        setClientSecretVisibility((prev) => !prev);
-        break;
-      case "powerbiClientId":
-        setPowerbiClientIdVisibility((prev) => !prev);
-        break;
-      case "powerbiClientSecret":
-        setPowerbiClientSecretVisibility((prev) => !prev);
-        break;
-      case "tenantId":
-        setTenantIdVisibility((prev) => !prev);
-        break;
-      case "tableauSecretId":
-        setTableauSecretIdVisibility((prev) => !prev);
-        break;
-      case "tableauClientId":
-        setTableauClientIdVisibility((prev) => !prev);
-        break;
-      case "tableauSecretValue":
-        setTableauSecretValueVisibility((prev) => !prev);
-        break;
-      case "adminUsername":
-        setAdminUsernameVisibility((prev) => !prev);
-        break;
-      default:
-        console.warn("Unknown visibility type:", visibilityType);
-        break;
-      /* ─── SNOWFLAKE ─── */
-      case "snowUsername":
-        setSnowUsernameVisibility((prev) => !prev);
-        break;
-      case "snowPassword":
-        setSnowPasswordVisibility((prev) => !prev);
-        break;
-      case "snowAccountId":
-        setSnowAccountIdVisibility((prev) => !prev);
-        break;
-      case "mysqlUsername":
-        setMysqlUsernameVisibility((v) => !v);
-        break;
-      case "mysqlPassword":
-        setMysqlPasswordVisibility((v) => !v);
-        break;
-      case "mysqlHost":
-        setMysqlHostVisibility((v) => !v);
-        break;
-      case "mssqlUsername":
-        setMssqlUsernameVisibility((v) => !v);
-        break;
-      case "mssqlPassword":
-        setMssqlPasswordVisibility((v) => !v);
-        break;
-      case "mssqlServer":
-        setMssqlServerVisibility((v) => !v);
-        break;
-      case "lhAzureClientId":
-        setLhAzureClientIdVisibility((v) => !v);
-        break;
-      case "lhAzureClientSecret":
-        setLhAzureClientSecretVisibility((v) => !v);
-        break;
-      // case "lhAzureTenantId":
-      //   setLhAzureTenantIdVisibility((v) => !v);
-      //   break;
-      case "lhSqlServer":
-        setLhSqlServerVisibility((v) => !v);
-        break;
-      case "lhSqlDatabase":
-        setLhSqlDatabaseVisibility((v) => !v);
-        break;
-    }
-  };
-
-  // ---------------- NEW FLOW STATES / HELPERS --------------------
-
-  // Modal state
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalMode, setModalMode] = useState("add"); // 'add' | 'edit'
-  const [modalSelectedPlatform, setModalSelectedPlatform] = useState(null);
-
-  // BI-only new input: Account Name (UI-only, not persisted by APIs)
-  const [domoAccountName, setDomoAccountName] = useState("");
-  const [powerbiAccountName, setPowerbiAccountName] = useState("");
-  const [tableauAccountName, setTableauAccountName] = useState("");
-
-  // Helper: determine if credentials exist per connector (for grid cards)
-  // const hasDomoCreds = !!(clientId && clientSecret);
-  // const hasPowerBiCreds =
-  //   !!(powerbiClientId && powerbiClientSecret && powerbiTenantId);
-  // const hasTableauCreds =
-  //   !!(tableauClientId && tableauSecretId && tableauSecretValue && tableauUsername);
-
-  // const hasSnowflakeCreds = !!(snowUsername && snowPassword && snowAccountId);
-  // const hasMysqlCreds = !!(mysqlUsername && mysqlPassword && mysqlHost);
-  // const hasMssqlCreds = !!(mssqlUsername && mssqlPassword && mssqlServer);
-  // const hasLakehouseCreds =
-  //   !!(lhAzureClientId && lhAzureClientSecret && lhSqlServer && lhSqlDatabase);
-
-  const hasDomoCreds = domoConfigs.length > 0;
-  const hasPowerBiCreds = powerbiConfigs.length > 0;
-  const hasTableauCreds = tableauConfigs.length > 0;
-
-  const hasSnowflakeCreds = snowflakeConfigs.length > 0;
-  const hasMysqlCreds = mysqlConfigs.length > 0;
-  const hasMssqlCreds = mssqlConfigs.length > 0;
-  const hasLakehouseCreds = lakehouseConfigs.length > 0;
-
-
-  // React-Select options based on active primary tab
-  const biOptions = [
-    featureObject?.["Embed"]?.["DOMO"] && { value: "DOMO", label: "DOMO" },
-    featureObject?.["Embed"]?.["PowerBi"] && { value: "PowerBi", label: "Power BI" },
-    featureObject?.["Embed"]?.["Tableau"] && { value: "Tableau", label: "Tableau" },
-  ].filter(Boolean);
-
-  const dbOptions = [
-    featureObject?.["AI Chat"]?.["Snowflake"] && { value: "Snowflake", label: "Snowflake" },
-    featureObject?.["AI Chat"]?.["MySQL"] && { value: "MySQL", label: "MySQL" },
-    featureObject?.["AI Chat"]?.["MSSQL"] && { value: "MSSQL", label: "MSSQL" },
-    featureObject?.["AI Chat"]?.["Lakehouse"] && { value: "Lakehouse", label: "Lakehouse" },
-    // Excel is info-only in your current UI, skipping for modal inputs
-  ].filter(Boolean);
-
-  const openAddModal = () => {
-    setModalMode("add");
-    setIsConfiguring(true);
-    setEditMode(true);
-    setModalSelectedPlatform(null); // force user to pick
-    // reset drafts only (do NOT touch real connector states!)
-    setDraft({
-      DOMO: { clientId: "", clientSecret: "", accountName: "" },
-      PowerBi: { clientId: "", clientSecret: "", tenantId: "", accountName: "" },
-      Tableau: { clientId: "", secretId: "", secretValue: "", username: "", accountName: "" },
-      Snowflake: { username: "", password: "", accountId: "" },
-      MySQL: { username: "", password: "", host: "" },
-      MSSQL: { username: "", password: "", server: "" },
-      Lakehouse: { azureClientId: "", azureClientSecret: "", sqlServer: "", sqlDatabase: "" },
-    });
-    // 🔹 Clear BI account-names so they never prefill
-    setDomoAccountName("");
-    setPowerbiAccountName("");
-    setTableauAccountName("");
-    setIsModalOpen(true);
-  };
-
-
-  const openEditModal = (platform, cfg = null) => {
-    setModalMode("edit");
-    setIsConfiguring(false);
-    setEditMode(true);
-    setModalSelectedPlatform(platform);
-
-    setDraft(prev => {
-      const next = { ...prev };
-      if (platform === "DOMO") {
-        if (cfg) {
-          setDomoConfigId(cfg.id || null);
-          setDomoAccountName(cfg.account_name || "");
-          next.DOMO = {
-            clientId: cfg.admin_client_id || "",
-            clientSecret: cfg.admin_client_secret || "",
-            accountName: cfg.account_name || "",
-          };
-        } else {
-          next.DOMO = { clientId, clientSecret, accountName: domoAccountName || "" };
-        }
-      } else if (platform === "PowerBi") {
-        if (cfg) {
-          setPowerbiConfigId(cfg.id || null);
-          setPowerbiAccountName(cfg.account_name || "");
-          next.PowerBi = {
-            clientId: cfg.admin_client_id || "",
-            clientSecret: cfg.admin_client_secret || "",
-            tenantId: cfg.admin_tenant_id || "",
-            accountName: cfg.account_name || "",
-          };
-        } else {
-          next.PowerBi = {
-            clientId: powerbiClientId,
-            clientSecret: powerbiClientSecret,
-            tenantId: powerbiTenantId,
-            accountName: powerbiAccountName || "",
-          };
-        }
-      } else if (platform === "Tableau") {
-        if (cfg) {
-          setTableauConfigId(cfg.id || null);
-          setTableauAccountName(cfg.account_name || "");
-          next.Tableau = {
-            clientId: cfg.app_client_id || "",
-            secretId: cfg.app_secret_id || "",
-            secretValue: cfg.app_secret_value || "",
-            username: cfg.admin_username || "",
-            accountName: cfg.account_name || "",
-          };
-        } else {
-          next.Tableau = {
-            clientId: tableauClientId,
-            secretId: tableauSecretId,
-            secretValue: tableauSecretValue,
-            username: tableauUsername,
-            accountName: tableauAccountName || "",
-          };
-        }
-      } else if (platform === "Snowflake") {
-        if (cfg) setSnowConfigId(cfg.id || null);
-        next.Snowflake = { username: cfg ? cfg.username : snowUsername, password: cfg ? cfg.password : snowPassword, accountId: cfg ? cfg.account_id : snowAccountId };
-      } else if (platform === "MySQL") {
-        if (cfg) setMysqlConfigId(cfg.id || null);
-        next.MySQL = { username: cfg ? cfg.username : mysqlUsername, password: cfg ? cfg.password : mysqlPassword, host: cfg ? cfg.host : mysqlHost };
-      } else if (platform === "MSSQL") {
-        if (cfg) setMssqlConfigId(cfg.id || null);
-        next.MSSQL = { username: cfg ? cfg.username : mssqlUsername, password: cfg ? cfg.password : mssqlPassword, server: cfg ? cfg.server_name : mssqlServer };
-      } else if (platform === "Lakehouse") {
-        if (cfg) setLhConfigId(cfg.id || null);
-        next.Lakehouse = {
-          azureClientId: cfg ? cfg.azure_client_id : lhAzureClientId,
-          azureClientSecret: cfg ? cfg.azure_client_secret : lhAzureClientSecret,
-          sqlServer: cfg ? cfg.sql_server : lhSqlServer,
-          sqlDatabase: cfg ? cfg.sql_database : lhSqlDatabase,
-        };
-      }
-      return next;
-    });
-
-    setIsModalOpen(true);
-  };
-
-
-
-  // const closeModal = () => {
-  //   setIsModalOpen(false);
-  //   setEditMode(false);
-  //   setIsConfiguring(false);
-  //   setFormError({});
-  // };
-
-  const closeModal = () => {
-    setIsModalOpen(false);
-    setEditMode(false);
-    setIsConfiguring(false);
-    setFormError({});
-
-    // Reset all visibility states
-    setClientIdVisibility(false);
-    setClientSecretVisibility(false);
-    setPowerbiClientIdVisibility(false);
-    setPowerbiClientSecretVisibility(false);
-    setTenantIdVisibility(false);
-    setTableauSecretIdVisibility(false);
-    setTableauClientIdVisibility(false);
-    setTableauSecretValueVisibility(false);
-    setAdminUsernameVisibility(false);
-    setSnowUsernameVisibility(false);
-    setSnowPasswordVisibility(false);
-    setSnowAccountIdVisibility(false);
-    setMysqlUsernameVisibility(false);
-    setMysqlPasswordVisibility(false);
-    setMysqlHostVisibility(false);
-    setMssqlUsernameVisibility(false);
-    setMssqlPasswordVisibility(false);
-    setMssqlServerVisibility(false);
-    setLhAzureClientIdVisibility(false);
-    setLhAzureClientSecretVisibility(false);
-    setLhSqlServerVisibility(false);
-    setLhSqlDatabaseVisibility(false);
-  };
-
-
-  // Save dispatcher from modal based on selected platform and current primary tab
-  const handleModalSave = () => {
-    if (primaryActiveTab === "BiPlatforms") {
-      if (modalSelectedPlatform === "DOMO") return saveCredentials();
-      if (modalSelectedPlatform === "PowerBi") return savePowerbiCredentials();
-      if (modalSelectedPlatform === "Tableau") return saveTableauCredentials();
-    } else if (primaryActiveTab === "Databases") {
-      if (modalSelectedPlatform === "Snowflake") return saveSnowflakeCredentials();
-      if (modalSelectedPlatform === "MySQL") return saveMysqlCredentials();
-      if (modalSelectedPlatform === "MSSQL") return saveMssqlCredentials();
-      if (modalSelectedPlatform === "Lakehouse") return saveLakehouseCredentials();
-    }
-  };
-
-  // Renders platform logo for cards
-  const platformLogo = (name) => {
-    switch (name) {
-      case "DOMO":
-        return Domo;
-      case "PowerBi":
-        return PowerBi;
-      case "Tableau":
-        return tableau;
-      case "Snowflake":
-        return Snowflake;
-      case "MySQL":
-        return MySQL;
-      case "MSSQL":
-        return MsSQL;
-      case "Lakehouse":
-        return Lakehouse;
-      case "Excel":
-        return Excel;
-      default:
-        return ConfigureWrench;
-    }
-  };
-
-  // Card helpers
-  const CardShell = ({ platform, category, title, subtitle, children, onEdit, onDelete }) => (
-    <div className="relative bg-white rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden group border border-gray-100">
-      <div className="bg-gray-50 p-3 border-b flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <div className="bg-white p-1.5 border border-gray-200 rounded-md flex items-center justify-center w-9 h-9 shadow-sm">
-            <img src={platformLogo(platform)} alt={platform} className="w-6 h-6 object-contain" />
-          </div>
-          <div>
-            <h3 className="font-medium text-sm text-gray-800">{platform}</h3>
-            <p className="text-xs text-gray-500">{category}</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="p-4 flex-grow bg-white">
-        {title && (
-          <div className="mb-4 w-11/12">
-            <h4 className={`font-bold bg-transparent text-${selectedColor}-500 mb-1 break-words whitespace-normal`}>
-              {title}
-            </h4>
-            <div className="h-px w-16 bg-gray-200 mb-3" />
-          </div>
+// ─────────────────────────────────────────────────────────────
+// Platform metadata
+// ─────────────────────────────────────────────────────────────
+
+const BI_PLATFORMS = [
+  { value: "domo", label: "Domo", icon: Domo },
+  { value: "powerbi", label: "Power BI", icon: PowerBi },
+  { value: "tableau", label: "Tableau", icon: tableau },
+];
+
+const DB_PLATFORMS = [
+  { value: "snowflake", label: "Snowflake", icon: Snowflake },
+  { value: "mysql", label: "MySQL", icon: MySQL },
+  { value: "mssql", label: "MS SQL", icon: MsSQL },
+  { value: "lakehouse", label: "Lakehouse", icon: Lakehouse },
+  { value: "clickhouse", label: "Clickhouse", icon: Clickhouse },
+];
+
+// Optional mapping in case your feature keys differ
+const BI_PLATFORM_FEATURE_KEYS = {
+  domo: "domo",
+  powerbi: "powerbi",
+  tableau: "tableau",
+};
+
+const DB_PLATFORM_FEATURE_KEYS = {
+  snowflake: "snowflake",
+  mysql: "mysql",
+  mssql: "mssql",
+  lakehouse: "lakehouse",
+  clickhouse: "clickhouse",
+};
+
+// ─────────────────────────────────────────────────────────────
+// React-Select custom components & styles
+// ─────────────────────────────────────────────────────────────
+
+const PlatformOption = (props) => {
+  const { data } = props;
+  return (
+    <components.Option {...props}>
+      <div className="flex items-center gap-2">
+        {data.icon && (
+          <img src={data.icon} alt={data.label} className="w-5 h-5 rounded" />
         )}
-        {subtitle}
-        {children}
+        <span className="text-sm">{data.label}</span>
       </div>
-
-      <div className="bg-gray-50 px-3 py-2.5 border-t mt-auto">
-        <div className="flex justify-between items-center">
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={onDelete}
-              className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
-              title="Delete"
-            >
-              <FiTrash2 size={17} />
-            </button>
-
-            <button
-              onClick={onEdit}
-              className="p-2 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all duration-200"
-              title="View"
-            >
-              <FiEye size={17} />
-            </button>
-
-          </div>
-
-          <div className={`p-[2px] rounded-full bg-${selectedColor}-600`}>
-            <button
-              onClick={onEdit}
-              className="bg-white text-gray-800 flex items-center gap-1.5 px-6 py-1.5 text-md transition-all duration-200 font-medium rounded-full"
-            >
-              <span>Edit</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </components.Option>
   );
+};
 
-  // -------------NEW VERSION FUNCTIONS AND STATES-------------------------
+const PlatformSingleValue = (props) => {
+  const { data } = props;
+  return (
+    <components.SingleValue {...props}>
+      <div className="flex items-center gap-2">
+        {data.icon && (
+          <img src={data.icon} alt={data.label} className="w-4 h-4 rounded" />
+        )}
+        <span className="text-sm 2xl:text-base">{data.label}</span>
+      </div>
+    </components.SingleValue>
+  );
+};
+
+const selectStyles = {
+  control: (base, state) => ({
+    ...base,
+    minHeight: "40px",
+    borderRadius: "0.375rem",
+    borderColor: state.isFocused ? "#4f46e5" : "#d1d5db",
+    boxShadow: "none",
+    "&:hover": {
+      borderColor: state.isFocused ? "#4f46e5" : "#9ca3af",
+    },
+    fontSize: "0.875rem",
+  }),
+  valueContainer: (base) => ({
+    ...base,
+    padding: "0 0.5rem",
+  }),
+  singleValue: (base) => ({
+    ...base,
+    margin: 0,
+  }),
+  input: (base) => ({
+    ...base,
+    margin: 0,
+  }),
+  placeholder: (base) => ({
+    ...base,
+    margin: 0,
+  }),
+  menu: (base) => ({
+    ...base,
+    zIndex: 60,
+  }),
+  menuPortal: (base) => ({
+    ...base,
+    zIndex: 60,
+  }),
+};
+
+// ─────────────────────────────────────────────────────────────
+// Shared secure input (with eye toggle)
+// ─────────────────────────────────────────────────────────────
+
+const SecureInput = ({
+  id,
+  name,
+  label,
+  required,
+  value,
+  onChange,
+  placeholder,
+  error,
+}) => {
+  const [visible, setVisible] = useState(false); // default masked
 
   return (
-    <>
-
-      {primaryActiveTab && activeTab && (
-        <div className="py-8 px-10">
-          <label className="px-3 text-2xl text-gray-900 capitalize font-medium">
-            Configure Details
-          </label>
-
-          <div className="flex items-center justify-between mt-4">
-            {/* Left tab group */}
-            <div className="flex space-x-2">
-              <div className="flex space-x-1 bg-gray-100 p-1 rounded-md">
-                {featureObject["Embed"] && (
-                  <button
-                    onClick={() => handlePrimaryTabClick("BiPlatforms")}
-                    className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition ${primaryActiveTab === "BiPlatforms"
-                      ? `bg-white text-${selectedColor}-600 font-semibold shadow`
-                      : "text-gray-700 hover:bg-white"
-                      }`}
-                  >
-                    <BiNetworkChart size={16} />
-                    <span>Bi Platforms</span>
-                  </button>
-                )}
-                {featureObject["AI Chat"] && (
-                  <button
-                    onClick={() => handlePrimaryTabClick("Databases")}
-                    className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition ${primaryActiveTab === "Databases"
-                      ? `bg-white text-${selectedColor}-600 font-semibold shadow`
-                      : "text-gray-700 hover:bg-white"
-                      }`}
-                  >
-                    <TbDatabase size={16} />
-                    <span>Databases</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Right: Add Credentials button (replaces Edit) */}
-            <button
-              type="button"
-              className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-3 py-2 leading-5 font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
-              onClick={openAddModal}
-            >
-              <FiPlus className="w-4 h-4 mx-1" />
-              <span className="text-sm">Add Credentials</span>
-            </button>
-          </div>
-
-          {/* Secondary Tabs */}
-          {featureObject["Embed"] && primaryActiveTab === "BiPlatforms" && (
-            <div className="mt-8 flex justify-between items-center border-b border-gray-200">
-              <div className="flex overflow-x-auto overflow-y-hidden whitespace-nowrap">
-                {featureObject["Embed"]["DOMO"] && (
-                  <button
-                    className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === "DOMO"
-                      ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
-                      : "text-gray-700 border-b-2 border-transparent"
-                      } bg-transparent sm:px-6 whitespace-nowrap focus:outline-none hover:border-gray-400`}
-                    onClick={() => handleTabClick("DOMO")}
-                  >
-                    <img
-                      src={Domo}
-                      alt="Domo"
-                      className="w-4 h-4 mx-1 sm:w-6 sm:h-6"
-                    />
-                    <span className="mx-1 text-sm sm:text-base font-medium">
-                      DOMO
-                    </span>
-                  </button>
-                )}
-                {featureObject["Embed"]["PowerBi"] && (
-                  <button
-                    className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === "PowerBi"
-                      ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
-                      : "text-gray-700 border-b-2 border-transparent"
-                      } bg-transparent sm:px-6 whitespace-nowrap focus:outline-none hover:border-gray-400`}
-                    onClick={() => handleTabClick("PowerBi")}
-                  >
-                    <img
-                      src={PowerBi}
-                      alt="PowerBi"
-                      className="w-4 h-4 mx-1 sm:w-6 sm:h-6"
-                    />
-                    <span className="mx-1 text-sm sm:text-base font-medium">
-                      Power BI
-                    </span>
-                  </button>
-                )}
-
-                {featureObject["Embed"]["Tableau"] && (
-                  <button
-                    className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === "Tableau"
-                      ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
-                      : "text-gray-700 border-b-2 border-transparent"
-                      } bg-transparent sm:px-6 whitespace-nowrap focus:outline-none hover:border-gray-400`}
-                    onClick={() => handleTabClick("Tableau")}
-                  >
-                    <img
-                      src={tableau}
-                      alt="Tableau"
-                      className="w-4 h-4 mx-1 sm:w-6 sm:h-6"
-                    />
-                    <span className="mx-1 text-sm sm:text-base font-medium">
-                      Tableau
-                    </span>
-                  </button>
-                )}
-              </div>
-            </div>
+    <div className="mb-5">
+      <label
+        htmlFor={id}
+        className="block mb-2 text-sm font-medium text-gray-700"
+      >
+        {label} {required && <span className="text-red-600">*</span>}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          name={name}
+          type={visible ? "text" : "password"}
+          autoComplete="off"
+          value={value || ""}
+          onChange={onChange}
+          placeholder={placeholder}
+          className="block w-full px-4 pr-10 py-2  text-sm bg-white border border-gray-300 rounded-md text-gray-900 placeholder-gray-400 outline-none transition-all focus:border-blue-400 focus:ring-2 focus:ring-blue-200"
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={() => setVisible((v) => !v)}
+          className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 z-10"
+        >
+          {visible ? (
+            <TbEyeOff className="w-4 h-4" />
+          ) : (
+            <TbEye className="w-4 h-4" />
           )}
-          {featureObject["AI Chat"] && primaryActiveTab === "Databases" && (
-            <>
-              <div className="mt-8 flex justify-between items-center border-b border-gray-200">
-                <div className="flex overflow-x-auto overflow-y-hidden whitespace-nowrap">
-                  {featureObject["AI Chat"]["Snowflake"] && (
-                    <button
-                      className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === "Snowflake"
-                        ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
-                        : "text-gray-700 border-b-2 border-transparent"
-                        } bg-transparent sm:px-6 whitespace-nowrap focus:outline-none hover:border-gray-400`}
-                      onClick={() => handleTabClick("Snowflake")}
-                    >
-                      <img
-                        src={Snowflake}
-                        alt="Snowflake"
-                        className="w-4 h-4 mx-1 sm:w-6 sm:h-6"
-                      />
-                      <span className="mx-1 text-sm sm:text-base font-medium">
-                        Snowflake
-                      </span>
-                    </button>
-                  )}
-                  {featureObject["AI Chat"]["MySQL"] && (
-                    <button
-                      className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === "MySQL"
-                        ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
-                        : "text-gray-700 border-b-2 border-transparent"
-                        } bg-transparent sm:px-6 whitespace-nowrap focus:outline-none hover:border-gray-400`}
-                      onClick={() => handleTabClick("MySQL")}
-                    >
-                      <img
-                        src={MySQL}
-                        alt="MySQL"
-                        className="w-4 h-4 mx-1 sm:w-6 sm:h-6"
-                      />
-                      <span className="mx-1 text-sm sm:text-base font-medium">
-                        MySQL
-                      </span>
-                    </button>
-                  )}
-                  {featureObject["AI Chat"]["MSSQL"] && (
-                    <button
-                      className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === "MSSQL"
-                        ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
-                        : "text-gray-700 border-b-2 border-transparent"
-                        } bg-transparent sm:px-6 whitespace-nowrap focus:outline-none hover:border-gray-400`}
-                      onClick={() => handleTabClick("MSSQL")}
-                    >
-                      <img
-                        src={MsSQL}
-                        alt="MSSQL"
-                        className="w-4 h-4 mx-1 sm:w-6 sm:h-6"
-                      />
-                      <span className="mx-1 text-sm sm:text-base font-medium">
-                        MsSQL
-                      </span>
-                    </button>
-                  )}
-                  {featureObject["AI Chat"]["Lakehouse"] && (
-                    <button
-                      className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === "Lakehouse"
-                        ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
-                        : "text-gray-700 border-b-2 border-transparent"
-                        } bg-transparent sm:px-6 whitespace-nowrap focus:outline-none hover:border-gray-400`}
-                      onClick={() => handleTabClick("Lakehouse")}
-                    >
-                      <img
-                        src={Lakehouse}
-                        alt="Lakehouse"
-                        className="w-4 h-4 mx-1 sm:w-6 sm:h-6"
-                      />
-                      <span className="mx-1 text-sm sm:text-base font-medium">
-                        Lakehouse
-                      </span>
-                    </button>
-                  )}
-                  {featureObject["AI Chat"]["Excel"] && (
-                    <button
-                      className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === "Excel"
-                        ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
-                        : "text-gray-700 border-b-2 border-transparent"
-                        } bg-transparent sm:px-6 whitespace-nowrap focus:outline-none hover:border-gray-400`}
-                      onClick={() => handleTabClick("Excel")}
-                    >
-                      <img
-                        src={Excel}
-                        alt="Excel"
-                        className="w-4 h-4 mx-1 sm:w-6 sm:h-6"
-                      />
-                      <span className="mx-1 text-sm sm:text-base font-medium">
-                        Excel
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* ---------- CONTENT AREA (CARDS GRID) ------------- */}
-          <div className="flex-1 overflow-y-auto py-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 4xl:grid-cols-6 gap-5">
-              {/* BI CARDS */}
-              {primaryActiveTab === "BiPlatforms" && (
-                <>
-                  {activeTab === "DOMO" && featureObject["Embed"]?.["DOMO"] && (
-                    /* DOMO */
-                    hasDomoCreds ? (
-                      domoConfigs.map((cfg) => (
-                        <CardShell
-                          key={cfg.id}
-                          platform="DOMO"
-                          category="BI Platform"
-                          subtitle={
-                            <p className="text-sm text-gray-700 mb-2">
-                              Account Name:{" "}
-                              <span className="text-gray-500 font-normal">
-                                {cfg.account_name || "—"}
-                              </span>
-                            </p>
-                          }
-                          onEdit={() => openEditModal("DOMO", cfg)}
-                          // onDelete={() => deleteDomoConfig(cfg.id)}
-                          onDelete={() => openDeleteModal('BI', 'DOMO', cfg.id)}
-
-                        >
-                          <p className="text-sm text-gray-700 mb-2">
-                            Created on:{" "}
-                            <span className="text-gray-500 font-normal">
-                              {formatCreatedOn(cfg.created_on)}
-                            </span>
-                          </p>
-                        </CardShell>
-                      ))
-
-                    ) : (
-                      // keep your tile when not configured
-                      <div className="bg-white rounded-2xl shadow-lg py-6 px-8 col-span-full">
-                        <div>
-                          <img
-                            src={ConfigureWrench}
-                            alt="wrench"
-                            className="w-16 h-16"
-                          />
-                        </div>
-                        <h2 className="mt-5 text-lg text-gray-900 capitalize font-medium">
-                          Configure DOMO credentials to get started
-                        </h2>
-                        <div className="flex flex-row justify-between mt-3">
-                          <div className="flex flex-col text-gray-600 text-sm gap-2">
-                            <p>Get started by configuring the tool.</p>
-                            <p>
-                              This will allow you to fully utilize all the
-                              features of the dashboard.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            className={`inline-flex truncate justify-center items-center rounded-md bg-${selectedColor}-500 px-3 py-2 mb-1 text-xs font-semibold text-white shadow-sm hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
-                            onClick={() => {
-                              setClientId("");
-                              setClientSecret("");
-                              openAddModal();
-                              setModalSelectedPlatform("DOMO");
-                            }}
-                          >
-                            <GrConfigure className="w-4 h-4 mr-2" />
-                            <span className="text-sm">Configure</span>
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  )}
-                  {activeTab === "PowerBi" && featureObject["Embed"]?.["PowerBi"] && (
-                    hasPowerBiCreds ? (
-                      powerbiConfigs.map((cfg) => (
-                        <CardShell
-                          key={cfg.id}
-                          platform="PowerBi"
-                          category="BI Platform"
-                          subtitle={
-                            <p className="text-sm text-gray-700 mb-2">
-                              Account Name:{" "}
-                              <span className="text-gray-500 font-normal">
-                                {cfg.account_name || "—"}
-                              </span>
-                            </p>
-                          }
-                          onEdit={() => openEditModal("PowerBi", cfg)}
-                          // onDelete={() => deletePowerbiConfig(cfg.id)}
-                          onDelete={() => openDeleteModal('BI', 'PowerBi', cfg.id)}
-
-
-                        >
-                          <p className="text-sm text-gray-700 mb-2">
-                            Created on:{" "}
-                            <span className="text-gray-500 font-normal">
-                              {formatCreatedOn(cfg.created_on)}
-                            </span>
-                          </p>
-                        </CardShell>
-                      ))
-                    ) : (
-                      <div className="bg-white rounded-2xl shadow-lg py-6 px-8 col-span-full">
-                        <div>
-                          <img
-                            src={ConfigureWrench}
-                            alt="wrench"
-                            className="w-16 h-16"
-                          />
-                        </div>
-                        <h2 className="mt-5 text-lg text-gray-900 capitalize font-medium">
-                          Configure Power BI credentials to get started
-                        </h2>
-                        <div className="flex flex-row justify-between mt-3">
-                          <div className="flex flex-col text-gray-600 text-sm gap-2">
-                            <p>Get started by configuring the tool.</p>
-                            <p>
-                              This will allow you to fully utilize all the
-                              features of the dashboard.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            className={`inline-flex truncate justify-center items-center rounded-md bg-${selectedColor}-500 px-3 py-2 mb-1 text-xs font-semibold text-white shadow-sm hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
-                            onClick={() => {
-                              setPowerbiClientId("");
-                              setPowerbiClientSecret("");
-                              setPowerbiTenantId("");
-                              openAddModal();
-                              setModalSelectedPlatform("PowerBi");
-                            }}
-                          >
-                            <GrConfigure className="w-4 h-4 mr-2" />
-                            <span className="text-sm">Configure</span>
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  )}
-
-                  {/* Tableau */}
-                  {activeTab === "Tableau" && featureObject["Embed"]?.["Tableau"] && (
-                    hasTableauCreds ? (
-                      tableauConfigs.map((cfg) => (
-                        <CardShell
-                          key={cfg.id}
-                          platform="Tableau"
-                          category="BI Platform"
-                          subtitle={
-                            <p className="text-sm text-gray-700 mb-2">
-                              Account Name:{" "}
-                              <span className="text-gray-500 font-normal">
-                                {cfg.account_name || "—"}
-                              </span>
-                            </p>
-                          }
-                          onEdit={() => openEditModal("Tableau", cfg)}
-                          // onDelete={() => deleteTableauConfig(cfg.id)}
-                          onDelete={() => openDeleteModal('BI', 'Tableau', cfg.id)}
-
-                        >
-                          <p className="text-sm text-gray-700 mb-2">
-                            Created on:{" "}
-                            <span className="text-gray-500 font-normal">
-                              {formatCreatedOn(cfg.created_on)}
-                            </span>
-                          </p>
-                        </CardShell>
-                      ))
-                    ) : (
-                      <div className="bg-white rounded-2xl shadow-lg py-6 px-8 col-span-full">
-                        <div>
-                          <img
-                            src={ConfigureWrench}
-                            alt="wrench"
-                            className="w-16 h-16"
-                          />
-                        </div>
-                        <h2 className="mt-5 text-lg text-gray-900 capitalize font-medium">
-                          Configure Tableau credentials to get started
-                        </h2>
-                        <div className="flex flex-row justify-between mt-3">
-                          <div className="flex flex-col text-gray-600 text-sm gap-2">
-                            <p>Get started by configuring the tool.</p>
-                            <p>
-                              This will allow you to fully utilize all the
-                              features of the dashboard.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            className={`inline-flex truncate justify-center items-center rounded-md bg-${selectedColor}-500 px-3 py-2 mb-1 text-xs font-semibold text-white shadow-sm hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
-                            onClick={() => {
-                              setTableauClientId("");
-                              setTableauSecretId("");
-                              setTableauSecretValue("");
-                              setTableauUsername("");
-                              openAddModal();
-                              setModalSelectedPlatform("Tableau");
-                            }}
-                          >
-                            <GrConfigure className="w-4 h-4 mr-2" />
-                            <span className="text-sm">Configure</span>
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                </>
-              )}
-
-              {/* DB CARDS */}
-              {/* DB CARDS */}
-              {primaryActiveTab === "Databases" && (
-                <>
-                  {/* Excel info tile (unchanged) */}
-                  {activeTab === "Excel" && (
-                    <div className="bg-white rounded-2xl shadow-lg py-6 px-8 col-span-full">
-                      <div>
-                        <img
-                          src={ConfigureWrench}
-                          alt="wrench"
-                          className="w-16 h-16"
-                        />
-                      </div>
-                      <h2 className="mt-5 text-lg text-gray-900 capitalize font-medium">
-                        Your organization has excel access
-                      </h2>
-                      <div className="flex flex-row justify-between mt-3">
-                        <div className="flex flex-col text-gray-600 text-sm gap-2">
-                          <p>Upload your excel files in the datasets section.</p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Snowflake */}
-                  {activeTab === "Snowflake" && featureObject["AI Chat"]?.["Snowflake"] && (
-                    hasSnowflakeCreds ? (
-                      snowflakeConfigs.map((cfg) => (
-                        <CardShell
-                          key={cfg.id}
-                          platform="Snowflake"
-                          category="Database"
-                          onEdit={() => openEditModal("Snowflake", cfg)}
-                          // onDelete={() => deleteSnowflakeConfig(cfg.id)}
-                          onDelete={() => openDeleteModal('DB', 'Snowflake', cfg.id)}
-
-                        >
-                          <p className="text-sm font-semibold text-gray-700 mb-1">
-                            Username: <span className="text-gray-500 font-normal">{cfg.username}</span>
-                          </p>
-                          <p className="text-sm font-semibold text-gray-700">
-                            Created At: <span className="text-gray-500 font-normal">{formatCreatedOn(cfg.created_at)}</span>
-                          </p>
-                        </CardShell>
-                      ))
-                    ) : (
-                      <div className="bg-white rounded-2xl shadow-lg py-6 px-8 col-span-full">
-                        <div>
-                          <img
-                            src={ConfigureWrench}
-                            alt="wrench"
-                            className="w-16 h-16"
-                          />
-                        </div>
-                        <h2 className="mt-5 text-lg text-gray-900 capitalize font-medium">
-                          Configure Snowflake credentials to get started
-                        </h2>
-                        <div className="flex flex-row justify-between mt-3">
-                          <div className="flex flex-col text-gray-600 text-sm gap-2">
-                            <p>Get started by configuring the tool.</p>
-                            <p>
-                              This will allow you to fully utilize all the
-                              features of the dashboard.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            className={`inline-flex truncate justify-center items-center rounded-md bg-${selectedColor}-500 px-3 py-2 mb-1 text-xs font-semibold text-white shadow-sm hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
-                            onClick={() => {
-                              setSnowUsername("");
-                              setSnowPassword("");
-                              setSnowAccountId("");
-                              openAddModal();
-                              setModalSelectedPlatform("Snowflake");
-                            }}
-                          >
-                            <GrConfigure className="w-4 h-4 mr-2" />
-                            <span className="text-sm">Configure</span>
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  )}
-
-                  {/* MySQL */}
-                  {activeTab === "MySQL" && featureObject["AI Chat"]?.["MySQL"] && (
-                    hasMysqlCreds ? (
-                      mysqlConfigs.map((cfg) => (
-                        <CardShell
-                          key={cfg.id}
-                          platform="MySQL"
-                          category="Database"
-                          onEdit={() => openEditModal("MySQL", cfg)}
-                          // onDelete={() => deleteMysqlConfig(cfg.id)}
-                          onDelete={() => openDeleteModal('DB', 'MySQL', cfg.id)}
-
-
-                        >
-                          <p className="text-sm font-semibold text-gray-700 mb-1">
-                            Username: <span className="text-gray-500 font-normal">{cfg.username}</span>
-                          </p>
-                          <p className="text-sm font-semibold text-gray-700">
-                            Created at: <span className="text-gray-500 font-normal">{formatCreatedOn(cfg.created_at || cfg.created_on)}</span>
-                          </p>
-                        </CardShell>
-                      ))
-                    ) : (
-                      <div className="bg-white rounded-2xl shadow-lg py-6 px-8 col-span-full">
-                        <div>
-                          <img
-                            src={ConfigureWrench}
-                            alt="wrench"
-                            className="w-16 h-16"
-                          />
-                        </div>
-                        <h2 className="mt-5 text-lg text-gray-900 capitalize font-medium">
-                          Configure MySQL credentials to get started
-                        </h2>
-                        <div className="flex flex-row justify-between mt-3">
-                          <div className="flex flex-col text-gray-600 text-sm gap-2">
-                            <p>Get started by configuring the tool.</p>
-                            <p>
-                              This will allow you to fully utilize all the
-                              features of the dashboard.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            className={`inline-flex truncate justify-center items-center rounded-md bg-${selectedColor}-500 px-3 py-2 mb-1 text-xs font-semibold text-white shadow-sm hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
-                            onClick={() => {
-                              setMysqlUsername("");
-                              setMysqlPassword("");
-                              setMysqlHost("");
-                              openAddModal();
-                              setModalSelectedPlatform("MySQL");
-                            }}
-                          >
-                            <GrConfigure className="w-4 h-4 mr-2" />
-                            <span className="text-sm">Configure</span>
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  )}
-
-                  {/* MSSQL */}
-                  {activeTab === "MSSQL" && featureObject["AI Chat"]?.["MSSQL"] && (
-                    hasMssqlCreds ? (
-                      mssqlConfigs.map((cfg) => (
-                        <CardShell
-                          key={cfg.id}
-                          platform="MSSQL"
-                          category="Database"
-                          onEdit={() => openEditModal("MSSQL", cfg)}
-                          // onDelete={() => deleteMssqlConfig(cfg.id)}
-                          onDelete={() => openDeleteModal('DB', 'MSSQL', cfg.id)}
-
-
-                        >
-                          <p className="text-sm font-semibold text-gray-700 mb-1">
-                            Username: <span className="text-gray-500 font-normal">{cfg.username}</span>
-                          </p>
-                          <p className="text-sm font-semibold text-gray-700">
-                            Created At: <span className="text-gray-500 font-normal">{formatCreatedOn(cfg.created_at)}</span>
-                          </p>
-                        </CardShell>
-                      ))
-                    ) : (
-                      <div className="bg-white rounded-2xl shadow-lg py-6 px-8 col-span-full">
-                        <div>
-                          <img
-                            src={ConfigureWrench}
-                            alt="wrench"
-                            className="w-16 h-16"
-                          />
-                        </div>
-                        <h2 className="mt-5 text-lg text-gray-900 capitalize font-medium">
-                          Configure MSSQL credentials to get started
-                        </h2>
-                        <div className="flex flex-row justify-between mt-3">
-                          <div className="flex flex-col text-gray-600 text-sm gap-2">
-                            <p>Get started by configuring the tool.</p>
-                            <p>
-                              This will allow you to fully utilize all the
-                              features of the dashboard.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            className={`inline-flex truncate justify-center items-center rounded-md bg-${selectedColor}-500 px-3 py-2 mb-1 text-xs font-semibold text-white shadow-sm hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
-                            onClick={() => {
-                              setMssqlUsername("");
-                              setMssqlPassword("");
-                              setMssqlServer("");
-                              openAddModal();
-                              setModalSelectedPlatform("MSSQL");
-                            }}
-                          >
-                            <GrConfigure className="w-4 h-4 mr-2" />
-                            <span className="text-sm">Configure</span>
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  )}
-
-                  {/* Lakehouse */}
-                  {activeTab === "Lakehouse" && featureObject["AI Chat"]?.["Lakehouse"] && (
-                    hasLakehouseCreds ? (
-                      lakehouseConfigs.map((cfg) => (
-                        <CardShell
-                          key={cfg.id}
-                          platform="Lakehouse"
-                          category="Database"
-                          title="Lakehouse"
-                          onEdit={() => openEditModal("Lakehouse", cfg)}
-                          // onDelete={() => deleteLakehouseConfig(cfg.id)}
-
-                          onDelete={() => openDeleteModal('DB', 'Lakehouse', cfg.id)}
-
-                        >
-                          <p className="text-sm text-gray-700 mb-2">
-                            Created on:{" "}
-                            <span className="text-gray-500 font-normal">{formatCreatedOn(cfg.created_at || cfg.created_on)}</span>
-                          </p>
-                        </CardShell>
-                      ))
-                    ) : (
-                      <div className="bg-white rounded-2xl shadow-lg py-6 px-8 col-span-full">
-                        <div>
-                          <img
-                            src={ConfigureWrench}
-                            alt="wrench"
-                            className="w-16 h-16"
-                          />
-                        </div>
-                        <h2 className="mt-5 text-lg text-gray-900 capitalize font-medium">
-                          Configure Lakehouse credentials to get started
-                        </h2>
-                        <div className="flex flex-row justify-between mt-3">
-                          <div className="flex flex-col text-gray-600 text-sm gap-2">
-                            <p>Get started by configuring the tool.</p>
-                            <p>
-                              This will allow you to fully utilize all the
-                              features of the dashboard.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            className={`inline-flex truncate justify-center items-center rounded-md bg-${selectedColor}-500 px-3 py-2 mb-1 text-xs font-semibold text-white shadow-sm hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
-                            onClick={() => {
-                              setLhAzureClientId("");
-                              setLhAzureClientSecret("");
-                              setLhSqlServer("");
-                              setLhSqlDatabase("");
-                              openAddModal();
-                              setModalSelectedPlatform("Lakehouse");
-                            }}
-                          >
-                            <GrConfigure className="w-4 h-4 mr-2" />
-                            <span className="text-sm">Configure</span>
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* ------------------------ MODAL ------------------------ */}
-          {/* ------------------------ MODAL ------------------------ */}
-          {/* ------------------------ MODAL ------------------------ */}
-          {isModalOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center">
-              <div className="absolute inset-0 bg-black/40" onClick={closeModal} />
-              <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 h-[600px] flex flex-col">
-                {/* Header - Fixed */}
-                <div className="px-6 py-4 border-b flex-shrink-0">
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    {modalMode === "add" ? "Add credentials" : "Edit credentials"}
-                  </h3>
-                </div>
-
-                {/* Body - Scrollable */}
-                <div className="px-6 py-5 space-y-6 overflow-y-auto flex-1">
-                  {/* Select Platform */}
-                  {/* <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Select platform <span className="text-red-600">*</span>
-                      {modalMode === "edit" && (
-                        <span className="ml-2 text-xs text-gray-500"></span>
-                      )}
-                    </label>
-                    <Select
-                      value={
-                        (primaryActiveTab === "BiPlatforms" ? biOptions : dbOptions).find(
-                          (opt) => opt.value === modalSelectedPlatform
-                        ) || null
-                      }
-                      onChange={(opt) => {
-                        // Clear all BI account names when switching
-                        setDomoAccountName("");
-                        setPowerbiAccountName("");
-                        setTableauAccountName("");
-                        setModalSelectedPlatform(opt?.value || null);
-                      }}
-                      options={primaryActiveTab === "BiPlatforms" ? biOptions : dbOptions}
-                      placeholder="Choose a platform…"
-                      isDisabled={modalMode === "edit"}
-                      isClearable={modalMode !== "edit"}
-                      classNamePrefix="select"
-                    />
-                  </div> */}
-
-                  {/* Select Platform – only in Add mode */}
-                  {modalMode === "add" && (
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Select platform <span className="text-red-600">*</span>
-                      </label>
-                      <Select
-                        value={
-                          (primaryActiveTab === "BiPlatforms" ? biOptions : dbOptions).find(
-                            (opt) => opt.value === modalSelectedPlatform
-                          ) || null
-                        }
-                        onChange={(opt) => {
-                          // Clear BI account names when switching
-                          setDomoAccountName("");
-                          setPowerbiAccountName("");
-                          setTableauAccountName("");
-                          setModalSelectedPlatform(opt?.value || null);
-                        }}
-                        options={primaryActiveTab === "BiPlatforms" ? biOptions : dbOptions}
-                        placeholder="Choose a platform…"
-                        isClearable
-                        classNamePrefix="select"
-                      />
-                    </div>
-                  )}
-
-
-                  {/* Account Name (BI only) */}
-                  {primaryActiveTab === "BiPlatforms" && modalSelectedPlatform && (
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700">
-                        Account name <span className="text-red-600">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        autoComplete="off"
-                        onKeyDown={(e) => e.stopPropagation()}
-                        className={`mt-2 block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                        value={
-                          modalSelectedPlatform === "DOMO"
-                            ? (domoAccountName ?? "")
-                            : modalSelectedPlatform === "PowerBi"
-                              ? (powerbiAccountName ?? "")
-                              : (tableauAccountName ?? "")
-                        }
-                        onChange={(e) => {
-                          if (modalSelectedPlatform === "DOMO") setDomoAccountName(e.target.value);
-                          else if (modalSelectedPlatform === "PowerBi") setPowerbiAccountName(e.target.value);
-                          else setTableauAccountName(e.target.value);
-                        }}
-                        placeholder="e.g., Sales Analytics"
-                      />
-                    </div>
-                  )}
-
-                  {/* Platform-specific inputs (reusing your existing inputs & states) */}
-                  {modalSelectedPlatform === "DOMO" && (
-                    <div className="space-y-6">
-                      {/* Client ID */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Client ID <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={clientIdVisibility ? "text" : "password"}
-                            id="clientId"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.DOMO?.clientId ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                DOMO: { ...prev.DOMO, clientId: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="clientId"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {clientIdVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.clientId}</p>
-                      </div>
-                      {/* Client Secret */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Client Secret <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={clientSecretVisibility ? "text" : "password"}
-                            id="clientSecret"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.DOMO?.clientSecret ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                DOMO: { ...prev.DOMO, clientSecret: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="clientSecret"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {clientSecretVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.clientSecret}</p>
-                        <p className="text-sm text-red-600">{formError.duplicateClientData}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {modalSelectedPlatform === "PowerBi" && (
-                    <div className="space-y-6">
-                      {/* App Client ID */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          App Client ID <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={powerbiClientIdVisibility ? "text" : "password"}
-                            id="powerbiClientId"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.PowerBi?.clientId ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                PowerBi: { ...prev.PowerBi, clientId: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="powerbiClientId"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {powerbiClientIdVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                      {/* App Client Secret */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          App Client Secret <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={powerbiClientSecretVisibility ? "text" : "password"}
-                            id="powerbiClientSecret"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.PowerBi?.clientSecret ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                PowerBi: { ...prev.PowerBi, clientSecret: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="powerbiClientSecret"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {powerbiClientSecretVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                      {/* Tenant ID */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Tenant ID <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={tenantIdVisibility ? "text" : "password"}
-                            id="powerbiTenantId"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.PowerBi?.tenantId ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                PowerBi: { ...prev.PowerBi, tenantId: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="tenantId"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {tenantIdVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="text-sm text-red-600">{formError.duplicateClientData}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {modalSelectedPlatform === "Tableau" && (
-                    <div className="space-y-6">
-                      {/* Client ID */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Client ID <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={tableauClientIdVisibility ? "text" : "password"}
-                            id="tableauClientId"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.Tableau?.clientId ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                Tableau: { ...prev.Tableau, clientId: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="tableauClientId"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {tableauClientIdVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.tableauClientId}</p>
-                      </div>
-                      {/* Secret ID */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Secret ID <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={tableauSecretIdVisibility ? "text" : "password"}
-                            id="tableauSecretId"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.Tableau?.secretId ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                Tableau: { ...prev.Tableau, secretId: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="tableauSecretId"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {tableauSecretIdVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.tableauSecretId}</p>
-                      </div>
-                      {/* Secret Value */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Secret Value <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={tableauSecretValueVisibility ? "text" : "password"}
-                            id="tableauSecretValue"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.Tableau?.secretValue ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                Tableau: { ...prev.Tableau, secretValue: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="tableauSecretValue"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {tableauSecretValueVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.tableauSecretValue}</p>
-                      </div>
-                      {/* Username */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Tableau Username <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={adminUsernameVisibility ? "text" : "password"}
-                            id="tableauUsername"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.Tableau?.username ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                Tableau: { ...prev.Tableau, username: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="adminUsername"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {adminUsernameVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.tableauUsername}</p>
-                        <p className="text-sm text-red-600">{formError.duplicateClientData}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {modalSelectedPlatform === "Snowflake" && (
-                    <div className="space-y-6">
-                      {/* Username */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Username <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={snowUsernameVisibility ? "text" : "password"}
-                            id="snowUsername"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.Snowflake?.username ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                Snowflake: { ...prev.Snowflake, username: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="snowUsername"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {snowUsernameVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.snowUsername}</p>
-                      </div>
-                      {/* Password */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Password <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={snowPasswordVisibility ? "text" : "password"}
-                            id="snowPassword"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.Snowflake?.password ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                Snowflake: { ...prev.Snowflake, password: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="snowPassword"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {snowPasswordVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.snowPassword}</p>
-                      </div>
-                      {/* Account ID */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Account ID <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={snowAccountIdVisibility ? "text" : "password"}
-                            id="snowAccountId"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.Snowflake?.accountId ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                Snowflake: { ...prev.Snowflake, accountId: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="snowAccountId"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {snowAccountIdVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.snowAccountId}</p>
-                        <p className="text-sm text-red-600">{formError.duplicateSnowflakeData}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {modalSelectedPlatform === "MySQL" && (
-                    <div className="space-y-6">
-                      {/* Username */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Username <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={mysqlUsernameVisibility ? "text" : "password"}
-                            id="mysqlUsername"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.MySQL?.username ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                MySQL: { ...prev.MySQL, username: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="mysqlUsername"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {mysqlUsernameVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.mysqlUsername}</p>
-                      </div>
-                      {/* Password */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Password <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={mysqlPasswordVisibility ? "text" : "password"}
-                            id="mysqlPassword"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.MySQL?.password ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                MySQL: { ...prev.MySQL, password: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="mysqlPassword"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {mysqlPasswordVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.mysqlPassword}</p>
-                      </div>
-                      {/* Host */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Host <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={mysqlHostVisibility ? "text" : "password"}
-                            id="mysqlHost"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.MySQL?.host ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                MySQL: { ...prev.MySQL, host: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="mysqlHost"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {mysqlHostVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.mysqlHost}</p>
-                        <p className="text-sm text-red-600">{formError.duplicateMysqlData}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {modalSelectedPlatform === "MSSQL" && (
-                    <div className="space-y-6">
-                      {/* Username */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Username <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={mssqlUsernameVisibility ? "text" : "password"}
-                            id="mssqlUsername"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.MSSQL?.username ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                MSSQL: { ...prev.MSSQL, username: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="mssqlUsername"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {mssqlUsernameVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.mssqlUsername}</p>
-                      </div>
-                      {/* Password */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Password <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={mssqlPasswordVisibility ? "text" : "password"}
-                            id="mssqlPassword"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.MSSQL?.password ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                MSSQL: { ...prev.MSSQL, password: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="mssqlPassword"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {mssqlPasswordVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.mssqlPassword}</p>
-                      </div>
-                      {/* Server */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Server Name <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={mssqlServerVisibility ? "text" : "password"}
-                            id="mssqlServer"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.MSSQL?.server ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                MSSQL: { ...prev.MSSQL, server: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="mssqlServer"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {mssqlServerVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.mssqlServer}</p>
-                        <p className="text-sm text-red-600">{formError.duplicateMssqlData}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {modalSelectedPlatform === "Lakehouse" && (
-                    <div className="space-y-6">
-                      {/* Azure Client ID */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Azure Client ID <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={lhAzureClientIdVisibility ? "text" : "password"}
-                            id="lhAzureClientId"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.Lakehouse?.azureClientId ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                Lakehouse: { ...prev.Lakehouse, azureClientId: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="lhAzureClientId"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {lhAzureClientIdVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.lhAzureClientId}</p>
-                      </div>
-                      {/* Azure Client Secret */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Azure Client Secret <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={lhAzureClientSecretVisibility ? "text" : "password"}
-                            id="lhAzureClientSecret"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.Lakehouse?.azureClientSecret ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                Lakehouse: { ...prev.Lakehouse, azureClientSecret: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="lhAzureClientSecret"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {lhAzureClientSecretVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.lhAzureClientSecret}</p>
-                      </div>
-                      {/* SQL Server */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          SQL Server <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={lhSqlServerVisibility ? "text" : "password"}
-                            id="lhSqlServer"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.Lakehouse?.sqlServer ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                Lakehouse: { ...prev.Lakehouse, sqlServer: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="lhSqlServer"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {lhSqlServerVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.lhSqlServer}</p>
-                      </div>
-                      {/* SQL Database */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          SQL Database <span className="text-red-600">*</span>
-                        </label>
-                        <div className="relative mt-2">
-                          <input
-                            type={lhSqlDatabaseVisibility ? "text" : "password"}
-                            id="lhSqlDatabase"
-                            autoComplete="off"
-                            onKeyDown={(e) => e.stopPropagation()}
-                            value={draft.Lakehouse?.sqlDatabase ?? ""}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                Lakehouse: { ...prev.Lakehouse, sqlDatabase: e.target.value },
-                              }))
-                            }
-                            className={`block w-full placeholder-gray-400/70 rounded-sm bg-${selectedColor}-50 px-4 py-2.5 pr-10 text-gray-700 focus:border-${selectedColor}-400 focus:outline-none focus:ring focus:ring-${selectedColor}-300 focus:ring-opacity-40`}
-                          />
-                          <button
-                            type="button"
-                            data-visibility-type="lhSqlDatabase"
-                            onClick={handleToggleVisibility}
-                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700"
-                          >
-                            {lhSqlDatabaseVisibility ? (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className="mt-1 text-sm text-red-600">{formError.lhSqlDatabase}</p>
-                        <p className="text-sm text-red-600">{formError.duplicateLakehouseData}</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Footer - Fixed */}
-                <div className="px-6 py-4 border-t flex justify-end gap-3 flex-shrink-0">
-                  <button
-                    type="button"
-                    className="inline-flex justify-center items-center px-6 py-2 leading-5 text-sm transition duration-300 ease-in-out bg-white hover:bg-gray-100 text-gray-800 font-semibold border border-gray-300 rounded"
-                    onClick={closeModal}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleModalSave}
-                    className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-6 py-2 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
-                  >
-                    Save
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <DeleteConfigs
-            isOpen={deleteModal.open}
-            onClose={closeDeleteModal}
-            kind={deleteModal.kind}
-            platform={deleteModal.platform}
-            configId={deleteModal.configId}
-            onDeleted={() => {
-              // refresh the right list after delete
-              if (deleteModal.kind === "BI") {
-                if (deleteModal.platform === "DOMO") getClientInfoById();
-                else if (deleteModal.platform === "PowerBi") getPowerBiClientInfoById();
-                else if (deleteModal.platform === "Tableau") getTableauClientInfoById();
-              } else {
-                if (deleteModal.platform === "Snowflake") getSnowflakeConfig();
-                else if (deleteModal.platform === "MySQL") getMysqlConfig();
-                else if (deleteModal.platform === "MSSQL") getMssqlConfig();
-                else if (deleteModal.platform === "Lakehouse") getLakehouseConfig();
-              }
-            }}
-          />
-
-
-
-          {/* End of Modal Content */}
+        </button>
+      </div>
+      {error && (
+        <div className="flex items-center mt-1 text-xs text-red-600">
+          <TbInfoCircle className="mr-2" size={18} />
+          <p>{error}</p>
         </div>
       )}
-    </>
+    </div>
+  );
+};
+
+// ─────────────────────────────────────────────────────────────
+// Component
+// ─────────────────────────────────────────────────────────────
+
+const Configure = ({ section = "biPlatforms" }) => {
+  const { enqueueSnackbar } = useSnackbar();
+
+
+
+  const featureCtx = useContext(FeatureContext) || {};
+  const featureObject =
+    featureCtx && typeof featureCtx === "object"
+      ? featureCtx.featureObject || featureCtx
+      : {};
+
+  /**
+   * BI feature flags (from Embed.DOMO / Embed.PowerBi / Embed.Tableau)
+   */
+  const embedRaw = featureObject?.Embed || featureObject?.embed;
+  let embedBiConfig = null;
+
+  if (embedRaw === false) {
+    // Category collapsed to false => all BI platforms disabled
+    embedBiConfig = {
+      domo: false,
+      powerbi: false,
+      tableau: false,
+    };
+  } else if (embedRaw && typeof embedRaw === "object") {
+    embedBiConfig = {
+      domo: embedRaw.DOMO,
+      powerbi: embedRaw.PowerBi,
+      tableau: embedRaw.Tableau,
+    };
+  }
+
+  /**
+   * DB feature flags (from "AI Chat" category)
+   */
+  const aiChatRaw =
+    featureObject?.["AI Chat"] ||
+    featureObject?.AIChat ||
+    featureObject?.aiChat ||
+    null;
+
+  let aiChatDbConfig = null;
+
+  if (aiChatRaw === false) {
+    // Category collapsed to false => all DB platforms disabled
+    aiChatDbConfig = {
+      snowflake: false,
+      mysql: false,
+      mssql: false,
+      lakehouse: false,
+      clickhouse: false,
+    };
+  } else if (aiChatRaw && typeof aiChatRaw === "object") {
+    aiChatDbConfig = {
+      snowflake: aiChatRaw.Snowflake,
+      mysql: aiChatRaw.MySQL,
+      mssql: aiChatRaw.MSSQL,
+      lakehouse: aiChatRaw.Lakehouse,
+      clickhouse: aiChatRaw.Clickhouse,
+    };
+  }
+
+  /**
+   * Final configs used by the rest of the component
+   * - Prefer explicit biPlatforms/bi/BI if present
+   * - Else use normalized Embed / AI Chat mappings
+   * - Else fall back to whole object (legacy)
+   */
+  const biFeatureConfig =
+    (featureObject &&
+      (featureObject.biPlatforms || featureObject.bi || featureObject.BI)) ||
+    embedBiConfig ||
+    featureObject;
+
+  const dbFeatureConfig =
+    (featureObject &&
+      (featureObject.databases || featureObject.db || featureObject.DB)) ||
+    aiChatDbConfig ||
+    featureObject;
+
+
+  const availableBiPlatforms = useMemo(() => {
+    if (!biFeatureConfig || typeof biFeatureConfig !== "object") {
+      return BI_PLATFORMS;
+    }
+
+    return BI_PLATFORMS.filter((p) => {
+      const key = BI_PLATFORM_FEATURE_KEYS[p.value] || p.value;
+      const val = biFeatureConfig[key];
+      // if flag not provided, treat as enabled
+      if (val === undefined) return true;
+      return !!val;
+    });
+  }, [biFeatureConfig]);
+
+  const availableDbPlatforms = useMemo(() => {
+    if (!dbFeatureConfig || typeof dbFeatureConfig !== "object") {
+      return DB_PLATFORMS;
+    }
+
+    return DB_PLATFORMS.filter((p) => {
+      const key = DB_PLATFORM_FEATURE_KEYS[p.value] || p.value;
+      const val = dbFeatureConfig[key];
+      if (val === undefined) return true;
+      return !!val;
+    });
+  }, [dbFeatureConfig]);
+
+  const hasAnyBiPlatforms = availableBiPlatforms.length > 0;
+  const hasAnyDbPlatforms = availableDbPlatforms.length > 0;
+  const currentSectionHasPlatforms =
+    section === "databases" ? hasAnyDbPlatforms : hasAnyBiPlatforms;
+
+  // Add / Edit modal state
+  const [mode, setMode] = useState("create"); // "create" | "edit"
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedPlatform, setSelectedPlatform] = useState(null);
+  const [formData, setFormData] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState({});
+  const [refreshToken, setRefreshToken] = useState(0);
+  const [editingMeta, setEditingMeta] = useState(null); // { section, platform, configId }
+
+  // Delete modal state
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteRelations, setDeleteRelations] = useState(null);
+  const [deleteError, setDeleteError] = useState(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteMeta, setDeleteMeta] = useState(null); // { section, platform, configId, flags, label }
+
+  // pagination (10 tiles per page)
+  const [page, setPage] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const pageSize = 10;
+
+  useEffect(() => {
+    // reset page when switching between BI / Databases
+    setPage(1);
+  }, [section]);
+
+  useEffect(() => {
+    const totalPages = Math.max(1, Math.ceil((totalItems || 0) / pageSize));
+    if (page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [totalItems, page, pageSize]);
+
+  const triggerRefresh = useCallback(() => {
+    setRefreshToken((prev) => prev + 1);
+  }, []);
+
+  // Keep currently selected platform available in the dropdown even
+  // if the feature is now disabled, so editing existing configs still works.
+  const biPlatformOptionsForSelect = useMemo(() => {
+    let options = availableBiPlatforms;
+    if (
+      mode === "edit" &&
+      selectedPlatform &&
+      !options.some((o) => o.value === selectedPlatform.value)
+    ) {
+      options = [...options, selectedPlatform];
+    }
+    return options;
+  }, [availableBiPlatforms, mode, selectedPlatform]);
+
+  const dbPlatformOptionsForSelect = useMemo(() => {
+    let options = availableDbPlatforms;
+    if (
+      mode === "edit" &&
+      selectedPlatform &&
+      !options.some((o) => o.value === selectedPlatform.value)
+    ) {
+      options = [...options, selectedPlatform];
+    }
+    return options;
+  }, [availableDbPlatforms, mode, selectedPlatform]);
+
+  // ─────────────────────────────────────────────────────────────
+  // Add / Edit modal open/close
+  // ─────────────────────────────────────────────────────────────
+
+  const handleOpenModal = () => {
+    setMode("create");
+    setIsModalOpen(true);
+    setSelectedPlatform(null);
+    setFormData({});
+    setFormError({});
+    setEditingMeta(null);
+  };
+
+  const handleCloseModal = () => {
+    if (isSubmitting) return;
+    setIsModalOpen(false);
+    setSelectedPlatform(null);
+    setFormData({});
+    setFormError({});
+    setMode("create");
+    setEditingMeta(null);
+  };
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target || {};
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+
+    if (name) {
+      setFormError((prev) => {
+        if (!prev[name]) return prev;
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
+    }
+  };
+
+  const handlePlatformChange = (option) => {
+    setSelectedPlatform(option);
+    setFormData({});
+    setFormError((prev) => {
+      const next = { ...prev };
+      delete next.platform;
+      return next;
+    });
+  };
+
+  // ─────────────────────────────────────────────────────────────
+  // OPEN EDIT MODE FROM CHILDREN
+  // payload: { section, platform, config }
+  // ─────────────────────────────────────────────────────────────
+
+  const handleOpenEditModal = useCallback((payload) => {
+    if (!payload) return;
+    const { section: sec, platform, config } = payload;
+    if (!platform || !config) return;
+
+    const platformList = sec === "databases" ? DB_PLATFORMS : BI_PLATFORMS;
+    const selected = platformList.find((p) => p.value === platform) || null;
+
+    const nextForm = {};
+
+    if (sec === "biPlatforms") {
+      const accountName = config.account_name || config.accountName || "";
+      nextForm.accountName = accountName;
+
+      if (platform === "domo") {
+        nextForm.adminClientId =
+          config.admin_client_id || config.adminClientId || "";
+        nextForm.adminClientSecret =
+          config.admin_client_secret || config.adminClientSecret || "";
+      } else if (platform === "powerbi") {
+        nextForm.adminClientId =
+          config.admin_client_id || config.adminClientId || "";
+        nextForm.adminClientSecret =
+          config.admin_client_secret || config.adminClientSecret || "";
+        nextForm.adminTenantId =
+          config.admin_tenant_id || config.adminTenantId || "";
+      } else if (platform === "tableau") {
+        nextForm.appClientId = config.app_client_id || config.appClientId || "";
+        nextForm.appSecretId = config.app_secret_id || config.appSecretId || "";
+        nextForm.appSecretValue =
+          config.app_secret_value || config.appSecretValue || "";
+        nextForm.adminUsername =
+          config.admin_username || config.adminUsername || "";
+      }
+    } else {
+      // databases
+      if (platform === "snowflake") {
+        nextForm.username = config.username || "";
+        nextForm.password = config.password || "";
+        nextForm.accountId = config.account_id || config.accountId || "";
+      } else if (platform === "mysql") {
+        nextForm.username = config.username || "";
+        nextForm.password = config.password || "";
+        nextForm.host = config.host || "";
+      } else if (platform === "mssql") {
+        nextForm.username = config.username || "";
+        nextForm.password = config.password || "";
+        nextForm.serverName = config.server_name || config.serverName || "";
+      } else if (platform === "lakehouse") {
+        nextForm.azure_client_id =
+          config.azure_client_id || config.azureClientId || "";
+        nextForm.azure_client_secret =
+          config.azure_client_secret || config.azureClientSecret || "";
+        nextForm.sql_server = config.sql_server || config.sqlServer || "";
+        nextForm.sql_database = config.sql_database || config.sqlDatabase || "";
+      } else if (platform === "clickhouse") {
+        nextForm.username = config.username || "";
+        nextForm.password = config.password || "";
+        nextForm.host = config.host || "";
+      }
+    }
+
+    setMode("edit");
+    setIsModalOpen(true);
+    setSelectedPlatform(selected);
+    setFormData(nextForm);
+    setFormError({});
+    setEditingMeta({
+      section: sec,
+      platform,
+      configId: config.id,
+    });
+  }, []);
+
+  // ─────────────────────────────────────────────────────────────
+  // OPEN DELETE MODAL FROM CHILDREN
+  // payload: { section, platform, config }
+  // ─────────────────────────────────────────────────────────────
+
+  const handleOpenDeleteModal = useCallback(
+    async (payload) => {
+      if (!payload) return;
+      const { section: sec, platform, config } = payload;
+      if (!platform || !config || !config.id) return;
+
+      const configId = config.id;
+      setIsDeleteModalOpen(true);
+      setDeleteLoading(true);
+      setDeleteRelations(null);
+      setDeleteError(null);
+      setDeleteConfirmText("");
+
+      // Map platform -> flags + URL
+      let url = "";
+      let meta = {
+        section: sec,
+        platform,
+        configId,
+        name:
+          sec === "biPlatforms"
+            ? config.account_name || config.accountName || ""
+            : config.username ||
+            config.azure_client_id ||
+            config.host ||
+            config.server_name ||
+            "",
+      };
+
+      try {
+        if (sec === "biPlatforms") {
+          const platformFlagMap = {
+            domo: 0,
+            powerbi: 1,
+            tableau: 2,
+          };
+          const flag = platformFlagMap[platform];
+
+          meta.dashboardPlatformFlag = flag;
+
+          if (platform === "domo") {
+            url = `${baseURL}/clientInfo/${configId}/relations`;
+          } else if (platform === "powerbi") {
+            url = `${baseURL}/powerbi/clientInfo/${configId}/relations`;
+          } else if (platform === "tableau") {
+            url = `${baseURL}/tableau/clientInfo/${configId}/relations`;
+          }
+        } else {
+          const dbFlagMap = {
+            snowflake: "Snowflake",
+            mysql: "MYSQL",
+            mssql: "MSSQL",
+            lakehouse: "Lakehouse",
+            clickhouse: "Clickhouse",
+          };
+          const dbFlag = dbFlagMap[platform];
+          meta.databasePlatformFlag = dbFlag;
+
+          if (platform === "snowflake") {
+            url = `${baseURL}/snowflake/config/${configId}/assetRelations`;
+          } else if (platform === "mysql") {
+            url = `${baseURL}/mysql/config/${configId}/assetRelations`;
+          } else if (platform === "mssql") {
+            url = `${baseURL}/mssql/config/${configId}/assetRelations`;
+          } else if (platform === "lakehouse") {
+            url = `${baseURL}/lakehouse/config/${configId}/assetRelations`;
+          } else if (platform === "clickhouse") {
+            url = `${baseURL}/clickhouse/config/${configId}/assetRelations`;
+          }
+        }
+
+        setDeleteMeta(meta);
+
+        if (!url) {
+          throw new Error("Unsupported platform for delete");
+        }
+
+        const res = await axios.get(url);
+        setDeleteRelations(res.data || null);
+      } catch (err) {
+        console.error("[Delete] relations fetch error:", err);
+        setDeleteError(
+          err?.response?.data?.error ||
+          err?.response?.data ||
+          "Failed to load connected items."
+        );
+      } finally {
+        setDeleteLoading(false);
+      }
+    },
+    [setDeleteMeta]
+  );
+
+  const handleCloseDeleteModal = () => {
+    if (deleteLoading) return;
+    setIsDeleteModalOpen(false);
+    setDeleteLoading(false);
+    setDeleteRelations(null);
+    setDeleteError(null);
+    setDeleteConfirmText("");
+    setDeleteMeta(null);
+  };
+
+  // if there are linked dashboards / assets, require "DELETE ALL"
+  const requiresDeleteAll = useMemo(() => {
+    if (!deleteMeta || !deleteRelations) return true; // while loading
+
+    if (deleteMeta.section === "biPlatforms") {
+      const dashboards = deleteRelations.dashboards || [];
+      return dashboards.length > 0;
+    }
+
+    const assets = deleteRelations.assets || [];
+    const combined = deleteRelations.combinedAssets || [];
+    return assets.length > 0 || combined.length > 0;
+  }, [deleteMeta, deleteRelations]);
+
+  const handleDeleteConfirmInputChange = (e) => {
+    setDeleteConfirmText(e.target.value);
+  };
+
+  const canDeleteNow =
+    !deleteLoading &&
+    (!requiresDeleteAll ||
+      deleteConfirmText.trim().toUpperCase() === "DELETE ALL");
+
+  // ─────────────────────────────────────────────────────────────
+  // Dynamic fields for Add/Edit modal (unchanged logic)
+  // ─────────────────────────────────────────────────────────────
+
+  const renderBiPlatformFields = () => {
+    if (!selectedPlatform) return null;
+    const { value } = selectedPlatform;
+
+    const accountNameField = (
+      <div className="mb-5">
+        <label
+          htmlFor="accountName"
+          className="block mb-2 text-sm font-medium text-gray-700"
+        >
+          Account name <span className="text-red-600">*</span>
+        </label>
+        <input
+          id="accountName"
+          name="accountName"
+          type="text"
+          autoComplete="off"
+          value={formData.accountName || ""}
+          onChange={handleInputChange}
+          className="block w-full px-4 py-2  text-sm bg-white border border-gray-300 rounded-md text-gray-900 placeholder-gray-400 outline-none transition-all focus:border-blue-400 focus:ring-2 focus:ring-blue-200"
+          placeholder="e.g. Marketing Domo Account"
+        />
+        {formError.accountName && (
+          <div className="flex items-center mt-1 text-xs text-red-600">
+            <TbInfoCircle className="mr-2" size={18} />
+            <p>{formError.accountName}</p>
+          </div>
+        )}
+      </div>
+    );
+
+    if (value === "domo") {
+      return (
+        <>
+          {accountNameField}
+          <SecureInput
+            id="adminClientId"
+            name="adminClientId"
+            label="Admin Client ID"
+            required
+            value={formData.adminClientId}
+            onChange={handleInputChange}
+            placeholder="Enter Admin Client ID"
+            error={formError.adminClientId}
+          />
+          <SecureInput
+            id="adminClientSecret"
+            name="adminClientSecret"
+            label="Admin Client Secret"
+            required
+            value={formData.adminClientSecret}
+            onChange={handleInputChange}
+            placeholder="Enter Admin Client Secret"
+            error={formError.adminClientSecret}
+          />
+        </>
+      );
+    }
+
+    if (value === "powerbi") {
+      return (
+        <>
+          {accountNameField}
+          <SecureInput
+            id="adminClientId"
+            name="adminClientId"
+            label="Admin Client ID"
+            required
+            value={formData.adminClientId}
+            onChange={handleInputChange}
+            placeholder="Enter Admin Client ID"
+            error={formError.adminClientId}
+          />
+          <SecureInput
+            id="adminClientSecret"
+            name="adminClientSecret"
+            label="Admin Client Secret"
+            required
+            value={formData.adminClientSecret}
+            onChange={handleInputChange}
+            placeholder="Enter Admin Client Secret"
+            error={formError.adminClientSecret}
+          />
+          <SecureInput
+            id="adminTenantId"
+            name="adminTenantId"
+            label="Admin Tenant ID"
+            required
+            value={formData.adminTenantId}
+            onChange={handleInputChange}
+            placeholder="Enter Admin Tenant ID"
+            error={formError.adminTenantId}
+          />
+        </>
+      );
+    }
+
+    if (value === "tableau") {
+      return (
+        <>
+          {accountNameField}
+          <SecureInput
+            id="appClientId"
+            name="appClientId"
+            label="App Client ID"
+            required
+            value={formData.appClientId}
+            onChange={handleInputChange}
+            placeholder="Enter App Client ID"
+            error={formError.appClientId}
+          />
+          <SecureInput
+            id="appSecretId"
+            name="appSecretId"
+            label="App Secret ID"
+            required
+            value={formData.appSecretId}
+            onChange={handleInputChange}
+            placeholder="Enter App Secret ID"
+            error={formError.appSecretId}
+          />
+          <SecureInput
+            id="appSecretValue"
+            name="appSecretValue"
+            label="App Secret Value"
+            required
+            value={formData.appSecretValue}
+            onChange={handleInputChange}
+            placeholder="Enter App Secret Value"
+            error={formError.appSecretValue}
+          />
+          <SecureInput
+            id="adminUsername"
+            name="adminUsername"
+            label="Admin Username"
+            required
+            value={formData.adminUsername}
+            onChange={handleInputChange}
+            placeholder="Enter Admin Username"
+            error={formError.adminUsername}
+          />
+        </>
+      );
+    }
+
+    return null;
+  };
+
+  const renderDatabaseFields = () => {
+    if (!selectedPlatform) return null;
+    const { value } = selectedPlatform;
+
+    if (value === "snowflake") {
+      return (
+        <>
+          <SecureInput
+            id="username"
+            name="username"
+            label="Username"
+            required
+            value={formData.username}
+            onChange={handleInputChange}
+            placeholder="Enter username"
+            error={formError.username}
+          />
+          <SecureInput
+            id="password"
+            name="password"
+            label="Password"
+            required
+            value={formData.password}
+            onChange={handleInputChange}
+            placeholder="Enter password"
+            error={formError.password}
+          />
+          <SecureInput
+            id="accountId"
+            name="accountId"
+            label="Account ID"
+            required
+            value={formData.accountId}
+            onChange={handleInputChange}
+            placeholder="Enter Account ID"
+            error={formError.accountId}
+          />
+        </>
+      );
+    }
+
+    if (value === "mysql") {
+      return (
+        <>
+          <SecureInput
+            id="username"
+            name="username"
+            label="Username"
+            required
+            value={formData.username}
+            onChange={handleInputChange}
+            placeholder="Enter username"
+            error={formError.username}
+          />
+          <SecureInput
+            id="password"
+            name="password"
+            label="Password"
+            required
+            value={formData.password}
+            onChange={handleInputChange}
+            placeholder="Enter password"
+            error={formError.password}
+          />
+          <SecureInput
+            id="host"
+            name="host"
+            label="Host"
+            required
+            value={formData.host}
+            onChange={handleInputChange}
+            placeholder="Enter host"
+            error={formError.host}
+          />
+        </>
+      );
+    }
+
+    if (value === "mssql") {
+      return (
+        <>
+          <SecureInput
+            id="username"
+            name="username"
+            label="Username"
+            required
+            value={formData.username}
+            onChange={handleInputChange}
+            placeholder="Enter username"
+            error={formError.username}
+          />
+          <SecureInput
+            id="password"
+            name="password"
+            label="Password"
+            required
+            value={formData.password}
+            onChange={handleInputChange}
+            placeholder="Enter password"
+            error={formError.password}
+          />
+          <SecureInput
+            id="serverName"
+            name="serverName"
+            label="Server name"
+            required
+            value={formData.serverName}
+            onChange={handleInputChange}
+            placeholder="Enter server name"
+            error={formError.serverName}
+          />
+        </>
+      );
+    }
+
+    if (value === "lakehouse") {
+      return (
+        <>
+          <SecureInput
+            id="azure_client_id"
+            name="azure_client_id"
+            label="Azure Client ID"
+            required
+            value={formData.azure_client_id}
+            onChange={handleInputChange}
+            placeholder="Enter Azure Client ID"
+            error={formError.azure_client_id}
+          />
+          <SecureInput
+            id="azure_client_secret"
+            name="azure_client_secret"
+            label="Azure Client Secret"
+            required
+            value={formData.azure_client_secret}
+            onChange={handleInputChange}
+            placeholder="Enter Azure Client Secret"
+            error={formError.azure_client_secret}
+          />
+          <SecureInput
+            id="sql_server"
+            name="sql_server"
+            label="SQL Server"
+            required
+            value={formData.sql_server}
+            onChange={handleInputChange}
+            placeholder="Enter SQL server"
+            error={formError.sql_server}
+          />
+          <SecureInput
+            id="sql_database"
+            name="sql_database"
+            label="SQL Database"
+            required
+            value={formData.sql_database}
+            onChange={handleInputChange}
+            placeholder="Enter SQL database"
+            error={formError.sql_database}
+          />
+        </>
+      );
+    }
+
+    if (value === "clickhouse") {
+      return (
+        <>
+          <SecureInput
+            id="username"
+            name="username"
+            label="Username"
+            required
+            value={formData.username}
+            onChange={handleInputChange}
+            placeholder="Enter username"
+            error={formError.username}
+          />
+          <SecureInput
+            id="password"
+            name="password"
+            label="Password"
+            required
+            value={formData.password}
+            onChange={handleInputChange}
+            placeholder="Enter password"
+            error={formError.password}
+          />
+          <SecureInput
+            id="host"
+            name="host"
+            label="Host"
+            required
+            value={formData.host}
+            onChange={handleInputChange}
+            placeholder="Enter host"
+            error={formError.host}
+          />
+        </>
+      );
+    }
+
+    return null;
+  };
+
+  const renderPlatformSpecificFields = () => {
+    if (!selectedPlatform) return null;
+    if (
+      (mode === "edit" && editingMeta?.section === "databases") ||
+      (mode === "create" && section === "databases")
+    ) {
+      return renderDatabaseFields();
+    }
+    return renderBiPlatformFields();
+  };
+
+  // ─────────────────────────────────────────────────────────────
+  // Add/Edit submit handler (create + update)
+  // ─────────────────────────────────────────────────────────────
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const err = {};
+
+    const effectiveSection =
+      mode === "edit" && editingMeta?.section ? editingMeta.section : section;
+
+    if (!selectedPlatform) {
+      err.platform = "Platform is mandatory";
+    } else {
+      const { value } = selectedPlatform;
+
+      if (effectiveSection === "biPlatforms") {
+        if (!formData.accountName || !formData.accountName.trim()) {
+          err.accountName = "Account name is mandatory";
+        }
+
+        if (value === "domo") {
+          if (!formData.adminClientId?.trim())
+            err.adminClientId = "Admin Client ID is mandatory";
+          if (!formData.adminClientSecret?.trim())
+            err.adminClientSecret = "Admin Client Secret is mandatory";
+        } else if (value === "powerbi") {
+          if (!formData.adminClientId?.trim())
+            err.adminClientId = "Admin Client ID is mandatory";
+          if (!formData.adminClientSecret?.trim())
+            err.adminClientSecret = "Admin Client Secret is mandatory";
+          if (!formData.adminTenantId?.trim())
+            err.adminTenantId = "Admin Tenant ID is mandatory";
+        } else if (value === "tableau") {
+          if (!formData.appClientId?.trim())
+            err.appClientId = "App Client ID is mandatory";
+          if (!formData.appSecretId?.trim())
+            err.appSecretId = "App Secret ID is mandatory";
+          if (!formData.appSecretValue?.trim())
+            err.appSecretValue = "App Secret Value is mandatory";
+          if (!formData.adminUsername?.trim())
+            err.adminUsername = "Admin Username is mandatory";
+        }
+      } else {
+        // Databases
+        if (value === "snowflake") {
+          if (!formData.username?.trim())
+            err.username = "Username is mandatory";
+          if (!formData.password?.trim())
+            err.password = "Password is mandatory";
+          if (!formData.accountId?.trim())
+            err.accountId = "Account ID is mandatory";
+        } else if (value === "mysql") {
+          if (!formData.username?.trim())
+            err.username = "Username is mandatory";
+          if (!formData.password?.trim())
+            err.password = "Password is mandatory";
+          if (!formData.host?.trim()) err.host = "Host is mandatory";
+        } else if (value === "mssql") {
+          if (!formData.username?.trim())
+            err.username = "Username is mandatory";
+          if (!formData.password?.trim())
+            err.password = "Password is mandatory";
+          if (!formData.serverName?.trim())
+            err.serverName = "Server name is mandatory";
+        } else if (value === "lakehouse") {
+          if (!formData.azure_client_id?.trim())
+            err.azure_client_id = "Azure Client ID is mandatory";
+          if (!formData.azure_client_secret?.trim())
+            err.azure_client_secret = "Azure Client Secret is mandatory";
+          if (!formData.sql_server?.trim())
+            err.sql_server = "SQL Server is mandatory";
+          if (!formData.sql_database?.trim())
+            err.sql_database = "SQL Database is mandatory";
+        } else if (value === "clickhouse") {
+          if (!formData.username?.trim())
+            err.username = "Username is mandatory";
+          if (!formData.password?.trim())
+            err.password = "Password is mandatory";
+          if (!formData.host?.trim()) err.host = "Host is mandatory";
+        }
+      }
+    }
+
+    if (Object.keys(err).length > 0) {
+      setFormError(err);
+      return;
+    }
+
+    setFormError({});
+    setIsSubmitting(true);
+
+    try {
+      const { value } = selectedPlatform;
+      let url = "";
+      let payload = {};
+      const method = mode === "edit" ? "put" : "post";
+
+      const isBi = effectiveSection === "biPlatforms";
+
+      if (isBi) {
+        if (value === "domo") {
+          url =
+            mode === "edit"
+              ? `${baseURL}/updateClientConfiguration`
+              : `${baseURL}/saveClientConfiguration`;
+          payload = {
+            adminClientId: formData.adminClientId.trim(),
+            adminClientSecret: formData.adminClientSecret.trim(),
+            accountName: formData.accountName.trim(),
+          };
+        } else if (value === "powerbi") {
+          url =
+            mode === "edit"
+              ? `${baseURL}/updatePowerbiClientConfiguration`
+              : `${baseURL}/savePowerbiClientConfiguration`;
+          payload = {
+            adminClientId: formData.adminClientId.trim(),
+            adminClientSecret: formData.adminClientSecret.trim(),
+            adminTenantId: formData.adminTenantId.trim(),
+            accountName: formData.accountName.trim(),
+          };
+        } else if (value === "tableau") {
+          url =
+            mode === "edit"
+              ? `${baseURL}/updateTableauClientConfiguration`
+              : `${baseURL}/saveTableauClientConfiguration`;
+          payload = {
+            appClientId: formData.appClientId.trim(),
+            appSecretId: formData.appSecretId.trim(),
+            appSecretValue: formData.appSecretValue.trim(),
+            adminUsername: formData.adminUsername.trim(),
+            accountName: formData.accountName.trim(),
+          };
+        }
+      } else {
+        // databases
+        if (value === "snowflake") {
+          url =
+            mode === "edit"
+              ? `${baseURL}/updateSnowflakeConfiguration`
+              : `${baseURL}/saveSnowflakeConfiguration`;
+          payload = {
+            username: formData.username.trim(),
+            password: formData.password.trim(),
+            accountId: formData.accountId.trim(),
+          };
+        } else if (value === "mysql") {
+          url =
+            mode === "edit"
+              ? `${baseURL}/updateMysqlConfiguration`
+              : `${baseURL}/saveMysqlConfiguration`;
+          payload = {
+            username: formData.username.trim(),
+            password: formData.password.trim(),
+            host: formData.host.trim(),
+          };
+        } else if (value === "mssql") {
+          url =
+            mode === "edit"
+              ? `${baseURL}/updateMssqlConfiguration`
+              : `${baseURL}/saveMssqlConfiguration`;
+          payload = {
+            username: formData.username.trim(),
+            password: formData.password.trim(),
+            serverName: formData.serverName.trim(),
+          };
+        } else if (value === "lakehouse") {
+          url =
+            mode === "edit"
+              ? `${baseURL}/updateLakehouseConfiguration`
+              : `${baseURL}/saveLakehouseConfiguration`;
+          payload = {
+            azure_client_id: formData.azure_client_id.trim(),
+            azure_client_secret: formData.azure_client_secret.trim(),
+            sql_server: formData.sql_server.trim(),
+            sql_database: formData.sql_database.trim(),
+          };
+        } else if (value === "clickhouse") {
+          url =
+            mode === "edit"
+              ? `${baseURL}/updateClickhouseConfiguration`
+              : `${baseURL}/saveClickhouseConfiguration`;
+          payload = {
+            username: formData.username.trim(),
+            password: formData.password.trim(),
+            host: formData.host.trim(),
+          };
+        }
+      }
+
+      if (!url) {
+        enqueueSnackbar("Unsupported platform selected", { variant: "error" });
+        setIsSubmitting(false);
+        return;
+      }
+
+      if (mode === "edit") {
+        if (!editingMeta?.configId) {
+          enqueueSnackbar("Missing configuration ID for update", {
+            variant: "error",
+          });
+          setIsSubmitting(false);
+          return;
+        }
+        payload = {
+          ...payload,
+          configId: editingMeta.configId,
+        };
+      }
+
+      await axios[method](url, payload);
+
+      enqueueSnackbar(
+        mode === "edit"
+          ? "Configuration updated successfully"
+          : "Configuration saved successfully",
+        {
+          variant: "success",
+        }
+      );
+
+      handleCloseModal();
+      triggerRefresh();
+    } catch (error) {
+      if (error?.response?.status === 409) {
+        const msg =
+          error.response.data?.error ||
+          error.response.data ||
+          "Duplicate configuration detected";
+        enqueueSnackbar(String(msg), { variant: "error" });
+      } else if (error?.response?.data) {
+        enqueueSnackbar(
+          typeof error.response.data === "string"
+            ? error.response.data
+            : error.response.data.error || "Failed to save configuration",
+          { variant: "error" }
+        );
+      } else {
+        enqueueSnackbar("Failed to save configuration", { variant: "error" });
+      }
+      setIsSubmitting(false);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // ─────────────────────────────────────────────────────────────
+  // Delete submit handler
+  // ─────────────────────────────────────────────────────────────
+
+  const handleConfirmDelete = async () => {
+    if (!deleteMeta || !canDeleteNow) return;
+
+    setDeleteLoading(true);
+    try {
+      if (deleteMeta.section === "biPlatforms") {
+        await axios.delete(
+          `${baseURL}/deleteBiPlatformCredentials/${deleteMeta.configId}`,
+          {
+            data: {
+              dashboardPlatformFlag: deleteMeta.dashboardPlatformFlag,
+            },
+          }
+        );
+      } else {
+        await axios.delete(
+          `${baseURL}/deleteDatabaseCredentials/${deleteMeta.configId}`,
+          {
+            data: {
+              databasePlatformFlag: deleteMeta.databasePlatformFlag,
+            },
+          }
+        );
+      }
+
+      enqueueSnackbar("Configuration deleted successfully", {
+        variant: "success",
+      });
+      handleCloseDeleteModal();
+      triggerRefresh();
+    } catch (error) {
+      console.error("[Delete] error:", error);
+      enqueueSnackbar(
+        error?.response?.data?.error ||
+        error?.response?.data ||
+        "Failed to delete configuration",
+        { variant: "error" }
+      );
+      setDeleteLoading(false);
+    }
+  };
+
+  // ─────────────────────────────────────────────────────────────
+  // Body renderer for children
+  // ─────────────────────────────────────────────────────────────
+
+  const renderBody = useCallback(() => {
+    const commonProps = {
+      refreshToken,
+      onOpenEdit: handleOpenEditModal,
+      onOpenDelete: handleOpenDeleteModal,
+      page,
+      pageSize,
+      onTotalChange: setTotalItems,
+      featureObject, // pass down if children want to use it too
+    };
+
+    if (section === "databases") return <Databases {...commonProps} />;
+    return <BiPlatforms {...commonProps} />;
+  }, [
+    section,
+    refreshToken,
+    handleOpenEditModal,
+    handleOpenDeleteModal,
+    page,
+    pageSize,
+    featureObject,
+  ]);
+
+  // ─────────────────────────────────────────────────────────────
+  // Delete modal body renderer (dashboards / assets)
+  // ─────────────────────────────────────────────────────────────
+
+  const renderDeleteRelationsBody = () => {
+    if (deleteLoading) {
+      return (
+        <div className="flex items-center justify-center py-6">
+          <p className="text-sm text-gray-500">Loading connected items...</p>
+        </div>
+      );
+    }
+
+    if (deleteError) {
+      return (
+        <div className="rounded-md bg-red-50 border border-red-200 p-3 text-xs text-red-700">
+          {deleteError}
+        </div>
+      );
+    }
+
+    if (!deleteRelations) {
+      return (
+        <p className="text-sm text-gray-500">
+          No additional information found for this configuration.
+        </p>
+      );
+    }
+
+    if (deleteMeta?.section === "biPlatforms") {
+      const dashboards = deleteRelations.dashboards || [];
+      return (
+        <div className="space-y-3">
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">
+              Dashboards
+            </h3>
+            {dashboards.length === 0 ? (
+              <p className="text-sm text-gray-500">
+                No dashboards linked. This configuration can be safely deleted.
+              </p>
+            ) : (
+              <ul className="space-y-1 max-h-40 overflow-y-auto border border-gray-100 rounded-md p-2">
+                {dashboards.map((d) => (
+                  <li
+                    key={d.id}
+                    className="text-sm text-gray-800 flex items-center gap-2"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
+                    <span className="truncate">{d.dashboard_name}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // Databases: merge single + combined into one table
+    const assets = deleteRelations.assets || [];
+    const combinedFromMapping = deleteRelations.combinedAssets || [];
+
+    const combinedRaw = [
+      ...assets.filter(
+        (a) => (a.asset_type || "").toLowerCase() === "combined"
+      ),
+      ...combinedFromMapping,
+    ];
+
+    const rows = [];
+    const seen = new Set();
+
+    // singles
+    assets
+      .filter((a) => (a.asset_type || "").toLowerCase() !== "combined")
+      .forEach((a, idx) => {
+        const key =
+          a.asset_id ||
+          a.combined_asset_id ||
+          `${a.asset_name || "asset"}-${idx}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          rows.push({
+            id: key,
+            name: a.asset_name,
+            type: "Single",
+          });
+        }
+      });
+
+    // combined
+    combinedRaw.forEach((a, idx) => {
+      const key =
+        a.combined_asset_id ||
+        a.asset_id ||
+        `${a.asset_name || "combined"}-${idx}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        rows.push({
+          id: key,
+          name: a.asset_name,
+          type: "Combined",
+        });
+      }
+    });
+
+    if (rows.length === 0) {
+      return (
+        <p className="text-sm text-gray-500">
+          No assets linked. This configuration can be safely deleted.
+        </p>
+      );
+    }
+
+    return (
+      <div className="space-y-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+          Assets
+        </h3>
+        <div className="max-h-56 overflow-y-auto border border-gray-100 rounded-md">
+          <table className="min-w-full text-sm">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-3 py-2 text-left font-medium text-gray-700">
+                  Asset Name
+                </th>
+                <th className="px-3 py-2 text-left font-medium text-gray-700">
+                  Asset Type
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td className="px-3 py-2 text-gray-800">{r.name}</td>
+                  <td className="px-3 py-2 text-gray-500">{r.type}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
+  const totalPages = Math.max(1, Math.ceil((totalItems || 0) / pageSize));
+  const startItem = totalItems === 0 ? 0 : (page - 1) * pageSize + 1;
+  const endItem = Math.min(totalItems, page * pageSize || 0);
+
+  // (You kept all the custom pagination helpers, but you now actually
+  // use the Pagination component, so I’m leaving them as-is)
+
+  // ─────────────────────────────────────────────────────────────
+  // JSX
+  // ─────────────────────────────────────────────────────────────
+
+  // which list of options to use in the Select right now
+  const isDbSectionForModal =
+    (mode === "edit" && editingMeta?.section === "databases") ||
+    (mode === "create" && section === "databases");
+
+  const platformOptionsForSelect = isDbSectionForModal
+    ? dbPlatformOptionsForSelect
+    : biPlatformOptionsForSelect;
+
+  return (
+    <div
+      className="h-full flex flex-col bg-white"
+    >
+      <div className="flex flex-col h-full">
+        {/* Header */}
+        <div className="sticky top-0 z-20 bg-white border-b border-gray-200">
+          <div className="px-4 py-3">
+            <div className="flex flex-col space-y-3 lg:flex-row lg:items-center lg:justify-between lg:space-y-0">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center space-x-3">
+                  <div className="flex-shrink-0">
+                    <div
+                      className="w-10 h-10 rounded-md flex items-center justify-center shadow-lg"
+                      style={{ backgroundColor: "var(--brand-button-primary-bg)" }}
+                    >
+                      <TbSettingsCode className="w-5 h-5 text-white" />
+                    </div>
+                  </div>
+                  <div>
+                    <h1 className="text-lg 2xl:text-xl font-semibold text-gray-900 tracking-normal">
+                      Configure
+                    </h1>
+                    <p className="mt-1 text-xs 2xl:text-sm text-gray-500">
+                      {section === "databases" ? "Databases" : "BI Platforms"}
+                    </p>
+                    {!currentSectionHasPlatforms && (
+                      <p className="mt-1 text-[11px] text-red-500">
+                        No enabled platforms available for this section. Please
+                        contact your administrator.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex-shrink-0 flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={handleOpenModal}
+                  disabled={!currentSectionHasPlatforms}
+                  className="
+                    group inline-flex items-center px-4 py-2
+                    rounded-md shadow-md
+                    bg-[var(--brand-button-primary-bg)]
+                    hover:bg-[var(--brand-button-bg-hover-two)]
+                    text-white font-medium
+                    hover:shadow-lg
+                    transition-all duration-200
+                    disabled:cursor-not-allowed disabled:opacity-60
+                  "
+                >
+                  <TbPlus className="w-4 h-4 mr-2" />
+                  <span className="text-sm 2xl:text-sm">Add</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-4 py-4 bg-slate-50">
+          {renderBody()}
+        </div>
+
+        {/* Pagination */}
+        <div className="sticky bottom-0 z-20 bg-white border-t border-gray-200">
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={setPage}
+          />
+        </div>
+      </div>
+
+      {/* Add/Edit Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div
+            className="
+              bg-white rounded-lg shadow-xl
+              w-full max-w-lg 2xl:max-w-xl
+              max-h-[500px] 2xl:max-h-[700px]
+              flex flex-col
+              overflow-hidden
+            "
+          >
+            <div className="px-6 py-4 border-b flex items-center justify-between flex-shrink-0">
+              <h2 className="text-base 2xl:text-lg font-medium">
+                {mode === "edit" ? "Edit Credentials" : "Add New Credentials"}
+              </h2>
+              <button
+                type="button"
+                onClick={handleCloseModal}
+                className="text-gray-400 hover:text-gray-600 text-xl leading-none"
+              >
+                <RxCross2 className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSubmit}
+              className="flex-1 flex flex-col min-h-0"
+              noValidate
+            >
+              <div className="flex-1 px-6 py-4 space-y-4 overflow-y-auto">
+                <div className="space-y-1">
+                  <label
+                    className="block mb-2 text-sm font-medium text-gray-700"
+                    htmlFor="platform-select"
+                  >
+                    {mode === "edit" ? "Platform " : "Select Platform"}
+                  </label>
+                  <div className="mt-1.5">
+                    <Select
+                      inputId="platform-select"
+                      options={platformOptionsForSelect}
+                      value={selectedPlatform}
+                      onChange={handlePlatformChange}
+                      placeholder="Select a platform"
+                      isSearchable={false}
+                      components={{
+                        Option: PlatformOption,
+                        SingleValue: PlatformSingleValue,
+                      }}
+                      styles={selectStyles}
+                      menuPortalTarget={document.body}
+                      isDisabled={mode === "edit"}
+                    />
+                  </div>
+                  {formError.platform && (
+                    <p className="mt-1 text-xs text-red-600">
+                      {formError.platform}
+                    </p>
+                  )}
+                </div>
+
+                {renderPlatformSpecificFields()}
+              </div>
+
+              <div className="px-6 py-4 border-t flex justify-end gap-3 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCloseModal}
+                  disabled={isSubmitting}
+                  className="bg-gray-100 hover:bg-gray-200 px-4 py-2 rounded-md text-sm 2xl:text-sm text-gray-800 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !selectedPlatform}
+                  className="
+                    bg-[var(--brand-button-primary-bg)]
+                    hover:bg-[var(--brand-button-bg-hover-two)]
+                    text-white px-4 py-2 rounded-md text-sm 2xl:text-sm
+                    font-medium
+                    disabled:opacity-60 disabled:cursor-not-allowed
+                  "
+                >
+                  {isSubmitting
+                    ? mode === "edit"
+                      ? "Updating..."
+                      : "Saving..."
+                    : mode === "edit"
+                      ? "Update"
+                      : "Save"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div
+            className="
+              bg-white rounded-lg shadow-xl
+              w-full max-w-lg 2xl:max-w-xl
+              max-h-[500px] 2xl:max-h-[700px]
+              flex flex-col
+              overflow-hidden
+            "
+          >
+            <div className="py-4 border-b flex flex-col gap-1 flex-shrink-0">
+              <div className="flex items-center justify-between border-b pb-2 px-6">
+                <h2 className="text-base 2xl:text-lg font-semibold text-red-600">
+                  Delete Configuration
+                </h2>
+                <button
+                  type="button"
+                  onClick={handleCloseDeleteModal}
+                  className="text-gray-400 hover:text-gray-600 text-xl leading-none"
+                >
+                  <RxCross2 className="w-5 h-5" />
+                </button>
+              </div>
+              <p className="text-xs 2xl:text-sm text-gray-600 px-6 py-2 ">
+                Review connected items before deleting this configuration.
+              </p>
+              {deleteMeta?.name && (
+                <p className="text-xs text-gray-500 px-6">
+                  Configuration:{" "}
+                  <span className="font-medium text-gray-800">
+                    {deleteMeta.name}
+                  </span>
+                </p>
+              )}
+            </div>
+
+            <div className="flex-1 px-6 py-4 space-y-4 overflow-y-auto">
+              {renderDeleteRelationsBody()}
+
+              {requiresDeleteAll && (
+                <div className="border-t pt-4 mt-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-red-600 mb-2">
+                    DELETE ALL AT ONCE
+                  </p>
+                  <p className="text-xs text-gray-600 mb-2">
+                    Type{" "}
+                    <span className="font-mono font-semibold">DELETE ALL</span>{" "}
+                    to delete everything attached to this configuration.
+                  </p>
+                  <input
+                    type="text"
+                    value={deleteConfirmText}
+                    onChange={handleDeleteConfirmInputChange}
+                    placeholder="Type DELETE ALL to confirm"
+                    className="mt-1 block w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-400"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-4 border-t flex justify-end gap-3 flex-shrink-0">
+              <button
+                type="button"
+                onClick={handleCloseDeleteModal}
+                disabled={deleteLoading}
+                className="bg-gray-100 hover:bg-gray-200 px-4 py-2 rounded-md text-sm 2xl:text-sm text-gray-800 disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!canDeleteNow}
+                onClick={handleConfirmDelete}
+                className="
+                  px-4 py-2 rounded-md text-sm 2xl:text-sm font-semibold
+                  text-white
+                  bg-red-600 hover:bg-red-700
+                  disabled:opacity-60 disabled:cursor-not-allowed
+                "
+              >
+                {deleteLoading ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
 

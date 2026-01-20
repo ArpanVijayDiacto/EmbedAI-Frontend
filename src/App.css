@@ -1,58 +1,24 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
 
-@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,200..1000;1,6..12,200..1000&display=swap');
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Rubik:ital,wght@0,300..900;1,300..900&display=swap');
-
-* {
-  padding: 0;
-  margin: 0;
-  box-sizing: border-box;
-  /* font-family: 'Inter' , sans-serif; */
-  /* font-family: "Nunito Sans"; */
-  font-family: "Nunito Sans";
-  font-optical-sizing: auto;
-  /* font-weight: weight; */
-  /* font-style: normal; */
-  font-variation-settings:
-    "wdth" 100,
-    "YTLC" 500;
-}
 
 :root {
-  --primary-color: '#3b82f6';
-  --secondary-color: '#eff6ff';
-  --searchBar-color: '#dbeafe';
-  --searchBar-outline: '#93c5fd';
+  /* colors */
+  --primary-color: #3b82f6;
+  --secondary-color: #eff6ff;
+  --searchBar-color: #dbeafe;
+  --searchBar-outline: #93c5fd;
 
+  /* default font stack, will be overridden from JS */
+  --app-font-family: "Google Sans Flex", system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-/* ::-webkit-scrollbar {
-  width: 10px;
-  cursor: pointer;
-}
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 
-::-webkit-scrollbar-track {
-  background-color: rgba(229, 231, 235, var(--bg-opacity));
-  cursor: pointer;
+  font-family: var(--app-font-family);
+  font-optical-sizing: auto;
+  font-style: normal;
 }
-
-::-webkit-scrollbar-thumb {
-  background-color: #a0aec0;
-  cursor: pointer;
-}
-
-::-webkit-scrollbar {
-  height: 10px;
-  cursor: pointer;
-}
-
-::-webkit-scrollbar-track {
-  cursor: pointer;
-  background-color: rgba(229, 231, 235, var(--bg-opacity));
-}
-
-::-webkit-scrollbar-thumb {
-  background-color: #a0aec0;
-  cursor: pointer;
-} */

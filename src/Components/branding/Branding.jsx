@@ -1,616 +1,2242 @@
-import { React, useState, useEffect } from 'react';
-import { PiPaintBucket } from "react-icons/pi";
-import { FaRegBookmark } from "react-icons/fa6";
-import { FiUpload } from 'react-icons/fi';
-import { FaRegImage } from 'react-icons/fa';
-import { IoSearchOutline } from 'react-icons/io5';
-import CompanyLogo from '../../assets/companyLogo.png';
-import { IoAdd } from "react-icons/io5";
-import { LuLayoutDashboard } from 'react-icons/lu';
-import { IoAnalytics, IoSettingsOutline, IoTicketOutline } from 'react-icons/io5';
-import { IoInformationCircleOutline } from "react-icons/io5";
+// // Branding.jsx
+// // Central place for brand button colors + brand font configuration (hex + Google Fonts only)
 
-import { PiWrench } from "react-icons/pi";
-import { LuUser } from "react-icons/lu";
-import { HiOutlineUsers } from "react-icons/hi2";
-import { MdOutlineDashboardCustomize } from "react-icons/md";
-import { MdOutlineAttachEmail } from "react-icons/md";
+// // ---------------------------------------------------------------------------
+// // 1) BRAND COLORS
+// // ---------------------------------------------------------------------------
 
-import { FaUsers, FaRegCalendarAlt } from 'react-icons/fa';
-import { IoShareSocialOutline } from "react-icons/io5";
-import { BiEditAlt } from "react-icons/bi";
-import { IoEyeOutline } from 'react-icons/io5';
-import { LuChevronsLeft, LuChevronsRight } from "react-icons/lu";
+// // Base brand button color (similar to Tailwind blue-600)
+// // const COMPANY_BRAND_COLOR = "#2563EB"; // you can change this, the shades will follow
+// const COMPANY_BRAND_COLOR = "#15803d"; // you can change this, the shades will follow
+// // const COMPANY_BRAND_COLOR = "#6d28d9"; // you can change this, the shades will follow
 
-import powerbiLogo from '../../assets/powerbi.png'
-import domoLogo from '../../assets/domo.png'
+// // ---------------------------------------------------------------------------
+// // 2) FONT BRANDING
+// // ---------------------------------------------------------------------------
 
-import userIcon from "../../assets/user.png";
-import axios from 'axios';
-import { baseURL } from '../../constants.js';
+// // USER STEP: Paste your Google Fonts CSS2 URL here.
+// // Example (Google Sans Flex):
+// export const COMPANY_GOOGLE_FONT_URL =
+//     "https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,slnt,wdth,wght,GRAD@6..144,-10..0,25..151,1..1000,0..100&display=swap";
+
+// /**
+//  * Extract the main font family name from a Google Fonts CSS2 URL.
+//  *
+//  * Example:
+//  *   "https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400"
+//  *   → "Google Sans Flex"
+//  */
+// const extractGoogleFontFamily = (url) => {
+//     try {
+//         const urlObj = new URL(url);
+//         const familyParam = urlObj.searchParams.get("family");
+//         if (!familyParam) return null;
+
+//         // Example:
+//         //   family=Google+Sans+Flex:opsz,slnt,wdth,wght@...
+//         // we only want "Google+Sans+Flex"
+//         const familyPart = familyParam.split(":")[0];
+
+//         // Replace '+' with spaces and decode any URI escapes
+//         const decoded = decodeURIComponent(familyPart.replace(/\+/g, " "));
+//         return decoded || null;
+//     } catch (e) {
+//         console.warn("Invalid Google Font URL for COMPANY_GOOGLE_FONT_URL:", e);
+//         return null;
+//     }
+// };
+
+// // Build a nice font stack with fallback fonts
+// const buildFontStack = (familyName) =>
+//     `"${familyName}", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+
+// // Fallback name in case URL parsing fails
+// const fallbackFontName = "Google Sans Flex";
+
+// const parsedFontName =
+//     extractGoogleFontFamily(COMPANY_GOOGLE_FONT_URL) || fallbackFontName;
+
+// // This is what the app should use as the global font stack
+// export const COMPANY_FONT_FAMILY = buildFontStack(parsedFontName);
+
+// /**
+//  * Injects a <link> tag for the Google Font URL into <head>,
+//  * so the font actually loads without editing index.html.
+//  *
+//  * Usage (in index.jsx / main entry file):
+//  *
+//  *   import {
+//  *     COMPANY_FONT_FAMILY,
+//  *     ensureCompanyFontLoaded,
+//  *   } from "./Branding";
+//  *
+//  *   ensureCompanyFontLoaded();
+//  *   document.documentElement.style.setProperty("--app-font-family", COMPANY_FONT_FAMILY);
+//  */
+// export const ensureCompanyFontLoaded = () => {
+//     if (typeof document === "undefined") return; // safety for SSR / non-DOM
+//     if (!COMPANY_GOOGLE_FONT_URL) return;
+
+//     const existing = document.getElementById("company-google-font-link");
+//     if (existing) return;
+
+//     const link = document.createElement("link");
+//     link.id = "company-google-font-link";
+//     link.rel = "stylesheet";
+//     link.href = COMPANY_GOOGLE_FONT_URL;
+
+//     document.head.appendChild(link);
+// };
+
+// // ---------------------------------------------------------------------------
+// // 3) Small color utilities (hex <-> rgb + lighten/darken)
+// // ---------------------------------------------------------------------------
+
+// const clamp = (v) => Math.max(0, Math.min(255, v));
+
+// // Exported so we can generate RGBA shadows
+// export const hexToRgb = (hex) => {
+//     const clean = hex.replace("#", "");
+//     if (clean.length !== 6) {
+//         // Fallback to black if invalid
+//         return { r: 0, g: 0, b: 0 };
+//     }
+//     const r = parseInt(clean.slice(0, 2), 16);
+//     const g = parseInt(clean.slice(2, 4), 16);
+//     const b = parseInt(clean.slice(4, 6), 16);
+//     return { r, g, b };
+// };
+
+// const rgbToHex = ({ r, g, b }) => {
+//     const toHex = (v) => clamp(v).toString(16).padStart(2, "0");
+//     return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+// };
+
+// // Exported so we can create gradients
+// export const lighten = (hex, amount) => {
+//     const { r, g, b } = hexToRgb(hex);
+//     return rgbToHex({
+//         r: Math.round(r + (255 - r) * amount),
+//         g: Math.round(g + (255 - g) * amount),
+//         b: Math.round(b + (255 - b) * amount),
+//     });
+// };
+
+// // Exported so we can create gradients
+// export const darken = (hex, amount) => {
+//     const { r, g, b } = hexToRgb(hex);
+//     return rgbToHex({
+//         r: Math.round(r * (1 - amount)),
+//         g: Math.round(g * (1 - amount)),
+//         b: Math.round(b * (1 - amount)),
+//     });
+// };
+
+// // ---------------------------------------------------------------------------
+// // 4) Exported brand tokens (all hex strings)
+// // ---------------------------------------------------------------------------
+
+// // Primary button background
+// export const brand_button_primary_bg = COMPANY_BRAND_COLOR;
+
+// // Hover background (lighter tint, like a "blue-100"-ish)
+// export const brand_button_bg_hover_one = lighten(COMPANY_BRAND_COLOR, 0.75);
+
+// // Slightly darker shade for stronger hover / pressed state
+// // (example: blue-600 → blue-700 style)
+// export const brand_button_bg_hover_two = darken(COMPANY_BRAND_COLOR, 0.16);
+
+// // Text color when hovering over light background
+// // (slightly darker than primary for contrast)
+// export const brand_button_text_hover_one = darken(COMPANY_BRAND_COLOR, 0.2);
+
+
+
+
+
+
+
+
+// // Branding.jsx
+// import React, { useEffect, useMemo, useState } from "react";
+// import PreviewOne from "./PreviewOne";
+// import PreviewTwo from "./PreviewTwo";
+// import axios from "axios";
+// import jwt_decode from "jwt-decode";
+// import { baseURL } from "../../constants";
+// import Select from "react-select";
+
+// /* icons (footer + header sections) */
+// import {
+//     TbChevronLeft,
+//     TbChevronRight,
+//     TbPalette,
+//     TbTypography,
+//     TbPhoto,
+//     TbChartBar,
+//     TbMapPin,
+// } from "../../icons/Icons.jsx";
+
+// /* ─────────────────────────────────────────────────────────────
+//    BRAND TOKENS (kept from your file)
+// ────────────────────────────────────────────────────────────── */
+// // Fallback if backend has nothing
+// export const DEFAULT_BRAND_COLOR = "#4f46e5";
+
+// // Keep this only as a fallback for internal calculations
+// export const COMPANY_BRAND_COLOR = DEFAULT_BRAND_COLOR;
+
+// /* ─────────────────────────────────────────────────────────────
+//    FONT: curated list + loader (no Google API needed)
+// ────────────────────────────────────────────────────────────── */
+// const BRAND_FONT_LINK_ID = "brand-google-font-link";
+// const BRAND_FONT_FALLBACK = "Google Sans Flex";
+
+// const FONT_FAMILIES = [
+//     "Google Sans Flex",
+//     "Inter",
+//     "Lato",
+//     "Merriweather",
+//     "Montserrat",
+//     "Nunito",
+//     "Open Sans",
+//     "Poppins",
+//     "Raleway",
+//     "Roboto",
+//     "Source Sans 3",
+// ].sort((a, b) => a.localeCompare(b));
+
+// const buildFontStack = (familyName) =>
+//     `"${familyName}", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+
+// const toGoogleFontsCss2Href = (family) => {
+//     const fam = String(family || "").trim();
+//     const q = encodeURIComponent(fam).replace(/%20/g, "+");
+//     return `https://fonts.googleapis.com/css2?family=${q}:wght@300;400;500;600;700&display=swap`;
+// };
+
+// const ensureGoogleFontLoaded = (family) => {
+//     if (typeof document === "undefined") return;
+//     const fam = String(family || "").trim();
+//     if (!fam) return;
+
+//     // Your app already loads Google Sans Flex globally, so skip re-loading it
+//     if (fam === BRAND_FONT_FALLBACK) return;
+
+//     const href = toGoogleFontsCss2Href(fam);
+//     let link = document.getElementById(BRAND_FONT_LINK_ID);
+
+//     if (!link) {
+//         link = document.createElement("link");
+//         link.id = BRAND_FONT_LINK_ID;
+//         link.rel = "stylesheet";
+//         document.head.appendChild(link);
+//     }
+
+//     if (link.getAttribute("href") !== href) link.setAttribute("href", href);
+// };
+
+// /* ─────────────────────────────────────────────────────────────
+//    Existing company font loader (kept from your file)
+// ────────────────────────────────────────────────────────────── */
+// export const COMPANY_GOOGLE_FONT_URL =
+//     "https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,slnt,wdth,wght,GRAD@6..144,-10..0,25..151,1..1000,0..100&display=swap";
+
+// const clamp01 = (v) => Math.max(0, Math.min(1, v));
+// const clamp255 = (v) => Math.max(0, Math.min(255, v));
+
+// export const hexToRgb = (hex) => {
+//     const clean = String(hex || "").replace("#", "");
+//     if (clean.length !== 6) return { r: 0, g: 0, b: 0 };
+//     const r = parseInt(clean.slice(0, 2), 16);
+//     const g = parseInt(clean.slice(2, 4), 16);
+//     const b = parseInt(clean.slice(4, 6), 16);
+//     return {
+//         r: Number.isFinite(r) ? r : 0,
+//         g: Number.isFinite(g) ? g : 0,
+//         b: Number.isFinite(b) ? b : 0,
+//     };
+// };
+
+// const rgbToHex = ({ r, g, b }) => {
+//     const toHex = (v) => clamp255(v).toString(16).padStart(2, "0");
+//     return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+// };
+
+// export const lighten = (hex, amount) => {
+//     const a = clamp01(amount);
+//     const { r, g, b } = hexToRgb(hex);
+//     return rgbToHex({
+//         r: Math.round(r + (255 - r) * a),
+//         g: Math.round(g + (255 - g) * a),
+//         b: Math.round(b + (255 - b) * a),
+//     });
+// };
+
+// export const darken = (hex, amount) => {
+//     const a = clamp01(amount);
+//     const { r, g, b } = hexToRgb(hex);
+//     return rgbToHex({
+//         r: Math.round(r * (1 - a)),
+//         g: Math.round(g * (1 - a)),
+//         b: Math.round(b * (1 - a)),
+//     });
+// };
+
+// /**
+//  * Defaults (unchanged exports) — these are NOT the live values.
+//  * Live values are now state-based in Branding component.
+//  */
+// export const brand_button_primary_bg = COMPANY_BRAND_COLOR;
+// export const brand_button_bg_hover_one = lighten(COMPANY_BRAND_COLOR, 0.75);
+// export const brand_button_bg_hover_two = darken(COMPANY_BRAND_COLOR, 0.16);
+// export const brand_button_text_hover_one = darken(COMPANY_BRAND_COLOR, 0.2);
+
+// const extractGoogleFontFamily = (url) => {
+//     try {
+//         if (!url) return null;
+//         const u = new URL(url);
+//         const familyParam = u.searchParams.get("family");
+//         if (!familyParam) return null;
+//         const familyPart = familyParam.split(":")[0];
+//         return decodeURIComponent(familyPart.replace(/\+/g, " ")) || null;
+//     } catch {
+//         return null;
+//     }
+// };
+
+// const fallbackFontName = "Google Sans Flex";
+// const parsedFontName =
+//     extractGoogleFontFamily(COMPANY_GOOGLE_FONT_URL) || fallbackFontName;
+
+// export const COMPANY_FONT_FAMILY = buildFontStack(parsedFontName);
+
+// export const ensureCompanyFontLoaded = () => {
+//     if (typeof document === "undefined") return;
+//     if (!COMPANY_GOOGLE_FONT_URL) return;
+
+//     const existing = document.getElementById("company-google-font-link");
+//     if (existing) return;
+
+//     const link = document.createElement("link");
+//     link.id = "company-google-font-link";
+//     link.rel = "stylesheet";
+//     link.href = COMPANY_GOOGLE_FONT_URL;
+//     document.head.appendChild(link);
+// };
+
+// /**
+//  * IMPORTANT: This applies the theme to the DOCUMENT (global app).
+//  * We will call this ONLY:
+//  *  - after fetching saved theme initially
+//  *  - after user clicks Save
+//  */
+// export const applyBrandingToDocument = (
+//     primaryHex = DEFAULT_BRAND_COLOR,
+//     fontFamilyName = BRAND_FONT_FALLBACK
+// ) => {
+//     if (typeof document === "undefined") return;
+
+//     // Always ensure default company font is available
+//     ensureCompanyFontLoaded();
+
+//     // If user selected a different font, load it too
+//     if (fontFamilyName && fontFamilyName !== BRAND_FONT_FALLBACK) {
+//         ensureGoogleFontLoaded(fontFamilyName);
+//     }
+
+//     const primary = primaryHex || DEFAULT_BRAND_COLOR;
+//     const hoverOne = lighten(primary, 0.75);
+//     const hoverTwo = darken(primary, 0.16);
+//     const textHoverOne = darken(primary, 0.2);
+
+//     const root = document.documentElement;
+//     root.style.setProperty("--brand-button-primary-bg", primary);
+//     root.style.setProperty("--brand-button-bg-hover-one", hoverOne);
+//     root.style.setProperty("--brand-button-bg-hover-two", hoverTwo);
+//     root.style.setProperty("--brand-button-text-hover-one", textHoverOne);
+
+//     const fontStack = buildFontStack(fontFamilyName || BRAND_FONT_FALLBACK);
+//     root.style.setProperty("--app-font-family", fontStack);
+//     document.body.style.fontFamily = "var(--app-font-family)";
+// };
+
+// /* ─────────────────────────────────────────────────────────────
+//    UI helpers (unchanged)
+// ────────────────────────────────────────────────────────────── */
+// const SectionCard = ({ icon: Icon, title, subtitle, children }) => (
+//     <div className="rounded-xl border bg-white shadow-sm">
+//         <div className="px-4 py-3 border-b flex items-start gap-3">
+//             <div
+//                 className="w-9 h-9 rounded-md flex items-center justify-center"
+//                 style={{ backgroundColor: "var(--brand-button-bg-hover-one)" }}
+//             >
+//                 <Icon
+//                     className="w-5 h-5"
+//                     style={{ color: "var(--brand-button-primary-bg)" }}
+//                 />
+//             </div>
+//             <div className="min-w-0">
+//                 <div className="text-sm font-semibold text-slate-900">{title}</div>
+//                 <div className="text-xs text-slate-500 break-words">{subtitle}</div>
+//             </div>
+//         </div>
+//         <div className="p-4">{children}</div>
+//     </div>
+// );
+
+// /* ─────────────────────────────────────────────────────────────
+//    NEW: helpers for draft/saved theme
+// ────────────────────────────────────────────────────────────── */
+// const normalizeHex = (v) => {
+//     const raw = String(v || "").trim();
+//     if (!raw) return "";
+//     const withHash = raw.startsWith("#") ? raw : `#${raw}`;
+//     return withHash;
+// };
+
+// const isValidHex6 = (v) => /^#[0-9a-fA-F]{6}$/.test(String(v || "").trim());
+
+// const computeVarsFromPrimary = (primary) => {
+//     const p = primary || DEFAULT_BRAND_COLOR;
+//     return {
+//         "--brand-button-primary-bg": p,
+//         "--brand-button-bg-hover-one": lighten(p, 0.75),
+//         "--brand-button-bg-hover-two": darken(p, 0.16),
+//         "--brand-button-text-hover-one": darken(p, 0.2),
+//     };
+// };
+
+// const getOrgIdFromAuth = () => {
+//     try {
+//         const token = localStorage.getItem("auth");
+//         if (!token) return null;
+//         const decoded = jwt_decode(token);
+//         const org_id = decoded?.organisationId ?? null;
+//         console.log("Decoded org ID:", org_id);
+//         return org_id;
+//     } catch (e) {
+//         console.error("Failed to decode auth token:", e);
+//         return null;
+//     }
+// };
+
+// const Branding = () => {
+//     // Saved theme (applied globally only after fetch/save)
+//     const [savedPrimary, setSavedPrimary] = useState(DEFAULT_BRAND_COLOR);
+//     const [savedFontFamily, setSavedFontFamily] = useState(BRAND_FONT_FALLBACK);
+
+//     // Draft theme (live preview)
+//     const [draftInput, setDraftInput] = useState(DEFAULT_BRAND_COLOR);
+//     const [draftPrimary, setDraftPrimary] = useState(DEFAULT_BRAND_COLOR);
+//     const [draftFontFamily, setDraftFontFamily] = useState(BRAND_FONT_FALLBACK);
+
+//     const [page, setPage] = useState(1);
+//     const isPage1 = page === 1;
+//     const isPage2 = page === 2;
+
+//     const [orgId, setOrgId] = useState(null);
+//     const [loadingTheme, setLoadingTheme] = useState(true);
+//     const [saving, setSaving] = useState(false);
+
+//     const goPrev = () => setPage(1);
+//     const goNext = () => setPage(2);
+
+//     const draftVars = useMemo(
+//         () => computeVarsFromPrimary(draftPrimary),
+//         [draftPrimary]
+//     );
+
+//     // ✅ Preview should get colors + font var, but Branding page should NOT
+//     const previewThemeVars = useMemo(() => {
+//         return {
+//             ...draftVars,
+//             "--app-font-family": buildFontStack(draftFontFamily),
+//         };
+//     }, [draftVars, draftFontFamily]);
+
+//     // React Select options (ASC order)
+//     const fontOptions = useMemo(
+//         () => FONT_FAMILIES.map((f) => ({ value: f, label: f })),
+//         []
+//     );
+
+//     const selectedFontOption = useMemo(() => {
+//         const found = fontOptions.find((o) => o.value === draftFontFamily);
+//         return found || { value: BRAND_FONT_FALLBACK, label: BRAND_FONT_FALLBACK };
+//     }, [draftFontFamily, fontOptions]);
+
+//     // Fetch saved theme from backend (once)
+//     useEffect(() => {
+//         const oid = getOrgIdFromAuth();
+//         setOrgId(oid);
+
+//         const fetchTheme = async () => {
+//             try {
+//                 if (!oid) {
+//                     // no org id → just apply defaults globally
+//                     applyBrandingToDocument(COMPANY_BRAND_COLOR, BRAND_FONT_FALLBACK);
+
+//                     setSavedPrimary(COMPANY_BRAND_COLOR);
+//                     setSavedFontFamily(BRAND_FONT_FALLBACK);
+
+//                     setDraftInput(COMPANY_BRAND_COLOR);
+//                     setDraftPrimary(COMPANY_BRAND_COLOR);
+//                     setDraftFontFamily(BRAND_FONT_FALLBACK);
+//                     return;
+//                 }
+
+//                 const res = await axios.get(`${baseURL}/getColorTheme`, {
+//                     params: { org_id: oid },
+//                 });
+
+//                 const fromDb = normalizeHex(res?.data?.colorTheme || "");
+//                 const primary = isValidHex6(fromDb) ? fromDb : COMPANY_BRAND_COLOR;
+
+//                 const fontFromDbRaw = res?.data?.brandFontFamily;
+//                 const fontFromDb =
+//                     typeof fontFromDbRaw === "string" && fontFromDbRaw.trim() !== ""
+//                         ? fontFromDbRaw.trim()
+//                         : BRAND_FONT_FALLBACK;
+
+//                 // apply globally (saved theme)
+//                 setSavedPrimary(primary);
+//                 setSavedFontFamily(fontFromDb);
+//                 applyBrandingToDocument(primary, fontFromDb);
+
+//                 // draft starts as saved
+//                 setDraftInput(primary);
+//                 setDraftPrimary(primary);
+//                 setDraftFontFamily(fontFromDb);
+//             } catch (err) {
+//                 applyBrandingToDocument(COMPANY_BRAND_COLOR, BRAND_FONT_FALLBACK);
+
+//                 setSavedPrimary(COMPANY_BRAND_COLOR);
+//                 setSavedFontFamily(BRAND_FONT_FALLBACK);
+
+//                 setDraftInput(COMPANY_BRAND_COLOR);
+//                 setDraftPrimary(COMPANY_BRAND_COLOR);
+//                 setDraftFontFamily(BRAND_FONT_FALLBACK);
+//             } finally {
+//                 setLoadingTheme(false);
+//             }
+//         };
+
+//         fetchTheme();
+//     }, []);
+
+//     // Ensure selected preview font is loaded
+//     useEffect(() => {
+//         ensureGoogleFontLoaded(draftFontFamily);
+//     }, [draftFontFamily]);
+
+//     // On typing: update input always; update draftPrimary only if valid hex
+//     const handleDraftChange = (e) => {
+//         const nextRaw = e.target.value;
+//         setDraftInput(nextRaw);
+
+//         const normalized = normalizeHex(nextRaw);
+//         if (isValidHex6(normalized)) {
+//             setDraftPrimary(normalized);
+//         }
+//     };
+
+//     // Save draft to backend, then apply globally (color + font)
+//     const handleSaveTheme = async () => {
+//         const normalizedColor = normalizeHex(draftPrimary);
+//         const colorToSave = isValidHex6(normalizedColor) ? normalizedColor : null;
+
+//         const fontToSave =
+//             typeof draftFontFamily === "string" && draftFontFamily.trim() !== ""
+//                 ? draftFontFamily.trim()
+//                 : null;
+
+//         const org_id = getOrgIdFromAuth();
+//         if (!org_id) {
+//             console.error("No organization ID found");
+//             return;
+//         }
+
+//         // If somehow both are null, do nothing
+//         if (!colorToSave && !fontToSave) return;
+
+//         setSaving(true);
+//         try {
+//             await axios.post(`${baseURL}/saveColorTheme`, {
+//                 org_id: org_id,
+//                 colors: colorToSave, // may be null (backend will ignore)
+//                 brand_font_family: fontToSave, // may be null (backend will ignore)
+//             });
+
+//             const nextPrimary = colorToSave || savedPrimary;
+//             const nextFont = fontToSave || savedFontFamily;
+
+//             // update saved state
+//             if (colorToSave) setSavedPrimary(colorToSave);
+//             if (fontToSave) setSavedFontFamily(fontToSave);
+
+//             // apply globally
+//             applyBrandingToDocument(nextPrimary, nextFont);
+//         } catch (err) {
+//             console.error("Failed to save branding:", err);
+//         } finally {
+//             setSaving(false);
+//         }
+//     };
+
+//     return (
+//         <div
+//             className="h-full min-h-0 w-full bg-slate-50 flex flex-col overflow-y-auto"
+//             // ✅ Only colors affect Branding screen wrapper (NOT font)
+//             style={draftVars}
+//         >
+//             {/* Content row (wraps to avoid horizontal scrollbar) */}
+//             <div className="flex flex-row flex-wrap w-full min-w-0">
+//                 {/* LEFT SIDE (30% always) */}
+//                 <section className="w-[30%] min-w-[320px] border-r bg-white">
+//                     <div className="h-full flex flex-col bg-white">
+//                         <div className="flex flex-col h-full">
+//                             {/* Header */}
+//                             <div className="sticky top-0 z-20 bg-white border-b border-gray-200">
+//                                 <div className="px-4 py-3">
+//                                     <div className="flex items-center justify-between gap-3">
+//                                         <div className="flex items-center space-x-3 min-w-0">
+//                                             <div
+//                                                 className="w-10 h-10 rounded-md flex items-center justify-center shadow-lg shrink-0"
+//                                                 style={{
+//                                                     backgroundColor: "var(--brand-button-primary-bg)",
+//                                                 }}
+//                                             >
+//                                                 <TbPalette className="w-5 h-5 text-white" />
+//                                             </div>
+
+//                                             <div className="min-w-0">
+//                                                 <h1 className="text-lg 2xl:text-xl font-semibold text-gray-900">
+//                                                     Branding
+//                                                 </h1>
+//                                                 <p className="mt-1 text-xs 2xl:text-sm text-gray-500">
+//                                                     Customize your app&apos;s look and feel.
+//                                                 </p>
+//                                             </div>
+//                                         </div>
+
+//                                         <div className="text-xs font-medium text-slate-500 whitespace-nowrap">
+//                                             Page {page} / 2
+//                                         </div>
+//                                     </div>
+//                                 </div>
+//                             </div>
+
+//                             {/* Body */}
+//                             <div className="flex-1 overflow-y-auto px-4 py-4 bg-slate-50">
+//                                 {/* PAGE 1 */}
+//                                 {isPage1 && (
+//                                     <div className="space-y-4">
+//                                         <SectionCard
+//                                             icon={TbPalette}
+//                                             title="Palette Visualizer"
+//                                             subtitle="Preview your core brand palette and interaction states."
+//                                         >
+//                                             <div className="mb-6">
+//                                                 <label className="block text-sm font-medium text-slate-700 mb-2">
+//                                                     Enter Company&apos;s Primary Color
+//                                                 </label>
+//                                                 <div className="flex gap-3">
+//                                                     <input
+//                                                         type="text"
+//                                                         value={draftInput}
+//                                                         onChange={handleDraftChange}
+//                                                         placeholder="#3b82f6"
+//                                                         className="flex-1 px-3 py-2 rounded-md border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+//                                                     />
+//                                                 </div>
+
+//                                                 {!isValidHex6(normalizeHex(draftInput)) ? (
+//                                                     <p className="mt-2 text-xs text-slate-500">
+//                                                         Enter a valid hex color like{" "}
+//                                                         <span className="font-mono">#15803d</span>
+//                                                     </p>
+//                                                 ) : null}
+//                                             </div>
+
+//                                             <div style={draftVars}>
+//                                                 <div className="grid grid-cols-2 gap-3">
+//                                                     <div className="rounded-lg border p-3">
+//                                                         <div className="text-xs text-slate-500 mb-2">
+//                                                             Primary
+//                                                         </div>
+//                                                         <div
+//                                                             className="h-10 rounded-md"
+//                                                             style={{
+//                                                                 backgroundColor:
+//                                                                     "var(--brand-button-primary-bg)",
+//                                                             }}
+//                                                         />
+//                                                     </div>
+
+//                                                     <div className="rounded-lg border p-3">
+//                                                         <div className="text-xs text-slate-500 mb-2">
+//                                                             Hover
+//                                                         </div>
+//                                                         <div
+//                                                             className="h-10 rounded-md"
+//                                                             style={{
+//                                                                 backgroundColor:
+//                                                                     "var(--brand-button-bg-hover-one)",
+//                                                             }}
+//                                                         />
+//                                                     </div>
+
+//                                                     <div className="rounded-lg border p-3 col-span-2">
+//                                                         <div className="text-xs text-slate-500 mb-2">
+//                                                             Buttons
+//                                                         </div>
+//                                                         <div className="flex flex-wrap gap-2">
+//                                                             <button
+//                                                                 type="button"
+//                                                                 className="px-3 py-2 rounded-md text-sm font-medium text-white"
+//                                                                 style={{
+//                                                                     backgroundColor:
+//                                                                         "var(--brand-button-primary-bg)",
+//                                                                 }}
+//                                                             >
+//                                                                 Primary
+//                                                             </button>
+
+//                                                             <button
+//                                                                 type="button"
+//                                                                 className="px-3 py-2 rounded-md text-sm font-medium border bg-white
+//                                 hover:bg-[var(--brand-button-bg-hover-one)]
+//                                 hover:text-[var(--brand-button-text-hover-one)]"
+//                                                             >
+//                                                                 Secondary
+//                                                             </button>
+//                                                         </div>
+//                                                     </div>
+//                                                 </div>
+//                                             </div>
+//                                         </SectionCard>
+
+//                                         <SectionCard
+//                                             icon={TbPhoto}
+//                                             title="Company Logo"
+//                                             subtitle="Upload and preview how your logo looks across the app."
+//                                         >
+//                                             <div className="rounded-lg border bg-white p-4 flex items-center justify-between gap-3">
+//                                                 <div className="min-w-0">
+//                                                     <div className="text-sm font-medium text-slate-900">
+//                                                         Logo preview
+//                                                     </div>
+//                                                 </div>
+//                                                 <div className="shrink-0">
+//                                                     <div className="w-14 h-14 rounded-lg border bg-slate-50 flex items-center justify-center">
+//                                                         <span className="text-xs text-slate-400">LOGO</span>
+//                                                     </div>
+//                                                 </div>
+//                                             </div>
+//                                         </SectionCard>
+
+//                                         <SectionCard
+//                                             icon={TbTypography}
+//                                             title="Typography"
+//                                             subtitle="Choose fonts and verify headings/body readability."
+//                                         >
+//                                             <div className="space-y-3">
+//                                                 <div>
+//                                                     <label className="block text-sm font-medium text-slate-700 mb-2">
+//                                                         Font family
+//                                                     </label>
+
+//                                                     <Select
+//                                                         value={selectedFontOption}
+//                                                         options={fontOptions}
+//                                                         isSearchable
+//                                                         menuPlacement="auto"
+//                                                         onChange={(opt) => {
+//                                                             const family = opt?.value || BRAND_FONT_FALLBACK;
+//                                                             setDraftFontFamily(family);
+//                                                             ensureGoogleFontLoaded(family);
+//                                                         }}
+//                                                         styles={{
+//                                                             control: (base, state) => ({
+//                                                                 ...base,
+//                                                                 minHeight: 40,
+//                                                                 borderColor: state.isFocused
+//                                                                     ? "var(--brand-button-primary-bg)"
+//                                                                     : base.borderColor,
+//                                                                 boxShadow: state.isFocused
+//                                                                     ? `0 0 0 2px ${lighten(draftPrimary, 0.75)}`
+//                                                                     : "none",
+//                                                                 "&:hover": {
+//                                                                     borderColor:
+//                                                                         "var(--brand-button-primary-bg)",
+//                                                                 },
+//                                                             }),
+//                                                             option: (base, state) => ({
+//                                                                 ...base,
+//                                                                 fontFamily: buildFontStack(state.data.value),
+//                                                             }),
+//                                                             singleValue: (base, state) => ({
+//                                                                 ...base,
+//                                                                 fontFamily: buildFontStack(state.data.value),
+//                                                             }),
+//                                                             menuPortal: (base) => ({
+//                                                                 ...base,
+//                                                                 zIndex: 9999,
+//                                                             }),
+//                                                         }}
+//                                                         menuPortalTarget={
+//                                                             typeof document !== "undefined"
+//                                                                 ? document.body
+//                                                                 : null
+//                                                         }
+//                                                     />
+
+//                                                     <p className="mt-2 text-xs text-slate-500">
+//                                                         Current selection:{" "}
+//                                                         <span className="font-mono">{draftFontFamily}</span>
+//                                                     </p>
+//                                                 </div>
+
+//                                                 {/* ✅ Only these samples change font */}
+//                                                 <div
+//                                                     className="rounded-lg border bg-white p-4"
+//                                                     style={{ "--app-font-family": buildFontStack(draftFontFamily) }}
+//                                                 >
+//                                                     <div className="text-xs text-slate-500 mb-1">
+//                                                         Heading
+//                                                     </div>
+//                                                     <div className="text-xl font-semibold text-slate-900">
+//                                                         The quick brown fox jumps over the lazy dog
+//                                                     </div>
+//                                                 </div>
+
+//                                                 <div
+//                                                     className="rounded-lg border bg-white p-4"
+//                                                     style={{ "--app-font-family": buildFontStack(draftFontFamily) }}
+//                                                 >
+//                                                     <div className="text-xs text-slate-500 mb-1">Body</div>
+//                                                     <div className="text-sm text-slate-700 leading-6">
+//                                                         Lorem ipsum dolor sit amet, consectetur adipiscing
+//                                                         elit. Pellentesque et metus vel nunc aliquet
+//                                                         posuere.
+//                                                     </div>
+//                                                 </div>
+//                                             </div>
+//                                         </SectionCard>
+//                                     </div>
+//                                 )}
+
+//                                 {/* PAGE 2 */}
+//                                 {isPage2 && (
+//                                     <div className="space-y-4">
+//                                         <SectionCard
+//                                             icon={TbChartBar}
+//                                             title="Charts Visualizer"
+//                                             subtitle="Preview chart colors for lines, bars, and highlights."
+//                                         >
+//                                             <div className="grid grid-cols-3 gap-3">
+//                                                 <div className="rounded-lg border p-3">
+//                                                     <div className="text-xs text-slate-500 mb-2">
+//                                                         Series A
+//                                                     </div>
+//                                                     <div
+//                                                         className="h-10 rounded-md"
+//                                                         style={{
+//                                                             backgroundColor: "var(--brand-button-primary-bg)",
+//                                                         }}
+//                                                     />
+//                                                 </div>
+//                                                 <div className="rounded-lg border p-3">
+//                                                     <div className="text-xs text-slate-500 mb-2">
+//                                                         Series B
+//                                                     </div>
+//                                                     <div
+//                                                         className="h-10 rounded-md"
+//                                                         style={{
+//                                                             backgroundColor:
+//                                                                 "var(--brand-button-bg-hover-two)",
+//                                                         }}
+//                                                     />
+//                                                 </div>
+//                                                 <div className="rounded-lg border p-3">
+//                                                     <div className="text-xs text-slate-500 mb-2">
+//                                                         Accent
+//                                                     </div>
+//                                                     <div
+//                                                         className="h-10 rounded-md"
+//                                                         style={{
+//                                                             backgroundColor:
+//                                                                 "var(--brand-button-bg-hover-one)",
+//                                                         }}
+//                                                     />
+//                                                 </div>
+
+
+//                                             </div>
+//                                         </SectionCard>
+
+//                                         <SectionCard
+//                                             icon={TbMapPin}
+//                                             title="Destination"
+//                                             subtitle="Where should branding apply? Choose app surfaces."
+//                                         >
+//                                             <div className="space-y-2">
+//                                                 <label className="flex items-center gap-2 rounded-lg border bg-white p-3">
+//                                                     <input
+//                                                         type="checkbox"
+//                                                         className="accent-[var(--brand-button-primary-bg)]"
+//                                                     />
+//                                                     <span className="text-sm text-slate-700">
+//                                                         Dashboard UI
+//                                                     </span>
+//                                                 </label>
+//                                                 <label className="flex items-center gap-2 rounded-lg border bg-white p-3">
+//                                                     <input
+//                                                         type="checkbox"
+//                                                         className="accent-[var(--brand-button-primary-bg)]"
+//                                                     />
+//                                                     <span className="text-sm text-slate-700">
+//                                                         Embedded apps
+//                                                     </span>
+//                                                 </label>
+//                                                 <label className="flex items-center gap-2 rounded-lg border bg-white p-3">
+//                                                     <input
+//                                                         type="checkbox"
+//                                                         className="accent-[var(--brand-button-primary-bg)]"
+//                                                     />
+//                                                     <span className="text-sm text-slate-700">
+//                                                         Emails / SMTP templates
+//                                                     </span>
+//                                                 </label>
+//                                             </div>
+//                                         </SectionCard>
+//                                     </div>
+//                                 )}
+
+//                                 <div className="h-24" />
+//                             </div>
+//                         </div>
+//                     </div>
+//                 </section>
+
+//                 {/* RIGHT SIDE (70% always) */}
+//                 <section className="w-[70%] min-w-0 bg-white border-l">
+//                     {/* ✅ Preview gets font var + colors */}
+//                     {isPage1 ? (
+//                         <PreviewOne themeVars={previewThemeVars} />
+//                     ) : (
+//                         <PreviewTwo themeVars={previewThemeVars} />
+//                     )}
+//                 </section>
+//             </div>
+
+//             {/* Sticky Footer */}
+//             <footer className="sticky bottom-0 z-20 w-full bg-white border-t border-gray-200">
+//                 <div className="px-4 py-3 flex items-center justify-between">
+//                     <button
+//                         type="button"
+//                         onClick={goPrev}
+//                         disabled={isPage1}
+//                         className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium
+//               ${isPage1
+//                                 ? "border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed"
+//                                 : "border-gray-300 bg-white text-gray-700 hover:bg-[var(--brand-button-bg-hover-one)] hover:text-[var(--brand-button-text-hover-one)]"
+//                             }`}
+//                     >
+//                         <TbChevronLeft className="w-4 h-4" />
+//                         Previous
+//                     </button>
+
+//                     <div className="flex items-center gap-2">
+//                         <button
+//                             type="button"
+//                             onClick={goNext}
+//                             disabled={isPage2}
+//                             className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium
+//                 ${isPage2
+//                                     ? "border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed"
+//                                     : "border-gray-300 bg-white text-gray-700 hover:bg-[var(--brand-button-bg-hover-one)] hover:text-[var(--brand-button-text-hover-one)]"
+//                                 }`}
+//                         >
+//                             Next
+//                             <TbChevronRight className="w-4 h-4" />
+//                         </button>
+
+//                         <button
+//                             type="button"
+//                             onClick={handleSaveTheme}
+//                             disabled={saving}
+//                             className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium text-white
+//                 ${saving ? "opacity-60 cursor-not-allowed" : ""}`}
+//                             style={{ backgroundColor: "var(--brand-button-primary-bg)" }}
+//                         >
+//                             {saving ? "Saving..." : "Save"}
+//                         </button>
+//                     </div>
+//                 </div>
+//             </footer>
+//         </div>
+//     );
+// };
+
+// export default Branding;
+
+
+// Branding.jsx
+import React, { useEffect, useMemo, useState } from "react";
+import PreviewOne from "./PreviewOne";
+import PreviewTwo from "./PreviewTwo";
+import axios from "axios";
 import jwt_decode from "jwt-decode";
-import toast, { Toaster } from 'react-hot-toast';
-import { useTheme } from '../../ThemeContext.jsx';
-// import CompanyLogo from '../../assets/companyLogo.png'
+import { baseURL } from "../../constants";
+import Select from "react-select";
 
-const Branding = ({notfy}) => {
+/* icons (footer + header sections) */
+import {
+    TbChevronLeft,
+    TbChevronRight,
+    TbPalette,
+    TbTypography,
+    TbPhoto,
+    TbChartBar,
+    TbMapPin,
+} from "../../icons/Icons.jsx";
 
-    const { selectedColor, setSelectedColor, previewColor, setPreviewColor } = useTheme();
-    const [activeTab, setActiveTab] = useState('apperance');
-    const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+/* ─────────────────────────────────────────────────────────────
+   BRAND TOKENS
+────────────────────────────────────────────────────────────── */
+export const DEFAULT_BRAND_COLOR = "#4f46e5";
+export const COMPANY_BRAND_COLOR = DEFAULT_BRAND_COLOR;
 
-    const [logo, setLogo] = useState(""); // Holds the logo image URL
-    const [isUploading, setIsUploading] = useState(false); // Indicates if the image is being uploaded
+/* ─────────────────────────────────────────────────────────────
+   DEFAULT CHART COLORS (10)
+────────────────────────────────────────────────────────────── */
+export const DEFAULT_CHART_COLORS = [
+    "#1D4ED8", // Blue
+    "#10B981", // Emerald
+    "#F59E0B", // Amber
+    "#EF4444", // Red
+    "#8B5CF6", // Violet
+    "#06B6D4", // Cyan
+    "#F97316", // Orange
+    "#22C55E", // Green
+    "#E11D48", // Rose
+    "#64748B", // Slate
+];
 
-    const token = localStorage.getItem("auth");
-    const decoded = jwt_decode(token);
-    const orgId = decoded.organisationId;
+/* ─────────────────────────────────────────────────────────────
+   FONT: curated list + loader (no Google API needed)
+────────────────────────────────────────────────────────────── */
+const BRAND_FONT_LINK_ID = "brand-google-font-link";
+const BRAND_FONT_FALLBACK = "Google Sans Flex";
+
+const FONT_FAMILIES = [
+    "Google Sans Flex",
+    "Inter",
+    "Lato",
+    "Merriweather",
+    "Montserrat",
+    "Nunito",
+    "Open Sans",
+    "Poppins",
+    "Raleway",
+    "Roboto",
+    "Source Sans 3",
+].sort((a, b) => a.localeCompare(b));
 
 
-    const handleTabClick = (tabName) => {
-        setActiveTab(tabName);
-        // console.log(tabName);
+const ROLES = { SUPER: 0, ADMIN: 1, USER: 2 };
+
+const getCurrentRole = () => {
+    try {
+        const token = localStorage.getItem("auth");
+        if (!token) return ROLES.USER;
+        const decoded = jwt_decode(token);
+        return typeof decoded?.role === "number" ? decoded.role : ROLES.USER;
+    } catch {
+        return ROLES.USER;
+    }
+};
+
+const ADMIN_LANDING_OPTIONS = [
+    { value: "DEFAULT", label: "Default (Configure)" },
+    { value: "/dashboard/settings/configure/biPlatforms", label: "Configure → BI Platforms" },
+    { value: "/dashboard/settings/configure/databases", label: "Configure → Databases" },
+    { value: "/dashboard/settings/dashboards", label: "Assets → Dashboards" },
+    { value: "/dashboard/settings/datasets", label: "Assets → Datasets" },
+    { value: "/dashboard/settings/manage-users", label: "Manage Users" },
+    { value: "/dashboard/settings/manage-groups", label: "Manage Groups" },
+    { value: "/dashboard/settings/branding", label: "Branding" },
+    { value: "/dashboard/settings/smtp-setup", label: "SMTP Setup" },
+    { value: "/dashboard/about", label: "About" },
+];
+
+
+const buildFontStack = (familyName) =>
+    `"${familyName}", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+
+const toGoogleFontsCss2Href = (family) => {
+    const fam = String(family || "").trim();
+    const q = encodeURIComponent(fam).replace(/%20/g, "+");
+    return `https://fonts.googleapis.com/css2?family=${q}:wght@300;400;500;600;700&display=swap`;
+};
+
+const ensureGoogleFontLoaded = (family) => {
+    if (typeof document === "undefined") return;
+    const fam = String(family || "").trim();
+    if (!fam) return;
+
+    if (fam === BRAND_FONT_FALLBACK) return;
+
+    const href = toGoogleFontsCss2Href(fam);
+    let link = document.getElementById(BRAND_FONT_LINK_ID);
+
+    if (!link) {
+        link = document.createElement("link");
+        link.id = BRAND_FONT_LINK_ID;
+        link.rel = "stylesheet";
+        document.head.appendChild(link);
+    }
+
+    if (link.getAttribute("href") !== href) link.setAttribute("href", href);
+};
+
+/* ─────────────────────────────────────────────────────────────
+   Existing company font loader (kept)
+────────────────────────────────────────────────────────────── */
+export const COMPANY_GOOGLE_FONT_URL =
+    "https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,slnt,wdth,wght,GRAD@6..144,-10..0,25..151,1..1000,0..100&display=swap";
+
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const clamp255 = (v) => Math.max(0, Math.min(255, v));
+
+export const hexToRgb = (hex) => {
+    const clean = String(hex || "").replace("#", "");
+    if (clean.length !== 6) return { r: 0, g: 0, b: 0 };
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return {
+        r: Number.isFinite(r) ? r : 0,
+        g: Number.isFinite(g) ? g : 0,
+        b: Number.isFinite(b) ? b : 0,
     };
+};
 
-    const colorOptions = [
-        { color: 'slate' },
-        { color: 'red' },
-        { color: 'orange' },
-        { color: 'amber' },
-        { color: 'yellow' },
-        { color: 'lime' },
-        { color: 'green' },
-        { color: 'emerald' },
-        { color: 'teal' },
-        { color: 'cyan' },
-        { color: 'sky' },
-        { color: 'blue' }, // Default color
-        { color: 'indigo' },
-        { color: 'violet' },
-        { color: 'purple' },
-        { color: 'fuchsia' },
-        { color: 'pink' },
-        { color: 'rose' },
-        { color: 'diactoGold' },
-        { color: 'universalYellow' }
-    ];
+const rgbToHex = ({ r, g, b }) => {
+    const toHex = (v) => clamp255(v).toString(16).padStart(2, "0");
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+};
 
-    const defaultLimitedColors = [11, 6, 13, 15].map(index => colorOptions[index]);
+export const lighten = (hex, amount) => {
+    const a = clamp01(amount);
+    const { r, g, b } = hexToRgb(hex);
+    return rgbToHex({
+        r: Math.round(r + (255 - r) * a),
+        g: Math.round(g + (255 - g) * a),
+        b: Math.round(b + (255 - b) * a),
+    });
+};
 
-    const [limitedColorOptions, setLimitedColorOptions] = useState(defaultLimitedColors);
+export const darken = (hex, amount) => {
+    const a = clamp01(amount);
+    const { r, g, b } = hexToRgb(hex);
+    return rgbToHex({
+        r: Math.round(r * (1 - a)),
+        g: Math.round(g * (1 - a)),
+        b: Math.round(b * (1 - a)),
+    });
+};
 
+/**
+ * Defaults exports (fallback)
+ */
+export const brand_button_primary_bg = COMPANY_BRAND_COLOR;
+export const brand_button_bg_hover_one = lighten(COMPANY_BRAND_COLOR, 0.75);
+export const brand_button_bg_hover_two = darken(COMPANY_BRAND_COLOR, 0.16);
+export const brand_button_text_hover_one = darken(COMPANY_BRAND_COLOR, 0.2);
 
+const extractGoogleFontFamily = (url) => {
+    try {
+        if (!url) return null;
+        const u = new URL(url);
+        const familyParam = u.searchParams.get("family");
+        if (!familyParam) return null;
+        const familyPart = familyParam.split(":")[0];
+        return decodeURIComponent(familyPart.replace(/\+/g, " ")) || null;
+    } catch {
+        return null;
+    }
+};
 
-    const handleColorChange = (selectedColor) => {
-        const updatedColors = [
-            { color: selectedColor },
-            ...limitedColorOptions.filter(option => option.color !== selectedColor)
-        ].slice(0, 4);
+const fallbackFontName = "Google Sans Flex";
+const parsedFontName =
+    extractGoogleFontFamily(COMPANY_GOOGLE_FONT_URL) || fallbackFontName;
 
-        setLimitedColorOptions(updatedColors);
-        setPreviewColor(selectedColor);
+export const COMPANY_FONT_FAMILY = buildFontStack(parsedFontName);
+
+export const ensureCompanyFontLoaded = () => {
+    if (typeof document === "undefined") return;
+    if (!COMPANY_GOOGLE_FONT_URL) return;
+
+    const existing = document.getElementById("company-google-font-link");
+    if (existing) return;
+
+    const link = document.createElement("link");
+    link.id = "company-google-font-link";
+    link.rel = "stylesheet";
+    link.href = COMPANY_GOOGLE_FONT_URL;
+    document.head.appendChild(link);
+};
+
+/**
+ * Applies globally (colors + font). (Chart colors can be handled later globally if needed)
+ */
+export const applyBrandingToDocument = (
+    primaryHex = DEFAULT_BRAND_COLOR,
+    fontFamilyName = BRAND_FONT_FALLBACK
+) => {
+    if (typeof document === "undefined") return;
+
+    ensureCompanyFontLoaded();
+
+    if (fontFamilyName && fontFamilyName !== BRAND_FONT_FALLBACK) {
+        ensureGoogleFontLoaded(fontFamilyName);
+    }
+
+    const primary = primaryHex || DEFAULT_BRAND_COLOR;
+    const hoverOne = lighten(primary, 0.75);
+    const hoverTwo = darken(primary, 0.16);
+    const textHoverOne = darken(primary, 0.2);
+
+    const root = document.documentElement;
+    root.style.setProperty("--brand-button-primary-bg", primary);
+    root.style.setProperty("--brand-button-bg-hover-one", hoverOne);
+    root.style.setProperty("--brand-button-bg-hover-two", hoverTwo);
+    root.style.setProperty("--brand-button-text-hover-one", textHoverOne);
+
+    const fontStack = buildFontStack(fontFamilyName || BRAND_FONT_FALLBACK);
+    root.style.setProperty("--app-font-family", fontStack);
+    document.body.style.fontFamily = "var(--app-font-family)";
+};
+
+/* ─────────────────────────────────────────────────────────────
+   UI helpers
+────────────────────────────────────────────────────────────── */
+const SectionCard = ({ icon: Icon, title, subtitle, children }) => (
+    <div className="rounded-xl border bg-white shadow-sm">
+        <div className="px-4 py-3 border-b flex items-start gap-3">
+            <div
+                className="w-9 h-9 rounded-md flex items-center justify-center"
+                style={{ backgroundColor: "var(--brand-button-bg-hover-one)" }}
+            >
+                <Icon className="w-5 h-5" style={{ color: "var(--brand-button-primary-bg)" }} />
+            </div>
+            <div className="min-w-0">
+                <div className="text-sm font-semibold text-slate-900">{title}</div>
+                <div className="text-xs text-slate-500 break-words">{subtitle}</div>
+            </div>
+        </div>
+        <div className="p-4">{children}</div>
+    </div>
+);
+
+/* ─────────────────────────────────────────────────────────────
+   Helpers
+────────────────────────────────────────────────────────────── */
+const normalizeHex = (v) => {
+    const raw = String(v || "").trim();
+    if (!raw) return "";
+    const withHash = raw.startsWith("#") ? raw : `#${raw}`;
+    return withHash;
+};
+
+const isValidHex6 = (v) => /^#[0-9a-fA-F]{6}$/.test(String(v || "").trim());
+
+const computeVarsFromPrimary = (primary) => {
+    const p = primary || DEFAULT_BRAND_COLOR;
+    return {
+        "--brand-button-primary-bg": p,
+        "--brand-button-bg-hover-one": lighten(p, 0.75),
+        "--brand-button-bg-hover-two": darken(p, 0.16),
+        "--brand-button-text-hover-one": darken(p, 0.2),
     };
+};
+
+// ✅ chart derivation (Accent slightly darker than before)
+const computeChartColorsFromBase = (baseHex) => {
+    const base = baseHex || DEFAULT_BRAND_COLOR;
+    return {
+        seriesA: base,
+        seriesB: darken(base, 0.16),
+        // Accent was hover-one (lighten 0.75). Now slightly darker => lighten 0.60
+        accent: lighten(base, 0.6),
+    };
+};
+
+const getOrgIdFromAuth = () => {
+    try {
+        const token = localStorage.getItem("auth");
+        if (!token) return null;
+        const decoded = jwt_decode(token);
+        const org_id = decoded?.organisationId ?? null;
+        console.log("Decoded org ID:", org_id);
+        return org_id;
+    } catch (e) {
+        console.error("Failed to decode auth token:", e);
+        return null;
+    }
+};
+
+const Branding = () => {
+    // Saved theme (applied globally only after fetch/save)
+    const [savedPrimary, setSavedPrimary] = useState(DEFAULT_BRAND_COLOR);
+    const [savedFontFamily, setSavedFontFamily] = useState(BRAND_FONT_FALLBACK);
+    const [savedChartColor, setSavedChartColor] = useState("DEFAULT"); // "DEFAULT" | "#RRGGBB"
+
+    // Draft theme (live preview)
+    const [draftInput, setDraftInput] = useState(DEFAULT_BRAND_COLOR);
+    const [draftPrimary, setDraftPrimary] = useState(DEFAULT_BRAND_COLOR);
+    const [draftFontFamily, setDraftFontFamily] = useState(BRAND_FONT_FALLBACK);
+
+    // Charts draft
+    const [useDefaultChartColors, setUseDefaultChartColors] = useState(true);
+    const [draftChartInput, setDraftChartInput] = useState(""); // optional input
+    const [draftChartBase, setDraftChartBase] = useState(""); // normalized valid hex or ""
+
+    const [page, setPage] = useState(1);
+    const isPage1 = page === 1;
+    const isPage2 = page === 2;
+
+    const [orgId, setOrgId] = useState(null);
+    const [loadingTheme, setLoadingTheme] = useState(true);
+    const [saving, setSaving] = useState(false);
+
+    const goPrev = () => setPage(1);
+    const goNext = () => setPage(2);
+
+    const draftVars = useMemo(() => computeVarsFromPrimary(draftPrimary), [draftPrimary]);
+
+    const savedVars = useMemo(
+        () => computeVarsFromPrimary(savedPrimary),
+        [savedPrimary]
+    );
+
+    // ✅ Preview gets colors + font var
+    const previewThemeVars = useMemo(() => {
+        return {
+            ...draftVars,
+            "--app-font-family": buildFontStack(draftFontFamily),
+        };
+    }, [draftVars, draftFontFamily]);
+
+    const role = getCurrentRole();
+    const isAdmin = role === ROLES.ADMIN;
+
+    const [savedNavigation, setSavedNavigation] = useState("DEFAULT");
+    const [draftNavigation, setDraftNavigation] = useState("DEFAULT");
 
 
+    // ✅ chart base selection:
+    // - if user provided valid chart base -> use it
+    // - else fall back to brand primary
+    const effectiveChartBase = useMemo(() => {
+        const normalized = normalizeHex(draftChartBase);
+        if (isValidHex6(normalized)) return normalized;
+        return normalizeHex(draftPrimary);
+    }, [draftChartBase, draftPrimary]);
+
+    const derivedChart = useMemo(() => {
+        return computeChartColorsFromBase(effectiveChartBase);
+    }, [effectiveChartBase]);
+
+    const chartPalette = useMemo(() => {
+        if (useDefaultChartColors) return DEFAULT_CHART_COLORS;
+        return [derivedChart.seriesA, derivedChart.seriesB, derivedChart.accent];
+    }, [useDefaultChartColors, derivedChart]);
+
+    // React Select options
+    const fontOptions = useMemo(() => FONT_FAMILIES.map((f) => ({ value: f, label: f })), []);
+    const selectedFontOption = useMemo(() => {
+        const found = fontOptions.find((o) => o.value === draftFontFamily);
+        return found || { value: BRAND_FONT_FALLBACK, label: BRAND_FONT_FALLBACK };
+    }, [draftFontFamily, fontOptions]);
+
+    // Fetch saved theme from backend (once)
     useEffect(() => {
-        const fetchSavedTheme = async () => {
-            try {
-                const token = localStorage.getItem("auth");
-                const decoded = jwt_decode(token);
-                const org_id = decoded.organisationId;
+        const oid = getOrgIdFromAuth();
+        setOrgId(oid);
 
-                const response = await axios.get(`${baseURL}/getColorTheme/${org_id}`);
-                const savedTheme = response.data.colorTheme;
-                setSelectedColor(savedTheme);
-                setPreviewColor(savedTheme);
-            } catch (error) {
-                // console.log("Error fetching saved theme:", error);
+        const fetchTheme = async () => {
+            try {
+                if (!oid) {
+                    applyBrandingToDocument(COMPANY_BRAND_COLOR, BRAND_FONT_FALLBACK);
+
+                    setSavedPrimary(COMPANY_BRAND_COLOR);
+                    setSavedFontFamily(BRAND_FONT_FALLBACK);
+                    setSavedChartColor("DEFAULT");
+
+                    setDraftInput(COMPANY_BRAND_COLOR);
+                    setDraftPrimary(COMPANY_BRAND_COLOR);
+                    setDraftFontFamily(BRAND_FONT_FALLBACK);
+
+                    setUseDefaultChartColors(true);
+                    setDraftChartInput("");
+                    setDraftChartBase("");
+                    return;
+                }
+
+                const res = await axios.get(`${baseURL}/getColorTheme`, {
+                    params: { org_id: oid },
+                });
+
+                const fromDb = normalizeHex(res?.data?.colorTheme || "");
+                const primary = isValidHex6(fromDb) ? fromDb : COMPANY_BRAND_COLOR;
+
+                const fontFromDbRaw = res?.data?.brandFontFamily;
+                const fontFromDb =
+                    typeof fontFromDbRaw === "string" && fontFromDbRaw.trim() !== ""
+                        ? fontFromDbRaw.trim()
+                        : BRAND_FONT_FALLBACK;
+
+                const chartFromDbRaw = res?.data?.brandChartColor;
+                const chartFromDb =
+                    typeof chartFromDbRaw === "string" && chartFromDbRaw.trim() !== ""
+                        ? chartFromDbRaw.trim()
+                        : "DEFAULT";
+
+                const navFromDbRaw = res?.data?.brandNavigation;
+                const navFromDb =
+                    typeof navFromDbRaw === "string" && navFromDbRaw.trim() !== ""
+                        ? navFromDbRaw.trim()
+                        : "DEFAULT";
+
+                setSavedNavigation(navFromDb);
+                setDraftNavigation(navFromDb);
+
+
+                // apply globally (saved theme)
+                setSavedPrimary(primary);
+                setSavedFontFamily(fontFromDb);
+                setSavedChartColor(chartFromDb);
+
+                applyBrandingToDocument(primary, fontFromDb);
+
+                // draft starts as saved
+                setDraftInput(primary);
+                setDraftPrimary(primary);
+                setDraftFontFamily(fontFromDb);
+
+                // charts draft from db
+                if (chartFromDb === "DEFAULT") {
+                    setUseDefaultChartColors(true);
+                    setDraftChartInput("");
+                    setDraftChartBase("");
+                } else {
+                    const normalizedChart = normalizeHex(chartFromDb);
+                    if (isValidHex6(normalizedChart)) {
+                        setUseDefaultChartColors(false);
+                        setDraftChartInput(normalizedChart);
+                        setDraftChartBase(normalizedChart);
+                    } else {
+                        setUseDefaultChartColors(true);
+                        setDraftChartInput("");
+                        setDraftChartBase("");
+                    }
+                }
+            } catch (err) {
+                applyBrandingToDocument(COMPANY_BRAND_COLOR, BRAND_FONT_FALLBACK);
+
+                setSavedPrimary(COMPANY_BRAND_COLOR);
+                setSavedFontFamily(BRAND_FONT_FALLBACK);
+                setSavedChartColor("DEFAULT");
+
+                setDraftInput(COMPANY_BRAND_COLOR);
+                setDraftPrimary(COMPANY_BRAND_COLOR);
+                setDraftFontFamily(BRAND_FONT_FALLBACK);
+
+                setUseDefaultChartColors(true);
+                setDraftChartInput("");
+                setDraftChartBase("");
+            } finally {
+                setLoadingTheme(false);
             }
         };
 
-        fetchSavedTheme();
+        fetchTheme();
     }, []);
 
+    // Ensure selected preview font is loaded
+    useEffect(() => {
+        ensureGoogleFontLoaded(draftFontFamily);
+    }, [draftFontFamily]);
 
+    const handleDraftChange = (e) => {
+        const nextRaw = e.target.value;
+        setDraftInput(nextRaw);
 
-    const handleLogoUpload = async (event) => {
-        const file = event.target.files[0];
-        if (!file) {
-            toast.error("No file selected");
+        const normalized = normalizeHex(nextRaw);
+        if (isValidHex6(normalized)) setDraftPrimary(normalized);
+    };
+
+    // ✅ Charts input change
+    const handleChartDraftChange = (e) => {
+        const nextRaw = e.target.value;
+        setDraftChartInput(nextRaw);
+
+        const normalized = normalizeHex(nextRaw);
+        if (isValidHex6(normalized)) {
+            setDraftChartBase(normalized);
+        } else {
+            setDraftChartBase(""); // invalid => fallback to brand primary
+        }
+    };
+
+    // Save draft to backend, then apply globally (color + font + chart)
+    const handleSaveTheme = async () => {
+        const normalizedColor = normalizeHex(draftPrimary);
+        const colorToSave = isValidHex6(normalizedColor) ? normalizedColor : null;
+
+        const fontToSave =
+            typeof draftFontFamily === "string" && draftFontFamily.trim() !== ""
+                ? draftFontFamily.trim()
+                : null;
+
+        const navToSave =
+            isAdmin && typeof draftNavigation === "string" && draftNavigation.trim() !== ""
+                ? draftNavigation.trim()
+                : null;
+
+        // chart: either DEFAULT or valid hex
+        let chartToSave = null;
+        if (useDefaultChartColors) {
+            chartToSave = "DEFAULT";
+        } else {
+            const normalizedChart = normalizeHex(draftChartBase);
+            chartToSave = isValidHex6(normalizedChart) ? normalizedChart : null;
+        }
+
+        const org_id = getOrgIdFromAuth();
+        if (!org_id) {
+            console.error("No organization ID found");
             return;
         }
 
-        setIsUploading(true);
-        const formData = new FormData();
-        formData.append("image", file);
+        // If all null (should not happen), do nothing
+        if (!colorToSave && !fontToSave && !chartToSave) return;
 
+        setSaving(true);
         try {
-            const response = await axios.post(`${baseURL}/uploadOrgIcon/${orgId}`, formData);
-            toast.success("Logo uploaded successfully!");
-            window.location.reload(); // Refresh the page to reflect the changes
-        } catch (error) {
-            toast.error("Error uploading logo. Please try again.");
-            console.error("Error uploading logo:", error);
-        } finally {
-            setIsUploading(false);
-        }
-    };
-
-
-
-    const fetchLogo = async () => {
-        try {
-            const response = await axios.get(`${baseURL}/retrieveOrgIcon/${orgId}`);
-            setLogo(response.data.dataUrl);
-        } catch (error) {
-            console.error("Error retrieving logo:", error);
-            toast.error("Error retrieving logo. Please try again.");
-        }
-    };
-
-    useEffect(() => {
-        fetchLogo();
-    }, []);
-
-    const saveAndApply = async () => {
-        try {
-            const token = localStorage.getItem("auth");
-            const decoded = jwt_decode(token);
-            const org_id = decoded.organisationId;
-
-            const themeData = {
+            await axios.post(`${baseURL}/saveColorTheme`, {
                 org_id: org_id,
-                colors: previewColor,
-            };
+                colors: colorToSave,
+                brand_font_family: fontToSave,
+                brand_chart_color: chartToSave, // "DEFAULT" or "#RRGGBB"
+                brand_navigation: navToSave,
+            });
 
-            await axios.post(`${baseURL}/saveColorTheme`, themeData);
-            setSelectedColor(previewColor); // Update the selected color after saving
-            toast.success('Theme saved and applied successfully!');
-        } catch (error) {
-            // console.log("Error saving theme:", error);
-            toast.error('Failed to save theme.');
+            // update saved state (only if provided)
+            if (colorToSave) setSavedPrimary(colorToSave);
+            if (fontToSave) setSavedFontFamily(fontToSave);
+            if (chartToSave) setSavedChartColor(chartToSave);
+            if (navToSave) setSavedNavigation(navToSave);
+
+            // apply globally (color + font)
+            const nextPrimary = colorToSave || savedPrimary;
+            const nextFont = fontToSave || savedFontFamily;
+            applyBrandingToDocument(nextPrimary, nextFont);
+        } catch (err) {
+            console.error("Failed to save branding:", err);
+        } finally {
+            setSaving(false);
         }
     };
 
     return (
-        <div className='py-8 px-10'>
-            <label className="px-3 text-2xl text-gray-900 capitalize font-medium">
-                Branding
-            </label>
-
-            <div className="mt-8 flex justify-between items-center border-b border-gray-200">
-                <div className="flex overflow-x-auto overflow-y-hidden whitespace-nowrap">
-                    <button
-                        className={`inline-flex items-center h-10 px-4 py-2 -mb-px text-center ${activeTab === 'apperance'
-                            ? `text-${selectedColor}-600 border-b-2 border-${selectedColor}-500`
-                            : 'text-gray-700 border-b-2 border-transparent'
-                            } bg-transparent sm:px-4 whitespace-nowrap focus:outline-none hover:border-gray-400`}
-                        onClick={() => handleTabClick('apperance')}
-                    >
-                        <PiPaintBucket className="w-4 h-4 mx-1 sm:w-5 sm:h-5" />
-                        <span className="mx-1 text-xs sm:text-sm font-medium">
-                            Appearance
-                        </span>
-                    </button>
-                </div>
-
-                <div className="flex space-x-5">
-                    <button
-                        type="button"
-                        className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-4 py-2 mb-1 text-xs font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
-                        onClick={saveAndApply}
-                    >
-                        <FaRegBookmark className="w-4 h-4 mr-2" />
-                        <span className="text-sm">Save & Apply</span>
-                    </button>
-                </div>
-            </div>
-
-            <div className="bg-white p-6 rounded-lg shadow mt-6 ">
-                <div className="grid grid-cols-3 gap-8 2xl:p-6">
-
-                    {/* Branding Component */}
-                    <div className="col-span-1">
-                        <h2 className="text-md font-semibold mb-4 text-gray-700">Organization Logo</h2>
-
-                        <div className="flex items-center mb-6">
-                            <div className="w-64 h-24 2xl:w-36 2xl:h-20 bg-gray-100 rounded flex items-center justify-center mr-4">
-                                {logo ? (
-                                    <img src={logo} alt="Logo" className="w-auto h-6" />
-                                ) : (
-                                    <img src={CompanyLogo} alt="Logo" className="w-auto h-6" />
-                                )}
-                            </div>
-                            <div className='my-2'>
-                                <label htmlFor="logo-upload" className={`text-${selectedColor}-500 flex items-center gap-2 mb-2 cursor-pointer`}>
-                                    <FiUpload className="w-4 h-4" />
-                                    <span className='text-sm'>{isUploading ? "Uploading..." : "Upload"}</span>
-                                </label>
-                                <input
-                                    id="logo-upload"
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={handleLogoUpload}
-                                    className="hidden"
-                                    disabled={isUploading}
-                                />
-                                <p className="text-xs text-gray-500">
-                                    Upload your company logo to display it on your profile. Ensure the image is clear and properly sized.
-                                </p>
-                            </div>
-                        </div>
-
-                        <h2 className="text-md font-semibold mb-2 text-gray-700">Dashboard theme</h2>
-                        <p className="text-sm text-gray-600 mb-3">Choose preset color or "<span><IoAdd className='inline-block w-4 h-4 mb-1' /></span>" add your brand color</p>
-
-                        {/* <div className="flex space-x-4 mb-6">
-                            {limitedColorOptions.map(({ color }) => (
-                                <button
-                                    key={color}
-                                    className={`w-12 h-12 rounded-full relative overflow-hidden ${previewColor === color ? `ring-2 ring-offset-2 ring-${color}-500` : ''}`}
-                                    onClick={() => handleColorChange(color)}
-                                >
-                                    <div className={`absolute top-0 left-0 right-0 h-1/2 bg-${color}-100`}></div>
-                                    <div className={`absolute bottom-0 left-0 right-0 h-1/2 bg-${color}-500`}></div>
-                                </button>
-                            ))}
-                        </div>
-                        <div className="relative">
-                            <button
-                                className="w-12 h-12 rounded-full bg-white border-2 border-gray-300 flex items-center justify-center text-gray-400 text-xl font-semibold"
-                                onClick={() => setIsPaletteOpen(!isPaletteOpen)}
-                            >
-                                <IoAdd className='w-5 h-5 font-medium' />
-                            </button>
-
-                            {isPaletteOpen && (
-                                <div className="absolute top-full left-0 mt-2 bg-white p-4 rounded-lg shadow-lg z-10">
-                                    <div className="grid grid-cols-4 gap-2">
-                                        {colorOptions.map(({ color }) => (
-                                            <button
-                                                key={color}
-                                                className={`w-12 h-12 rounded-full relative overflow-hidden ${previewColor === color ? `ring-2 ring-offset-2 ring-${color}-500` : ''}`}
-                                                onClick={() => {
-                                                    handleColorChange(color);
-                                                    setIsPaletteOpen(false);
-                                                }}
+        <div className="h-full min-h-0 w-full bg-slate-50 flex flex-col overflow-y-auto" style={savedVars}>
+            <div className="flex flex-row flex-wrap w-full min-w-0">
+                {/* LEFT */}
+                <section className="w-[30%] min-w-[320px] border-r bg-white">
+                    <div className="h-full flex flex-col bg-white">
+                        <div className="flex flex-col h-full">
+                            {/* Header */}
+                            <div className="sticky top-0 z-20 bg-white border-b border-gray-200">
+                                <div className="px-4 py-3">
+                                    <div className="flex items-center justify-between gap-3">
+                                        <div className="flex items-center space-x-3 min-w-0">
+                                            <div
+                                                className="w-10 h-10 rounded-md flex items-center justify-center shadow-lg shrink-0"
+                                                style={{ backgroundColor: "var(--brand-button-primary-bg)" }}
                                             >
-                                                <div className={`absolute top-0 left-0 right-0 h-1/2 bg-${color}-100`}></div>
-                                                <div className={`absolute bottom-0 left-0 right-0 h-1/2 bg-${color}-500`}></div>
-                                            </button>
-                                        ))}
+                                                <TbPalette className="w-5 h-5 text-white" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <h1 className="text-lg 2xl:text-xl font-semibold text-gray-900">Branding</h1>
+                                                <p className="mt-1 text-xs 2xl:text-sm text-gray-500">
+                                                    Customize your app&apos;s look and feel.
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="text-xs font-medium text-slate-500 whitespace-nowrap">
+                                            Page {page} / 2
+                                        </div>
                                     </div>
                                 </div>
-                            )}
-                        </div> */}
+                            </div>
 
+                            {/* Body */}
+                            <div className="flex-1 overflow-y-auto px-4 py-4 bg-slate-50">
+                                {/* PAGE 1 */}
+                                {isPage1 && (
+                                    <div className="space-y-4">
+                                        <SectionCard
+                                            icon={TbPalette}
+                                            title="Palette Visualizer"
+                                            subtitle="Preview your core brand palette and interaction states."
+                                        >
+                                            <div className="mb-6">
+                                                <label className="block text-sm font-medium text-slate-700 mb-2">
+                                                    Enter Company&apos;s Primary Color
+                                                </label>
+                                                <div className="flex gap-3">
+                                                    <input
+                                                        type="text"
+                                                        value={draftInput}
+                                                        onChange={handleDraftChange}
+                                                        placeholder="#3b82f6"
+                                                        className="flex-1 px-3 py-2 rounded-md border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                    />
+                                                </div>
 
-                        <div className="flex space-x-4 mb-6">
-                            {limitedColorOptions.map(({ color }) => (
-                                <button
-                                    key={color}
-                                    className={`2xl:w-12 2xl:h-12 w-10 h-10 rounded-full relative overflow-hidden ${previewColor === color ? `ring-2 ring-offset-2 ring-${color}-500` : ''}`}
-                                    onClick={() => handleColorChange(color)}
-                                >
-                                    <div className={`absolute top-0 left-0 right-0 h-1/2 bg-${color}-100`}></div>
-                                    <div className={`absolute bottom-0 left-0 right-0 h-1/2 bg-${color}-500`}></div>
-                                </button>
-                            ))}
-                            <div className="relative z-20">
-                                <button
-                                    className="2xl:w-12 2xl:h-12 w-10 h-10 rounded-full bg-white border-2 border-gray-300 flex items-center justify-center text-gray-400 text-xl font-semibold"
-                                    onClick={() => setIsPaletteOpen(!isPaletteOpen)}
-                                >
-                                    <IoAdd className='w-5 h-5 font-medium' />
-                                </button>
+                                                {!isValidHex6(normalizeHex(draftInput)) ? (
+                                                    <p className="mt-2 text-xs text-slate-500">
+                                                        Enter a valid hex color like <span className="font-mono">#15803d</span>
+                                                    </p>
+                                                ) : null}
+                                            </div>
 
-                                {isPaletteOpen && (
-                                    <div className="absolute top-full left-0 mt-2 bg-white p-4 rounded-lg shadow-lg z-30 2xl:w-72 w-64">
-                                        <div className="grid grid-cols-4 gap-2">
-                                            {colorOptions.map(({ color }) => (
-                                                <button
-                                                    key={color}
-                                                    className={`2xl:w-14 2xl:h-14 w-12 h-12 rounded-full relative overflow-hidden ${previewColor === color ? `ring-2 ring-offset-2 ring-${color}-500` : ''}`}
-                                                    onClick={() => {
-                                                        handleColorChange(color);
-                                                        setIsPaletteOpen(false);
-                                                    }}
-                                                >
-                                                    <div className={`absolute top-0 left-0 right-0 h-1/2 bg-${color}-100`}></div>
-                                                    <div className={`absolute bottom-0 left-0 right-0 h-1/2 bg-${color}-500`}></div>
-                                                </button>
-                                            ))}
-                                        </div>
+                                            <div style={draftVars}>
+                                                <div className="grid grid-cols-2 gap-3">
+                                                    <div className="rounded-lg border p-3">
+                                                        <div className="text-xs text-slate-500 mb-2">Primary</div>
+                                                        <div className="h-10 rounded-md" style={{ backgroundColor: "var(--brand-button-primary-bg)" }} />
+                                                    </div>
+
+                                                    <div className="rounded-lg border p-3">
+                                                        <div className="text-xs text-slate-500 mb-2">Hover</div>
+                                                        <div className="h-10 rounded-md" style={{ backgroundColor: "var(--brand-button-bg-hover-one)" }} />
+                                                    </div>
+
+                                                    <div className="rounded-lg border p-3 col-span-2">
+                                                        <div className="text-xs text-slate-500 mb-2">Buttons</div>
+                                                        <div className="flex flex-wrap gap-2">
+                                                            <button
+                                                                type="button"
+                                                                className="px-3 py-2 rounded-md text-sm font-medium text-white"
+                                                                style={{ backgroundColor: "var(--brand-button-primary-bg)" }}
+                                                            >
+                                                                Primary
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                className="px-3 py-2 rounded-md text-sm font-medium border bg-white
+                                hover:bg-[var(--brand-button-bg-hover-one)]
+                                hover:text-[var(--brand-button-text-hover-one)]"
+                                                            >
+                                                                Secondary
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </SectionCard>
+
+                                        <SectionCard
+                                            icon={TbPhoto}
+                                            title="Company Logo"
+                                            subtitle="Upload and preview how your logo looks across the app."
+                                        >
+                                            <div className="rounded-lg border bg-white p-4 flex items-center justify-between gap-3">
+                                                <div className="min-w-0">
+                                                    <div className="text-sm font-medium text-slate-900">Logo preview</div>
+                                                </div>
+                                                <div className="shrink-0">
+                                                    <div className="w-14 h-14 rounded-lg border bg-slate-50 flex items-center justify-center">
+                                                        <span className="text-xs text-slate-400">LOGO</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </SectionCard>
+
+                                        <SectionCard
+                                            icon={TbTypography}
+                                            title="Typography"
+                                            subtitle="Choose fonts and verify headings/body readability."
+                                        >
+                                            <div className="space-y-3">
+                                                <div>
+                                                    <label className="block text-sm font-medium text-slate-700 mb-2">Font family</label>
+
+                                                    <Select
+                                                        value={selectedFontOption}
+                                                        options={fontOptions}
+                                                        isSearchable
+                                                        menuPlacement="auto"
+                                                        onChange={(opt) => {
+                                                            const family = opt?.value || BRAND_FONT_FALLBACK;
+                                                            setDraftFontFamily(family);
+                                                            ensureGoogleFontLoaded(family);
+                                                        }}
+                                                        styles={{
+                                                            control: (base, state) => ({
+                                                                ...base,
+                                                                minHeight: 40,
+                                                                borderColor: state.isFocused ? "var(--brand-button-primary-bg)" : base.borderColor,
+                                                                boxShadow: state.isFocused ? `0 0 0 2px ${lighten(draftPrimary, 0.75)}` : "none",
+                                                                "&:hover": { borderColor: "var(--brand-button-primary-bg)" },
+                                                            }),
+                                                            option: (base, state) => ({ ...base, fontFamily: buildFontStack(state.data.value) }),
+                                                            singleValue: (base, state) => ({ ...base, fontFamily: buildFontStack(state.data.value) }),
+                                                            menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+                                                        }}
+                                                        menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+                                                    />
+
+                                                    <p className="mt-2 text-xs text-slate-500">
+                                                        Current selection: <span className="font-mono">{draftFontFamily}</span>
+                                                    </p>
+                                                </div>
+
+                                                {/* Only these samples change font */}
+                                                <div className="rounded-lg border bg-white p-4" style={{ "--app-font-family": buildFontStack(draftFontFamily) }}>
+                                                    <div className="text-xs text-slate-500 mb-1">Heading</div>
+                                                    <div className="text-xl font-semibold text-slate-900">
+                                                        The quick brown fox jumps over the lazy dog
+                                                    </div>
+                                                </div>
+
+                                                <div className="rounded-lg border bg-white p-4" style={{ "--app-font-family": buildFontStack(draftFontFamily) }}>
+                                                    <div className="text-xs text-slate-500 mb-1">Body</div>
+                                                    <div className="text-sm text-slate-700 leading-6">
+                                                        Lorem ipsum dolor sit amet, consectetur adipiscing elit. Pellentesque et metus vel nunc aliquet posuere.
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </SectionCard>
                                     </div>
                                 )}
-                            </div>
-                        </div>
 
-                    </div>
+                                {/* PAGE 2 */}
+                                {isPage2 && (
+                                    <div className="space-y-4">
+                                        <SectionCard
+                                            icon={TbChartBar}
+                                            title="Charts Visualizer"
+                                            subtitle="Choose default palette or generate chart colors from a single hex."
+                                        >
+                                            <div className="space-y-4">
+                                                {/* Checkbox */}
+                                                <label className="flex items-center gap-2 rounded-lg border bg-white p-3">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={useDefaultChartColors}
+                                                        onChange={(e) => setUseDefaultChartColors(e.target.checked)}
+                                                        className="accent-[var(--brand-button-primary-bg)]"
+                                                    />
+                                                    <span className="text-sm text-slate-700">
+                                                        Use default chart colors (10-color palette)
+                                                    </span>
+                                                </label>
 
-                    {/* Preview Component */}
-                    <div className='col-span-2 ml-10 bg-neutral-50 py-3 px-5 rounded-md'>
-                        <h2 className="text-md font-semibold mb-4 text-gray-700">Preview</h2>
-                        <div className="border border-gray-200 ">
-                            <div className="flex overflow-hidden">
-                                <aside className="flex">
-                                    <div className="flex flex-col items-center w-12 2xl:w-16 py-8 bg-white">
-                                        <nav className="flex flex-col items-center flex-1 space-y-8">
-                                            <div className="relative rounded p-2">
-                                                {logo ? (
-                                                    <img className="w-full h-full object-contain" src={logo} alt="Logo" />
+                                                {/* Input for chart base (disabled when default palette) */}
+                                                <div className={`rounded-lg border bg-white p-4 ${useDefaultChartColors ? "opacity-60" : ""}`}>
+                                                    <label className="block text-sm font-medium text-slate-700 mb-2">
+                                                        Chart base color (optional)
+                                                    </label>
+
+                                                    <input
+                                                        type="text"
+                                                        value={draftChartInput}
+                                                        onChange={handleChartDraftChange}
+                                                        placeholder="#3b82f6"
+                                                        disabled={useDefaultChartColors}
+                                                        className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50"
+                                                    />
+
+                                                    {!useDefaultChartColors && draftChartInput && !isValidHex6(normalizeHex(draftChartInput)) ? (
+                                                        <p className="mt-2 text-xs text-slate-500">
+                                                            Enter a valid hex like <span className="font-mono">#22c55e</span> (or leave empty to use brand color)
+                                                        </p>
+                                                    ) : (
+                                                        <p className="mt-2 text-xs text-slate-500">
+                                                            Leaving it empty will use the brand primary color.
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                {/* Display swatches */}
+                                                {useDefaultChartColors ? (
+                                                    <div className="rounded-lg border bg-white p-4">
+                                                        <div className="text-xs text-slate-500 mb-2">Default chart colors</div>
+                                                        <div className="grid grid-cols-5 gap-2">
+                                                            {DEFAULT_CHART_COLORS.map((c) => (
+                                                                <div key={c} className="h-9 rounded-md border" style={{ backgroundColor: c }} title={c} />
+                                                            ))}
+                                                        </div>
+                                                    </div>
                                                 ) : (
-                                                    <img className="w-full h-full object-contain" src={CompanyLogo} alt="Logo" />
+                                                    <div className="grid grid-cols-3 gap-3">
+                                                        <div className="rounded-lg border p-3 bg-white">
+                                                            <div className="text-xs text-slate-500 mb-2">Series A</div>
+                                                            <div className="h-10 rounded-md" style={{ backgroundColor: derivedChart.seriesA }} />
+                                                        </div>
+                                                        <div className="rounded-lg border p-3 bg-white">
+                                                            <div className="text-xs text-slate-500 mb-2">Series B</div>
+                                                            <div className="h-10 rounded-md" style={{ backgroundColor: derivedChart.seriesB }} />
+                                                        </div>
+                                                        <div className="rounded-lg border p-3 bg-white">
+                                                            <div className="text-xs text-slate-500 mb-2">Accent</div>
+                                                            <div className="h-10 rounded-md" style={{ backgroundColor: derivedChart.accent }} />
+                                                        </div>
+                                                    </div>
                                                 )}
                                             </div>
+                                        </SectionCard>
 
-                                            <button
-                                                className={`p-1.5 inline-block transition-colors duration-200 rounded-lg text-gray-900                  
-                                                    `}
-                                            >
-                                                <LuLayoutDashboard className="w-5 h-5 2xl:w-6 2xl:h-6" />
-                                            </button>
-                                            <button
-                                                className={`p-1.5 inline-block transition-colors duration-200 rounded-lg text-gray-900                  
-                                                    `}
-                                            >
-                                                <IoAnalytics className="w-5 h-5 2xl:w-6 2xl:h-6" />
-                                            </button>
-                                            <button
-                                                className={`p-1.5 inline-block transition-colors duration-200 rounded-lg text-white bg-${previewColor}-500                  
-                                                    `}
-                                            >
-                                                <IoSettingsOutline className="w-5 h-5 2xl:w-6 2xl:h-6" />
-                                            </button>
-                                            <button
-                                                className={`p-1.5 inline-block transition-colors duration-200 rounded-lg text-gray-900                  
-                                                    `}
-                                            >
-                                                <IoInformationCircleOutline className="w-5 h-5 2xl:w-6 2xl:h-6" />
-                                            </button>
-                                        </nav>
-                                        {/* Profile image */}
-                                        <div className="flex flex-col items-center mt-4">
-                                            <img
-                                                className="object-cover w-8 h-8 rounded-full"
-                                                src={userIcon}
-                                                alt="avatar"
-                                            />
-                                        </div>
-                                    </div>
-                                    <div className={`px-5 py-8 overflow-y-auto bg-${previewColor}-50 border-l border-r w-52 2xl:w-64 lg:overflow-y-scroll`}>
+                                        <SectionCard
+                                            icon={TbMapPin}
+                                            title="Destination"
+                                            subtitle="Where do you want to land straight after login?"
+                                        >
+                                            {!isAdmin ? (
+                                                <div className="text-sm text-slate-600">
+                                                    This setting is available for <span className="font-semibold">Admin</span> only.
+                                                </div>
+                                            ) : (
+                                                <div className="space-y-3">
+                                                    <label className="block text-sm font-medium text-slate-700">
+                                                        Admin landing page
+                                                    </label>
 
-                                        <div className="flex justify-between items-center px-3 mb-5">
-                                            <label className="text-2xl text-gray-900 capitalize font-medium">
-                                                Settings
-                                            </label>
-                                            <button
+                                                    <Select
+                                                        value={ADMIN_LANDING_OPTIONS.find((o) => o.value === draftNavigation) || ADMIN_LANDING_OPTIONS[0]}
+                                                        options={ADMIN_LANDING_OPTIONS}
+                                                        isSearchable
+                                                        menuPlacement="auto"
+                                                        onChange={(opt) => setDraftNavigation(opt?.value || "DEFAULT")}
+                                                        styles={{
+                                                            control: (base, state) => ({
+                                                                ...base,
+                                                                minHeight: 40,
+                                                                borderColor: state.isFocused
+                                                                    ? "var(--brand-button-primary-bg)"
+                                                                    : base.borderColor,
+                                                                boxShadow: state.isFocused
+                                                                    ? `0 0 0 2px ${lighten(draftPrimary, 0.75)}`
+                                                                    : "none",
+                                                                "&:hover": { borderColor: "var(--brand-button-primary-bg)" },
+                                                            }),
+                                                            menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+                                                        }}
+                                                        menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+                                                    />
 
-                                                className={`rounded-sm p-1 bg-${previewColor}-500 text-white hover:bg-${previewColor}-600 cursor-pointer`}
-                                            >
-                                                <LuChevronsLeft className="w-5 h-5" />
-                                            </button>
-                                        </div>
-
-                                        {/* Search input for settings and dashboard tabs */}
-
-                                        <div className="relative mt-5 mb-5">
-                                            <span className="absolute inset-y-0 left-0 flex items-center pl-3">
-                                                <IoSearchOutline className="w-5 h-5 text-gray-400" />
-                                            </span>
-                                            <input
-                                                type="text"
-                                                className={`w-full py-1.5 pl-10 pr-4 text-gray-700 bg-${previewColor}-100 border rounded-md focus:border-${previewColor}-400 focus:ring-${previewColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
-                                                placeholder="Search"
-                                            />
-                                        </div>
-
-                                        <nav className="mt-5 -mx-3 space-y-3">
-                                            <div className="space-y-3">
-                                                <div className="flex flex-col items-start px-3 py-2 transition-colors duration-300 transform rounded-lg">
-                                                    {/* Icon and label */}
-                                                    <div className="flex flex-col items-left">
-                                                        <div className='flex flex-row gap-1'>
-                                                            <PiPaintBucket className="w-5 h-5 text-gray-700" />
-                                                            <span className="mx-2 text-sm font-medium">Branding</span>
-                                                        </div>
-                                                        {/* Description */}
-                                                        <p className="text-xs transition-colors duration-300 transform text-gray-400 mt-3 leading-5">
-                                                            Customize your app's color scheme, logo, and login page banner for a unified brand identity.
-                                                        </p>
-                                                    </div>
+                                                    <p className="text-xs text-slate-500">
+                                                        Saved: <span className="font-mono">{savedNavigation}</span>
+                                                    </p>
                                                 </div>
-                                                <div className="flex flex-col items-start px-3 py-2 transition-colors duration-300 transform rounded-lg">
-                                                    {/* Icon and label */}
-                                                    <div className="flex flex-col items-left">
-                                                        <div className='flex flex-row gap-1'>
-                                                            <PiWrench className="w-5 h-5 text-gray-700" />
-                                                            <span className="mx-2 text-sm font-medium">Configure</span>
-                                                        </div>
-                                                        {/* Description */}
-                                                        <p className="text-xs transition-colors duration-300 transform text-gray-400 mt-3 leading-5">
-                                                            Adjust app settings and credentials for importing assets, tailoring functionality to your needs.
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <div className="flex flex-col items-start px-3 py-2 transition-colors duration-300 transform rounded-lg">
-                                                    {/* Icon and label */}
-                                                    <div className="flex flex-col items-left">
-                                                        <div className='flex flex-row gap-1'>
-                                                            <LuUser className="w-5 h-5 text-gray-700" />
-                                                            <span className="mx-2 text-sm font-medium">Manage Users</span>
-                                                        </div>
-                                                        {/* Description */}
-                                                        <p className="text-xs transition-colors duration-300 transform text-gray-400 mt-3 leading-5">
-                                                            Add, edit, or remove users and control their access permissions.
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <div className="flex flex-col items-start px-3 py-2 transition-colors duration-300 transform rounded-lg ">
-                                                    {/* Icon and label */}
-                                                    <div className="flex flex-col items-left">
-                                                        <div className='flex flex-row gap-1'>
-                                                            <HiOutlineUsers className="w-5 h-5 text-gray-700" />
-                                                            <span className="mx-2 text-sm font-medium">Manage Groups</span>
-                                                        </div>
-                                                        {/* Description */}
-                                                        <p className="text-xs transition-colors duration-300 transform text-gray-400 mt-3 leading-5">
-                                                            Organize users into groups and manage group-level permissions.
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <div className={`flex flex-col items-start px-3 py-2 transition-colors duration-300 transform rounded-lg bg-${previewColor}-500 text-white`}>
-                                                    {/* Icon and label */}
-                                                    <div className="flex flex-col items-left">
-                                                        <div className='flex flex-row gap-1'>
-                                                            <MdOutlineDashboardCustomize className="w-5 h-5 text-white" />
-                                                            <span className="mx-2 text-sm font-medium">Add Asset</span>
-                                                        </div>
-                                                        {/* Description */}
-                                                        <p className="text-xs transition-colors duration-300 transform text-white mt-3 leading-5">
-                                                            Add and manage assets like Dashboards and Tables.
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <div className="flex flex-col items-start px-3 py-2 transition-colors duration-300 transform rounded-lg ">
-                                                    {/* Icon and label */}
-                                                    <div className="flex flex-col items-left">
-                                                        <div className='flex flex-row gap-1'>
-                                                            <MdOutlineAttachEmail className="w-5 h-5 text-gray-700" />
-                                                            <span className="mx-2 text-sm font-medium">SMTP</span>
-                                                        </div>
-                                                        {/* Description */}
-                                                        <p className="text-xs transition-colors duration-300 transform text-gray-400 mt-3 leading-5">
-                                                            Configure email server settings for sending notifications and alerts.
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </nav>
+                                            )}
+                                        </SectionCard>
 
                                     </div>
-                                </aside>
+                                )}
 
-                                <main className="flex-1 overflow-y-auto">
-                                    <div className='p-4 pt-5'>
-                                        <label className="px-3 text-2xl text-gray-900 capitalize font-medium">
-                                            Dashboards
-                                        </label>
-
-                                        <div className="mt-3 flex justify-between items-center border-b border-gray-200 pb-3">
-                                            <div className="relative flex-grow mr-2 max-w-[40%]">
-                                                <span className="absolute inset-y-0 left-0 flex items-center pl-2 sm:pl-3">
-                                                    <IoSearchOutline className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400" />
-                                                </span>
-                                                <input
-                                                    type="text"
-                                                    className="w-full py-1 sm:py-1.5 pl-8 sm:pl-10 pr-2 sm:pr-4 text-xs sm:text-sm text-gray-700 bg-gray-50 border rounded outline-none"
-                                                    placeholder="Search Dashboard"
-                                                    disabled
-                                                />
-                                            </div>
-                                            <div className="flex-shrink-0">
-                                                <button
-                                                    type="button"
-                                                    className={`inline-flex justify-center items-center rounded bg-${previewColor}-500 px-2 py-1 2xl:px-4 2xl:py-2 mb-1 text-xs font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${previewColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${previewColor}-600`}
-                                                >
-                                                    <IoAdd className="w-4 h-4 2xl:w-4 2xl:h-4 2xl:mr-2" />
-                                                    <span className="text-xs 2xl:text-sm">Add Dashboard</span>
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <div className="py-4 px-2 flex flex-col gap-5">
-                                            <div className="">
-                                                <div className="bg-white shadow-md rounded-lg px-5 pt-5 pb-4">
-                                                    <div className="flex justify-between items-center mb-3">
-                                                        <img
-                                                            src={powerbiLogo}
-                                                            alt="Dashboard Name"
-                                                            className="w-8 h-8"
-                                                        />
-                                                        <input
-                                                            type="checkbox"
-                                                            className={`form-checkbox h-4 w-4 text-gray-600`}
-                                                            disabled
-                                                        />
-                                                    </div>
-                                                    <h3 className="text-sm 2xl:text-md font-semibold text-gray-600 truncate">Dashboard Name</h3>
-                                                    <p className="text-xs 2xl:text-sm text-slate-400 mt-2">Owned by Jane Gray</p>
-                                                    <div className="flex items-center text-slate-400 mt-2 text-xs 2xl:text-md gap-1">
-                                                        <FaUsers className="w-4 h-4 mr-1" />
-                                                        <span>10 users</span>
-                                                    </div>
-                                                    <div className="flex items-center text-slate-400 mt-2 text-xs 2xl:text-md gap-1">
-                                                        <FaRegCalendarAlt className="w-4 h-4 mr-1" />
-                                                        <span>2023-08-20</span>
-                                                    </div>
-                                                    <div className="flex justify-end items-center mt-4 gap-4 border-t">
-                                                        <div className="flex items-center mt-3 gap-4">
-                                                            <IoShareSocialOutline
-                                                                className="w-4 h-4 text-gray-600 hover:text-gray-900 font-medium cursor-pointer"
-                                                            />
-                                                            <BiEditAlt
-                                                                className="w-4 h-4 text-gray-600 hover:text-gray-900 font-medium cursor-pointer"
-                                                            />
-                                                            <div className={`flex items-center text-blue-500 hover:text-blue-600 cursor-pointer`}>
-                                                                <IoEyeOutline className="w-4 h-4 mr-1" />
-                                                                <span className="text-sm">View</span>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div className="">
-                                                <div className="bg-white shadow-md rounded-lg px-5 pt-5 pb-4">
-                                                    <div className="flex justify-between items-center mb-3">
-                                                        <img
-                                                            src={domoLogo}
-                                                            alt="Dashboard Name"
-                                                            className="w-8 h-8"
-                                                        />
-                                                        <input
-                                                            type="checkbox"
-                                                            className={`form-checkbox h-4 w-4 text-gray-600`}
-                                                            disabled
-                                                        />
-                                                    </div>
-                                                    <h3 className="text-sm 2xl:text-md font-semibold text-gray-600 truncate">Dashboard Name</h3>
-                                                    <p className="text-xs 2xl:text-sm text-slate-400 mt-2">Owned by John Doe</p>
-                                                    <div className="flex items-center text-slate-400 mt-2 text-xs 2xl:text-md gap-1">
-                                                        <FaUsers className="w-4 h-4 mr-1" />
-                                                        <span>5 users</span>
-                                                    </div>
-                                                    <div className="flex items-center text-slate-400 mt-2 text-xs 2xl:text-md gap-1">
-                                                        <FaRegCalendarAlt className="w-4 h-4 mr-1" />
-                                                        <span>2023-08-20</span>
-                                                    </div>
-                                                    <div className="flex justify-end items-center mt-4 gap-4 border-t">
-                                                        <div className="flex items-center mt-3 gap-4">
-                                                            <IoShareSocialOutline
-                                                                className="w-4 h-4 text-gray-600 hover:text-gray-900 font-medium cursor-pointer"
-                                                            />
-                                                            <BiEditAlt
-                                                                className="w-4 h-4 text-gray-600 hover:text-gray-900 font-medium cursor-pointer"
-                                                            />
-                                                            <div className={`flex items-center text-blue-500 hover:text-blue-600 cursor-pointer`}>
-                                                                <IoEyeOutline className="w-4 h-4 mr-1" />
-                                                                <span className="text-sm">View</span>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </main>
+                                <div className="h-24" />
                             </div>
                         </div>
                     </div>
-                </div>
+                </section>
+
+                {/* RIGHT */}
+                <section className="w-[70%] min-w-0 bg-white border-l">
+                    {isPage1 ? (
+                        <PreviewOne themeVars={previewThemeVars} />
+                    ) : (
+                        <PreviewTwo themeVars={previewThemeVars} chartPalette={chartPalette} />
+                    )}
+                </section>
             </div>
+
+            {/* Footer */}
+            <footer className="sticky bottom-0 z-20 w-full bg-white border-t border-gray-200">
+                <div className="px-4 py-3 flex items-center justify-end">
+
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={goPrev}
+                            disabled={isPage1}
+                            className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium
+              ${isPage1
+                                    ? "border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed"
+                                    : "border-gray-300 bg-white text-gray-700 hover:bg-[var(--brand-button-bg-hover-one)] hover:text-[var(--brand-button-text-hover-one)]"
+                                }`}
+                        >
+                            <TbChevronLeft className="w-4 h-4" />
+                            Previous
+                        </button>
+                        <button
+                            type="button"
+                            onClick={goNext}
+                            disabled={isPage2}
+                            className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium
+                ${isPage2
+                                    ? "border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed"
+                                    : "border-gray-300 bg-white text-gray-700 hover:bg-[var(--brand-button-bg-hover-one)] hover:text-[var(--brand-button-text-hover-one)]"
+                                }`}
+                        >
+                            Next
+                            <TbChevronRight className="w-4 h-4" />
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleSaveTheme}
+                            disabled={saving}
+                            className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium text-white ${saving ? "opacity-60 cursor-not-allowed" : ""
+                                }`}
+                            style={{ backgroundColor: "var(--brand-button-primary-bg)" }}
+                        >
+                            {saving ? "Saving..." : "Save"}
+                        </button>
+                    </div>
+                </div>
+            </footer>
         </div>
     );
 };
 
 export default Branding;
+
+
+
+
+/*
+========================================================================
+HOW THIS BRANDING SYSTEM WORKS (READ ME)
+========================================================================
+
+PART A – COLOR SYSTEM
+=====================
+
+1. Start from ONE base color
+----------------------------
+First thing we do:
+
+    const COMPANY_BRAND_COLOR = "#2563EB"; // like Tailwind blue-600
+
+This is the single source of truth for the brand button color.
+
+Everything else (hover, darker, text hover) is derived from this color.
+That means if you ever change this hex, the whole theme adjusts automatically.
+
+2. Why we need hex ↔ RGB conversion
+-----------------------------------
+Browsers like hex colors:
+
+    "#2563EB"
+
+But doing math directly on hex is awkward.
+It’s much easier to manipulate colors when they’re in RGB:
+
+    R = red (0–255)
+    G = green (0–255)
+    B = blue (0–255)
+
+So we need:
+
+    - hexToRgb – convert "#2563EB" → { r: 37, g: 99, b: 235 }
+    - rgbToHex – convert { r, g, b } → "#RRGGBB"
+
+3. hexToRgb – breaking down the hex
+-----------------------------------
+    const hexToRgb = (hex) => {
+        const clean = hex.replace("#", "");
+        if (clean.length !== 6) {
+            throw new Error(`hexToRgb expected 6-digit hex, got "${hex}"`);
+        }
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        return { r, g, b };
+    };
+
+What it does:
+
+    "#2563EB" → "2563EB"
+
+Split into:
+
+    "25" → red
+    "63" → green
+    "EB" → blue
+
+parseInt("25", 16) treats "25" as hexadecimal and converts it to decimal:
+
+    "25" (hex) = 2×16 + 5  = 37 → r
+    "63" (hex) = 6×16 + 3  = 99 → g
+    "EB" (hex) = 14×16 + 11 = 235 → b
+
+So "#2563EB" becomes:
+
+    { r: 37, g: 99, b: 235 }
+
+4. rgbToHex – going back to hex
+-------------------------------
+    const clamp = (v) => Math.max(0, Math.min(255, v));
+
+    const rgbToHex = ({ r, g, b }) => {
+        const toHex = (v) => clamp(v).toString(16).padStart(2, "0");
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+    };
+
+What it does:
+
+    - clamp(v) ensures we never go below 0 or above 255 (valid RGB range).
+    - v.toString(16) converts a decimal number to hex.
+        e.g. 37 → "25"
+    - .padStart(2, "0") ensures each channel has exactly 2 digits ("0A", "F0", etc.).
+
+Then we build the string: "#"+RR+GG+BB.
+
+So { r: 37, g: 99, b: 235 } becomes:
+
+    "#2563EB"
+
+5. Lighten: moving color towards white
+--------------------------------------
+Conceptually, “lightening” a color means moving it closer to white (rgb(255, 255, 255)).
+
+    const lighten = (hex, amount) => {
+        const { r, g, b } = hexToRgb(hex);
+        return rgbToHex({
+            r: Math.round(r + (255 - r) * amount),
+            g: Math.round(g + (255 - g) * amount),
+            b: Math.round(b + (255 - b) * amount),
+        });
+    };
+
+- amount is a value between 0 and 1:
+        0 → no change (original color)
+        1 → full white
+
+For each channel:
+
+    newValue = oldValue + (255 - oldValue) * amount
+
+Example for r = 37, amount = 0.75:
+
+    newR = 37 + (255 - 37) * 0.75
+        = 37 + 218 * 0.75
+        = 37 + 163.5
+        ≈ 200
+
+We do similar math for g and b, convert back to hex → lighter blue.
+
+This is how we create:
+
+    export const brand_button_bg_hover_one = lighten(COMPANY_BRAND_COLOR, 0.75);
+
+It becomes a very light tint of your main blue, perfect for hover backgrounds.
+
+6. Darken: moving color towards black
+-------------------------------------
+Darkening is the opposite: move towards black (rgb(0, 0, 0)).
+
+    const darken = (hex, amount) => {
+        const { r, g, b } = hexToRgb(hex);
+        return rgbToHex({
+            r: Math.round(r * (1 - amount)),
+            g: Math.round(g * (1 - amount)),
+            b: Math.round(b * (1 - amount)),
+        });
+    };
+
+- amount is between 0 and 1:
+        0 → same color
+        1 → black (0, 0, 0)
+
+For each channel:
+
+    newValue = oldValue * (1 - amount)
+
+So:
+
+    export const brand_button_bg_hover_two = darken(COMPANY_BRAND_COLOR, 0.16);
+
+This is like going from blue-600 → blue-700 (slightly darker).
+
+And:
+
+    export const brand_button_text_hover_one = darken(COMPANY_BRAND_COLOR, 0.20);
+
+Slightly darker text = better contrast over a light blue hover background.
+
+7. Big picture: what you actually get
+-------------------------------------
+From a single base:
+
+    const COMPANY_BRAND_COLOR = "#2563EB";
+
+You get:
+
+    - brand_button_primary_bg
+        Main button/sidebar active background.
+
+    - brand_button_bg_hover_one
+        Lighter tint used as hover background.
+
+    - brand_button_bg_hover_two
+        Darker shade for pressed / strong hover state.
+
+    - brand_button_text_hover_one
+        Slightly darker text color to sit on top of light blue backgrounds.
+
+If you change only this line:
+
+    const COMPANY_BRAND_COLOR = "#F97316"; // a nice orange
+
+The entire sidebar / button theme (active + hover) shifts to orange automatically,
+because all the hover shades are derived from that one base value.
+
+PART B – FONT BRANDING SYSTEM
+=============================
+
+8. Goal: change app font by editing ONE place
+---------------------------------------------
+We want a non-technical “branding user” to be able to:
+
+    - Pick a font from Google Fonts
+    - Copy the CSS link URL
+    - Paste that URL in this file
+    - Have the whole app use that font (without editing index.html)
+
+No UI, no backend, just manual configuration for the prototype.
+
+9. COMPANY_GOOGLE_FONT_URL – where the user pastes
+--------------------------------------------------
+At the top of this file:
+
+    export const COMPANY_GOOGLE_FONT_URL =
+        "https://fonts.googleapis.com/css2?family=Google+Sans+Flex:...";
+
+The user replaces that string with ANY valid Google Fonts v2 URL,
+for example:
+
+    "https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap"
+
+10. How we extract the font name
+-------------------------------
+We use the browser's URL API:
+
+    const urlObj = new URL(COMPANY_GOOGLE_FONT_URL);
+    const familyParam = urlObj.searchParams.get("family");
+
+For a URL like:
+
+    ...?family=Google+Sans+Flex:opsz,slnt,wdth,wght@...
+
+`familyParam` becomes:
+
+    "Google+Sans+Flex:opsz,slnt,wdth,wght@..."
+
+We then:
+
+    - Split on ':' and take the first part → "Google+Sans+Flex"
+    - Replace '+' with spaces → "Google Sans Flex"
+    - decodeURIComponent (in case of encoded characters)
+
+If anything goes wrong, we fall back to:
+
+    fallbackFontName = "Google Sans Flex";
+
+11. COMPANY_FONT_FAMILY – full font stack for the app
+-----------------------------------------------------
+Once we have the font name, we build a full stack:
+
+    const buildFontStack = (familyName) =>
+        `"${familyName}", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+
+And export:
+
+    export const COMPANY_FONT_FAMILY = buildFontStack(parsedFontName);
+
+So for "Roboto" we get:
+
+    "Roboto", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif
+
+This is what the rest of the app should use as the global font.
+
+12. Loading the Google Font without touching index.html
+------------------------------------------------------
+We can't edit index.html in this prototype, so we inject the <link> at runtime:
+
+    export const ensureCompanyFontLoaded = () => {
+        const link = document.createElement("link");
+        link.id = "company-google-font-link";
+        link.rel = "stylesheet";
+        link.href = COMPANY_GOOGLE_FONT_URL;
+        document.head.appendChild(link);
+    };
+
+We call this once from index.jsx (or the main entry).
+
+13. Wiring it up with CSS (index.css / app.css)
+-----------------------------------------------
+In the global CSS we define a variable:
+
+    :root {
+        --app-font-family: "Google Sans Flex", system-ui, -apple-system,
+            BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+        font-family: var(--app-font-family);
+        font-optical-sizing: auto;
+        font-style: normal;
+    }
+
+Then in index.jsx:
+
+    import {
+        COMPANY_FONT_FAMILY,
+        ensureCompanyFontLoaded,
+    } from "./Branding";
+
+    ensureCompanyFontLoaded();
+    document.documentElement.style.setProperty(
+        "--app-font-family",
+        COMPANY_FONT_FAMILY
+    );
+
+Now the actual font family used everywhere comes from COMPANY_GOOGLE_FONT_URL.
+
+14. Branding user flow (summary)
+-------------------------------
+1) Go to Google Fonts, pick a font, copy the CSS2 link URL (the href).
+2) Open Branding.jsx and replace COMPANY_GOOGLE_FONT_URL with that URL.
+3) Save and reload the app.
+
+Result:
+
+    - The new font is loaded via <link> injected at runtime.
+    - The font name is automatically extracted from the URL.
+    - COMPANY_FONT_FAMILY is updated.
+    - The CSS variable --app-font-family is updated.
+    - Every element that uses font-family: var(--app-font-family) will now use this font.
+
+Both the color system and font system now behave similarly:
+change ONE value here, and the whole app's look updates.
+*/

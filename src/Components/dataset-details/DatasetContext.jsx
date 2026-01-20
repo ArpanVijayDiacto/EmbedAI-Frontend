@@ -8,40 +8,60 @@ import { useParams } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import Skeleton from '@mui/material/Skeleton';
 
+
+
 /** return { platform, table, childId? } so we know the platform too */
-function getCurrentEntry(assetType, raw, activeTable) {
-    if (!raw?.asset) return { platform: '', table: null, childId: null };
-
-    if ((assetType || '').toLowerCase() === 'single') {
-        const platform = raw.asset.platform;
-        const section = platform === 'Snowflake' ? raw.snowflake :
-            platform === 'MySQL' ? raw.mysql :
-                platform === 'MSSQL' ? raw.mssql :
-                    platform === 'Excel' ? raw.excel :
-                        platform === 'Lakehouse' ? raw.lakehouse : null;
-
-        const tList = section?.tables || [];
-        const table = tList.find(t => t.tableName === activeTable) || tList[0] || null;
-        return { platform, table, childId: null };
-    }
-
-    if ((assetType || '').toLowerCase() === 'combined') {
-        const items = Array.isArray(raw?.combined?.items) ? raw.combined.items : [];
-        const item = items.find(i => i.assetId === activeTable) || items[0];
-        if (!item) return { platform: '', table: null, childId: null };
-
-        const platform = item.platform;
-        const table = platform === 'Snowflake' ? item.snowflake?.tables?.[0] :
-            platform === 'MySQL' ? item.mysql?.tables?.[0] :
-                platform === 'MSSQL' ? item.mssql?.tables?.[0] :
-                    platform === 'Excel' ? item.excel?.tables?.[0] :
-                        platform === 'Lakehouse' ? item.lakehouse?.tables?.[0] : null;
-
-        return { platform, table, childId: item.assetId };
-    }
-
-    return { platform: '', table: null, childId: null };
+function normPlatform(p) {
+  return String(p || "").trim().toLowerCase();
 }
+
+function getCurrentEntry(assetType, raw, activeTable) {
+  if (!raw?.asset) return { platform: "", table: null, childId: null };
+
+  // ---------- SINGLE ----------
+  if ((assetType || "").toLowerCase() === "single") {
+    const platformRaw = raw.asset.platform;
+    const p = normPlatform(platformRaw);
+
+    const section =
+      p === "snowflake" ? raw.snowflake :
+      p === "mysql" ? raw.mysql :
+      p === "mssql" ? raw.mssql :
+      p === "excel" ? raw.excel :
+      p === "lakehouse" ? raw.lakehouse :
+      p === "clickhouse" ? raw.clickhouse :
+      null;
+
+    const tList = section?.tables || [];
+    const table = tList.find(t => t.tableName === activeTable) || tList[0] || null;
+    return { platform: platformRaw, table, childId: null };
+  }
+
+  // ---------- COMBINED ----------
+  if ((assetType || "").toLowerCase() === "combined") {
+    const items = Array.isArray(raw?.combined?.items) ? raw.combined.items : [];
+    const item = items.find(i => i.assetId === activeTable) || items[0] || null;
+    if (!item) return { platform: "", table: null, childId: null };
+
+    const platformRaw = item.platform;
+    const p = normPlatform(platformRaw);
+
+    const table =
+      p === "snowflake" ? item.snowflake?.tables?.[0] :
+      p === "mysql" ? item.mysql?.tables?.[0] :
+      p === "mssql" ? item.mssql?.tables?.[0] :
+      p === "excel" ? item.excel?.tables?.[0] :
+      p === "lakehouse" ? item.lakehouse?.tables?.[0] :
+      p === "clickhouse" ? item.clickhouse?.tables?.[0] :
+      null;
+
+    return { platform: platformRaw, table, childId: item.assetId };
+  }
+
+  return { platform: "", table: null, childId: null };
+}
+
+
 
 // export default function DatasetContext({ activeTable, assetType, data, onDataUpdate }) {
 export default function DatasetContext({ loading = false, activeTable, assetType, data, onDataUpdate }) {
@@ -258,9 +278,9 @@ export default function DatasetContext({ loading = false, activeTable, assetType
 
     return (
         <section>
-            <div className="mb-8">
-                <div className="flex items-center justify-between mb-2">
-                    <h1 className="text-2xl font-semibold text-gray-900">Dataset Context</h1>
+            <div className="mb-6">
+                <div className="flex items-center justify-between">
+                    <h1 className=" text-xl 2xl:text-2xl font-semibold text-gray-900">Dataset Context</h1>
                     <div className="flex items-center space-x-3">
                         <button
                             onClick={clearAll}
@@ -271,25 +291,18 @@ export default function DatasetContext({ loading = false, activeTable, assetType
                         </button>
                         <button
                             onClick={saveAll}
-                            // disabled={!isDirty}
                             disabled={loading || !isDirty}
-                            //     className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${isDirty
-                            //         ? 'bg-blue-500 hover:bg-blue-600 text-white'
-                            //         : 'bg-gray-300 text-white cursor-not-allowed'
-                            //         }`}
-                            // >
-                            className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${loading
-                                ? 'bg-gray-300 text-white cursor-not-allowed'
-                                : isDirty
-                                    ? 'bg-blue-500 hover:bg-blue-600 text-white'
-                                    : 'bg-gray-300 text-white cursor-not-allowed'
+                            className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${loading || !isDirty
+                                ? "bg-gray-300 text-white cursor-not-allowed"
+                                : "bg-[var(--brand-button-primary-bg)] hover:bg-[var(--brand-button-bg-hover-two)] text-white font-medium"
                                 }`}
                         >
                             Save
                         </button>
+
                     </div>
                 </div>
-                <p className="text-gray-500 text-sm mt-1">
+                <p className="text-gray-500 text-xs 2xl:text-sm">
                     Describe the dataset and provide prompts to help Embed AI tasks.
                 </p>
             </div>
@@ -298,23 +311,18 @@ export default function DatasetContext({ loading = false, activeTable, assetType
                 {/* Table Description */}
                 <div className="mb-6 2xl:mb-0">
                     <div className="border border-gray-300 rounded-md bg-gray-50 shadow-sm flex flex-col">
-                        <div className="px-4 py-3 border-b border-gray-300 bg-gray-600 rounded-t-md">
+                        <div className="px-4 py-3 border-b border-gray-300 bg-[var(--brand-button-primary-bg)] rounded-t-md">
                             <label className="block text-sm font-medium text-white">Table Description</label>
                         </div>
                         <div className="p-3 flex-1 min-h-0">
-                            {/* <textarea
-                                value={tableDescription}
-                                onChange={(e) => setTableDescription(e.target.value)}
-                                className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white"
-                                placeholder="Explain what this table represents, its granularity, and key fields."
-                            /> */}
+
                             {loading ? (
                                 <Skeleton variant="rounded" height={160} />
                             ) : (
                                 <textarea
                                     value={tableDescription}
                                     onChange={(e) => setTableDescription(e.target.value)}
-                                    className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white"
+                                    className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none overflow-auto bg-white"
                                     placeholder="Explain what this table represents, its granularity, and key fields."
                                 />
                             )}
@@ -325,19 +333,11 @@ export default function DatasetContext({ loading = false, activeTable, assetType
                 {/* Summary + Query */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 2xl:contents mb-6 2xl:mb-0">
                     <div className="border border-gray-300 rounded-md bg-gray-50 shadow-sm flex flex-col">
-                        <div className="px-4 py-3 border-b border-gray-300 bg-gray-600 rounded-t-md">
+                        <div className="px-4 py-3 border-b border-gray-300 bg-[var(--brand-button-primary-bg)] rounded-t-md">
                             <label className="block text-sm font-medium text-white">Query Prompt</label>
                         </div>
                         <div className="p-3 flex-1 min-h-0">
-                            {/* <textarea
-                                value={queryPrompt}
-                                onChange={(e) => setQueryPrompt(e.target.value)}
-                                onClick={(e) => handleTextareaClick(setQueryPrompt, queryPrompt, e)}
-                                onKeyDown={(e) => handleTextareaKeyDown(e, setQueryPrompt, queryPrompt)}
-                                className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white leading-relaxed"
-                                placeholder="Prompt to generate useful queries (e.g., joins, filters, groupings) for this dataset."
-                                style={{ lineHeight: '1.6' }}
-                            /> */}
+
                             {loading ? (
                                 <Skeleton variant="rounded" height={160} />
                             ) : (
@@ -346,7 +346,7 @@ export default function DatasetContext({ loading = false, activeTable, assetType
                                     onChange={(e) => setQueryPrompt(e.target.value)}
                                     onClick={(e) => handleTextareaClick(setQueryPrompt, queryPrompt, e)}
                                     onKeyDown={(e) => handleTextareaKeyDown(e, setQueryPrompt, queryPrompt)}
-                                    className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white leading-relaxed"
+                                    className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none overflow-auto bg-white leading-relaxed"
                                     placeholder="Prompt to generate useful queries (e.g., joins, filters, groupings) for this dataset."
                                     style={{ lineHeight: '1.6' }}
                                 />
@@ -355,19 +355,11 @@ export default function DatasetContext({ loading = false, activeTable, assetType
                     </div>
 
                     <div className="border border-gray-300 rounded-md bg-gray-50 shadow-sm flex flex-col">
-                        <div className="px-4 py-3 border-b border-gray-300 bg-gray-600 rounded-t-md">
+                        <div className="px-4 py-3 border-b border-gray-300 bg-[var(--brand-button-primary-bg)] rounded-t-md">
                             <label className="block text-sm font-medium text-white">Insights Prompt</label>
                         </div>
                         <div className="p-3 flex-1 min-h-0">
-                            {/* <textarea
-                                value={summaryPrompt}
-                                onChange={(e) => setSummaryPrompt(e.target.value)}
-                                onClick={(e) => handleTextareaClick(setSummaryPrompt, summaryPrompt, e)}
-                                onKeyDown={(e) => handleTextareaKeyDown(e, setSummaryPrompt, summaryPrompt)}
-                                className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white leading-relaxed"
-                                placeholder="Prompt to summarize or profile the dataset"
-                                style={{ lineHeight: '1.6' }}
-                            /> */}
+
                             {loading ? (
                                 <Skeleton variant="rounded" height={160} />
                             ) : (
@@ -376,7 +368,7 @@ export default function DatasetContext({ loading = false, activeTable, assetType
                                     onChange={(e) => setSummaryPrompt(e.target.value)}
                                     onClick={(e) => handleTextareaClick(setSummaryPrompt, summaryPrompt, e)}
                                     onKeyDown={(e) => handleTextareaKeyDown(e, setSummaryPrompt, summaryPrompt)}
-                                    className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto bg-white leading-relaxed"
+                                    className="w-full h-40 2xl:h-60 border border-gray-300 rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none overflow-auto bg-white leading-relaxed"
                                     placeholder="Prompt to summarize or profile the dataset"
                                     style={{ lineHeight: '1.6' }}
                                 />

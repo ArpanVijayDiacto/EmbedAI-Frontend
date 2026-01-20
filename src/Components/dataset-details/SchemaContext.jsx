@@ -5,9 +5,16 @@ import axios from 'axios';
 import { baseURL } from '../../constants';
 import { useSnackbar } from 'notistack';
 import { DataGrid } from '@mui/x-data-grid';
+
 import {
-    IconSearch, IconPlus, IconEdit, IconTrash, IconDotsVertical, IconX
-} from '@tabler/icons-react';
+    TbSearch,
+    TbPlus,
+    TbEdit,
+    TbTrash,
+    TbDotsVertical,
+    RxCross2,
+    TbChevronLeft
+} from "../../icons/Icons.jsx";
 import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
@@ -15,49 +22,60 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import { Box } from '@mui/material';
 
+const BRAND_PRIMARY = "var(--brand-button-primary-bg, #4f46e5)";
+
+
+function normPlatform(p) {
+    return String(p || "").trim().toLowerCase();
+}
+
 /** pick the current table object from the raw payload */
 function getCurrentTable(assetType, raw, activeTable) {
-    if (!raw?.asset) return { platform: '', table: null, item: null };
+    if (!raw?.asset) return { platform: "", table: null, item: null };
 
-    if ((assetType || '').toLowerCase() === 'single') {
-        const platform = raw.asset.platform;
+    // ---------- SINGLE ----------
+    if ((assetType || "").toLowerCase() === "single") {
+        const platformRaw = raw.asset.platform;
+        const p = normPlatform(platformRaw);
 
         const section =
-            platform === 'Snowflake' ? raw.snowflake :
-                platform === 'MySQL' ? raw.mysql :
-                    platform === 'MSSQL' ? raw.mssql :
-                        platform === 'Excel' ? raw.excel :
-                            platform === 'Lakehouse' ? raw.lakehouse :
-                                null;
-
+            p === "snowflake" ? raw.snowflake :
+                p === "mysql" ? raw.mysql :
+                    p === "mssql" ? raw.mssql :
+                        p === "excel" ? raw.excel :
+                            p === "lakehouse" ? raw.lakehouse :
+                                p === "clickhouse" ? raw.clickhouse :
+                                    null;
 
         const tList = section?.tables || [];
         const table = tList.find(t => t.tableName === activeTable) || tList[0] || null;
-        return { platform, table, item: null };
+        return { platform: platformRaw, table, item: null };
     }
 
-    if ((assetType || '').toLowerCase() === 'combined') {
+    // ---------- COMBINED ----------
+    if ((assetType || "").toLowerCase() === "combined") {
         const items = Array.isArray(raw?.combined?.items) ? raw.combined.items : [];
         const item = items.find(i => i.assetId === activeTable) || items[0] || null;
-        if (!item) return { platform: '', table: null, item: null };
+        if (!item) return { platform: "", table: null, item: null };
 
-        const platform = item.platform;
-        platform === 'Excel' ? item.excel?.tables?.[0] : null;
+        const platformRaw = item.platform;
+        const p = normPlatform(platformRaw);
 
         const table =
-            platform === 'Snowflake' ? item.snowflake?.tables?.[0] :
-                platform === 'MySQL' ? item.mysql?.tables?.[0] :
-                    platform === 'MSSQL' ? item.mssql?.tables?.[0] :
-                        platform === 'Excel' ? item.excel?.tables?.[0] :
-                            platform === 'Lakehouse' ? item.lakehouse?.tables?.[0] :
-                                null;
+            p === "snowflake" ? item.snowflake?.tables?.[0] :
+                p === "mysql" ? item.mysql?.tables?.[0] :
+                    p === "mssql" ? item.mssql?.tables?.[0] :
+                        p === "excel" ? item.excel?.tables?.[0] :
+                            p === "lakehouse" ? item.lakehouse?.tables?.[0] :
+                                p === "clickhouse" ? item.clickhouse?.tables?.[0] :
+                                    null;
 
-
-        return { platform, table, item };
+        return { platform: platformRaw, table, item };
     }
 
-    return { platform: '', table: null, item: null };
+    return { platform: "", table: null, item: null };
 }
+
 
 
 
@@ -191,6 +209,8 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
         setSelectedRows(next);
         setSelectAll(next.size > 0 && next.size === filteredRows.length);
     };
+
+
     useEffect(() => {
         setSelectAll(selectedRows.size > 0 && selectedRows.size === filteredRows.length);
     }, [filteredRows.length, selectedRows.size]);
@@ -235,7 +255,7 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
         return (
             <>
                 <IconButton size="small" onClick={handleOpen} aria-label="Row actions">
-                    <IconDotsVertical className="w-5 h-5 text-gray-600" />
+                    <TbDotsVertical className="w-5 h-5 text-gray-600" />
                 </IconButton>
                 <Menu
                     anchorEl={anchorEl}
@@ -249,7 +269,7 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
                         e.stopPropagation(); handleClose(e);
                         await handleRemoveRow(id);
                     }}>
-                        <ListItemIcon><IconTrash className="w-4 h-4" /></ListItemIcon>
+                        <ListItemIcon><TbTrash className="w-4 h-4" /></ListItemIcon>
                         <ListItemText primary="Remove from list" />
                     </MenuItem>
                 </Menu>
@@ -264,6 +284,8 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
             renderHeader: () => (
                 <input
                     type="checkbox"
+                    style={{ accentColor: BRAND_PRIMARY }}
+
                     checked={selectAll}
                     onChange={handleSelectAll}
                     className="w-4 h-4 text-blue-500 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2"
@@ -273,6 +295,8 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
             renderCell: (params) => (
                 <input
                     type="checkbox"
+                    style={{ accentColor: BRAND_PRIMARY }}
+
                     checked={selectedRows.has(params.row.id)}
                     onChange={() => handleRowSelect(params.row.id)}
                     className="w-4 h-4 text-blue-500 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2"
@@ -293,8 +317,19 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
     const [isAdding, setIsAdding] = useState(false);
     const addHeaderCheckboxRef = useRef(null);
 
-    const openAddModal = () => { setShowAddModal(true); setAddSearch(''); setSelectedAddIds(new Set()); };
-    const closeAddModal = () => setShowAddModal(false);
+    const openAddModal = () => {
+        // opening fresh is fine to reset
+        setShowAddModal(true);
+        setAddSearch('');
+        setSelectedAddIds(new Set());
+    };
+
+    const closeAddModal = () => {
+        // ✅ only clear when user closes the Add modal
+        setShowAddModal(false);
+        setAddSearch('');
+        setSelectedAddIds(new Set());
+    };
 
     const filteredAddCandidates = useMemo(() => {
         const q = addSearch.trim().toLowerCase();
@@ -336,21 +371,43 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
     const [editActiveId, setEditActiveId] = useState(null);
     const [editSearch, setEditSearch] = useState('');
 
-    const openEditModalWithRows = (rows) => {
+
+    const [editCameFromAddFlow, setEditCameFromAddFlow] = useState(false);
+
+    const openEditModalWithRows = (rows, opts = {}) => {
         const mapped = rows.map(r => ({
             id: r.id,
             columnName: r.columnName,
             aiEnabled: r.aiEnabled ?? true,
-            synonyms: Array.isArray(r.synonyms) ? r.synonyms : (String(r.synonyms || '')).split(',').map(s => s.trim()).filter(Boolean),
+            synonyms: Array.isArray(r.synonyms)
+                ? r.synonyms
+                : String(r.synonyms || '')
+                    .split(',')
+                    .map(s => s.trim())
+                    .filter(Boolean),
             context: r.context || '',
-            isNew: r.isNew === true, // preserve flag from Add flow
+            isNew: r.isNew === true,
         }));
+
         setEditRows(mapped);
         setEditActiveId(mapped.length ? mapped[0].id : null);
         setEditSearch('');
+        setEditCameFromAddFlow(Boolean(opts.fromAddFlow)); // ✅ sets correctly for each open
         setShowEditModal(true);
     };
-    const closeEditModal = () => setShowEditModal(false);
+
+
+    const closeEditModal = () => {
+        setShowEditModal(false);
+        setEditCameFromAddFlow(false);
+    };
+
+    // Back should ONLY go to Add modal when edit was opened from Add flow
+    const handleBackToAddModal = () => {
+        setShowEditModal(false);
+        setEditCameFromAddFlow(false);
+        setShowAddModal(true);
+    };
 
     // SAVE (add new + update existing)
     const saveEditModal = async () => {
@@ -431,48 +488,69 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
     // ── Add flow → open Edit modal prefilled with selected columns (mark as isNew)
     const startAddFlow = () => {
         if (selectedAddIds.size === 0 || isAdding) return;
+
         setIsAdding(true);
+
         const toEdit = Array.from(selectedAddIds).map(id => ({
             id,
             columnName: id,
             aiEnabled: true,
             synonyms: [],
             context: '',
-            isNew: true, // mark these as new so Save does POST
+            isNew: true,
         }));
+
+        // hide Add modal, but DO NOT reset its state
         setShowAddModal(false);
-        openEditModalWithRows(toEdit);
-        setSelectedAddIds(new Set());
-        setAddSearch('');
+
+        openEditModalWithRows(toEdit, { fromAddFlow: true });
+
+        // ✅ keep selectedAddIds + addSearch as-is so Back restores them
         setIsAdding(false);
     };
 
+
+
     return (
-        <section>
+        <section className="min-w-0">
             {/* Header */}
-            <div className="mb-8">
-                <div className="flex items-center justify-between mb-2">
-                    <h1 className="text-2xl font-semibold text-gray-900">Schema Context</h1>
+            <div className="mb-6">
+                <div className="flex items-center justify-between">
+                    <h1 className="text-xl 2xl:text-2xl font-semibold text-gray-900">Schema Context</h1>
                     <div className="flex items-center space-x-3">
                         {/* <button onClick={() => setShowAddModal(true)} className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition bg-blue-500 hover:bg-blue-600 text-white shadow-sm"> */}
-                        <button disabled={loading} onClick={() => setShowAddModal(true)} className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${loading ? 'bg-gray-300 text-white cursor-not-allowed' : 'bg-blue-500 hover:bg-blue-600 text-white'}`}>
-                            <IconPlus className="w-4 h-4" /><span className="font-medium">Add Columns</span>
+                        <button
+                            disabled={loading}
+                            onClick={openAddModal}
+                            className="
+                            group inline-flex items-center px-4 py-2
+                            rounded-md shadow-md
+                            bg-[var(--brand-button-primary-bg)]
+                            hover:bg-[var(--brand-button-bg-hover-two)]
+                            text-white font-medium
+                            hover:shadow-lg
+                            transition-all duration-200
+                            disabled:cursor-not-allowed disabled:opacity-60
+        "
+                        >
+                            <TbPlus className="w-4 h-4 mr-2" />
+                            <span className="text-sm 2xl:text-sm">Add Columns</span>
                         </button>
 
                         {/* <button onClick={handleEditAll} className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-gray-600 bg-gray-100 hover:bg-gray-200 shadow-sm"> */}
                         <button disabled={loading} onClick={handleEditAll} className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${loading ? 'text-gray-400 bg-gray-100 cursor-not-allowed' : 'text-gray-600 bg-gray-100 hover:bg-gray-200'}`}>
-                            <IconEdit className="w-4 h-4" /><span className="font-medium">Edit All</span>
+                            <TbEdit className="w-4 h-4" /><span className="font-medium">Edit All</span>
                         </button>
                     </div>
                 </div>
-                <p className="text-gray-500 text-sm">Please add context to your Schema</p>
+                <p className="text-gray-500 text-xs 2xl:text-sm">Please add context to your Schema</p>
             </div>
 
             {/* Search + (conditional) Edit Selection */}
             <div className="mb-6">
                 <div className="flex items-center justify-between">
                     <div className="relative flex-1 max-w-md">
-                        <IconSearch className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2" />
+                        <TbSearch className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2" />
                         <input
                             disabled={loading}
                             type="text"
@@ -485,8 +563,11 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
                     <div className="flex items-center space-x-4 ml-6">
                         {selectedRows.size > 0 && (
                             <div className="flex items-center space-x-2">
-                                <button onClick={handleEditSelection} className="inline-flex items-center px-3 py-1 rounded-md text-sm font-medium bg-blue-100 text-blue-600 hover:bg-blue-100 transition-colors">
-                                    <IconEdit className="w-4 h-4 mr-1.5" /><span>Edit</span>
+                                <button
+                                    onClick={handleEditSelection}
+                                    className="inline-flex items-center px-3 py-2 rounded-md text-sm font-medium bg-[var(--brand-button-bg-hover-one)] text-[var(--brand-button-text-hover-one)] hover:bg-[var(--brand-button-bg-hover-one)] transition-colors"
+                                >
+                                    <TbEdit className="w-4 h-4 mr-1.5" /><span>Edit</span>
                                 </button>
                             </div>
                         )}
@@ -495,34 +576,49 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
             </div>
 
             {/* Grid */}
-            <div className="bg-white rounded-lg border border-gray-200 overflow-auto shadow-sm mb-8">
-                <Box sx={{ maxHeight: 500, width: '100%' }}>
+            <div className="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm mb-8">
+                {/* This box defines the height region for the grid */}
+                <Box
+                    sx={{
+                        height: 520,                 // fixed height to prevent page growth
+                        width: "100%",
+                        minWidth: 0,
+                        "& .MuiDataGrid-root": { height: "100%", width: "100%" },
+                        "& .MuiDataGrid-main": { height: "100%" },
+                        "& .MuiDataGrid-virtualScroller": { overflowY: "auto", overflowX: "auto" },
+                    }}
+                >
                     <DataGrid
                         loading={loading}
                         rows={filteredRows}
                         columns={columns}
-                        // pagination
-                        // pageSizeOptions={[25, 50, 100]}
-                        // initialState={{ pagination: { paginationModel: { page: 0, pageSize: 25 } } }}
                         disableSelectionOnClick
                         disableRowSelectionOnClick
                         rowHeight={40}
                         columnHeaderHeight={48}
-                        autoHeight
+                        // ✅ REMOVE autoHeight so the grid doesn't expand the page
                         sx={{
-                            border: 'none',
-                            '& .MuiDataGrid-main': { minHeight: 0 },
-                            '& .MuiDataGrid-virtualScroller': { overflowY: 'auto', overflowX: 'auto' },
-                            '& .MuiDataGrid-columnHeaders': { backgroundColor: '#e5e7eb', borderBottom: '1px solid #d1d5db' },
-                            '& .MuiDataGrid-columnHeaderTitle': { fontWeight: 700, color: '#111827' },
-                            '& .MuiDataGrid-cell': { borderBottom: '1px solid #f1f5f9', fontSize: '0.775rem' },
-                            '& .MuiDataGrid-row:hover': { backgroundColor: '#f8fafc' },
-                            '& .MuiDataGrid-columnSeparator': { display: 'none' },
-                            '& .MuiDataGrid-footerContainer': { borderTop: '1px solid #e5e7eb', backgroundColor: '#fafafa' },
+                            border: "none",
+                            "& .MuiDataGrid-columnHeaders": {
+                                backgroundColor: "#e5e7eb",
+                                borderBottom: "1px solid #d1d5db",
+                            },
+                            "& .MuiDataGrid-columnHeaderTitle": { fontWeight: 700, color: "#111827" },
+                            "& .MuiDataGrid-cell": {
+                                borderBottom: "1px solid #f1f5f9",
+                                fontSize: "0.775rem",
+                            },
+                            "& .MuiDataGrid-row:hover": { backgroundColor: "#f8fafc" },
+                            "& .MuiDataGrid-columnSeparator": { display: "none" },
+                            "& .MuiDataGrid-footerContainer": {
+                                borderTop: "1px solid #e5e7eb",
+                                backgroundColor: "#fafafa",
+                            },
                         }}
                     />
                 </Box>
             </div>
+
 
             {/* ADD COLUMNS MODAL */}
             {showAddModal && (
@@ -533,15 +629,20 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
                                 <h3 className="text-lg font-semibold text-gray-800">Add columns to your AI Dictionary</h3>
                                 <p className="text-xs text-gray-500 mt-1">Select one or more columns to add.</p>
                             </div>
-                            <button className="text-gray-400 hover:text-gray-600" onClick={() => setShowAddModal(false)} aria-label="Close">
-                                <IconX className="w-5 h-5" />
+                            <button
+                                className="text-gray-400 hover:text-gray-600"
+                                // onClick={() => setShowAddModal(false)}
+                                onClick={closeAddModal}
+                                aria-label="Close"
+                            >
+                                <RxCross2 className="w-5 h-5" />
                             </button>
                         </div>
 
                         <div className="p-4 flex-1 overflow-auto">
                             <div className="mb-3">
                                 <div className="flex items-center gap-2 border rounded-md px-3 py-2 bg-white">
-                                    <IconSearch size={16} className="text-gray-500" />
+                                    <TbSearch size={16} className="text-gray-500" />
                                     <input
                                         value={addSearch}
                                         onChange={(e) => setAddSearch(e.target.value)}
@@ -560,6 +661,7 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
                                                 <input
                                                     ref={addHeaderCheckboxRef}
                                                     type="checkbox"
+                                                    style={{ accentColor: BRAND_PRIMARY }}
                                                     checked={addHeaderChecked}
                                                     onChange={toggleSelectAllAddVisible}
                                                     className="w-3 h-3 accent-blue-600"
@@ -584,6 +686,7 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
                                                     <td className="px-4 py-2 align-middle">
                                                         <input
                                                             type="checkbox"
+                                                            style={{ accentColor: BRAND_PRIMARY }}
                                                             className="accent-blue-600 cursor-pointer"
                                                             checked={checked}
                                                             onChange={(e) => toggleAddCandidate(id, e.target.checked)}
@@ -606,11 +709,17 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
                         <div className="px-6 py-4 border-t flex justify-between items-center flex-shrink-0">
                             <div className="text-sm text-gray-600">Selected: <span className="font-medium">{selectedAddIds.size}</span></div>
                             <div className="flex gap-3">
-                                <button className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-gray-600 bg-gray-100 hover:bg-gray-200 shadow-sm" onClick={() => setShowAddModal(false)} disabled={isAdding}>
+                                <button className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-gray-600 bg-gray-100 hover:bg-gray-200 shadow-sm"
+                                    //  onClick={() => setShowAddModal(false)}
+                                    onClick={closeAddModal}
+                                    disabled={isAdding}>
                                     Close
                                 </button>
                                 <button
-                                    className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${selectedAddIds.size > 0 ? 'bg-blue-500 hover:bg-blue-600 text-white' : 'bg-gray-300 text-white cursor-not-allowed'}`}
+                                    className={`flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition shadow-sm ${selectedAddIds.size > 0
+                                        ? 'bg-[var(--brand-button-primary-bg)] hover:bg-[var(--brand-button-bg-hover-two)] text-white'
+                                        : 'bg-gray-300 text-white cursor-not-allowed'
+                                        }`}
                                     disabled={selectedAddIds.size === 0 || isAdding}
                                     onClick={startAddFlow}
                                 >
@@ -626,12 +735,35 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
             {showEditModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900 bg-opacity-50">
                     <div className="bg-white rounded shadow-xl w-full max-w-5xl h-[550px] 2xl:h-[800px] flex flex-col">
-                        <div className="px-6 py-4 flex justify-between items-center border-b flex-shrink-0">
-                            <h3 className="text-lg font-semibold text-gray-800">Edit AI Dictionary</h3>
-                            <button className="text-gray-400 hover:text-gray-600" onClick={closeEditModal} aria-label="Close">
-                                <IconX className="w-5 h-5" />
+                        <div className={`${editCameFromAddFlow ? 'pl-2 pr-6' : 'px-6'} py-4 flex justify-between items-center border-b flex-shrink-0`}>
+                            <div className="flex items-center gap-3">
+                                {editCameFromAddFlow && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={handleBackToAddModal}
+                                            className="p-1.5 rounded-md text-gray-500 hover:text-gray-700 bg-gray-50 hover:bg-gray-100 transition"
+                                            aria-label="Back"
+                                        >
+                                            <TbChevronLeft className="w-5 h-5" />
+                                        </button>
+                                        <div className="h-6 w-px bg-gray-300"></div>
+                                    </>
+                                )}
+
+                                <h3 className="text-lg font-semibold text-gray-800">Edit AI Dictionary</h3>
+                            </div>
+
+                            <button
+                                className="text-gray-400 hover:text-gray-600"
+                                onClick={closeEditModal}
+                                aria-label="Close"
+                                type="button"
+                            >
+                                <RxCross2 className="w-5 h-5" />
                             </button>
                         </div>
+
 
                         <div className="flex-1 overflow-hidden p-4">
                             <div className="grid grid-cols-[300px,1fr] gap-4 h-full">
@@ -639,7 +771,7 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
                                 <aside className="border rounded-md flex flex-col min-h-0">
                                     <div className="p-3 border-b">
                                         <div className="flex items-center gap-2 border rounded-md px-3 py-2 bg-white">
-                                            <IconSearch size={16} className="text-gray-500" />
+                                            <TbSearch size={16} className="text-gray-500" />
                                             <input
                                                 value={editSearch}
                                                 onChange={(e) => setEditSearch(e.target.value)}
@@ -651,17 +783,17 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
                                     </div>
                                     <div className="flex-1 overflow-auto">
                                         {filteredEditList.length === 0 && <div className="p-6 text-sm text-gray-500">No columns.</div>}
-                                        <ul className="divide-y divide-gray-100">
+                                        <ul>
                                             {filteredEditList.map((col) => {
                                                 const active = col.id === editActiveId;
                                                 return (
                                                     <li
                                                         key={col.id}
                                                         onClick={() => setEditActiveId(col.id)}
-                                                        className={['px-3 py-2 text-sm cursor-pointer',
-                                                            active ? 'bg-blue-50 text-blue-700 border-l-2 border-blue-500'
-                                                                : 'hover:bg-gray-50 text-gray-800'
-                                                        ].join(' ')}
+                                                        className={`px-3 py-2 text-sm cursor-pointer border-l-4 ${active
+                                                            ? 'bg-[var(--brand-button-bg-hover-one)] text-[var(--brand-button-text-hover-one)] border-[var(--brand-button-primary-bg)]'
+                                                            : 'hover:bg-gray-50 text-gray-800 border-transparent'
+                                                            }`}
                                                         aria-selected={active}
                                                     >
                                                         {col.columnName}
@@ -704,8 +836,8 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
                                                     <textarea
                                                         value={activeEditRow.context}
                                                         onChange={(e) => updateActiveRow({ context: e.target.value })}
-                                                        className="w-full h-full border rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-auto"
-                                                        placeholder="Describe what this column represents, assumptions, and how it’s used."
+                                                        className="w-full h-full border rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-button-primary-bg)] resize-none overflow-auto"
+                                                        placeholder="Describe what this column represents, assumptions, and how it's used."
                                                     />
                                                 </div>
                                             </div>
@@ -725,7 +857,7 @@ export default function SchemaContext({ loading = false, activeTable, assetType,
                                 <button className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition text-gray-600 bg-gray-100 hover:bg-gray-200 shadow-sm" onClick={closeEditModal}>
                                     Close
                                 </button>
-                                <button className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition bg-blue-500 hover:bg-blue-600 text-white shadow-sm" onClick={saveEditModal}>
+                                <button className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm transition bg-[var(--brand-button-primary-bg)] hover:bg-[var(--brand-button-bg-hover-two)] text-white shadow-sm" onClick={saveEditModal}>
                                     Save
                                 </button>
                             </div>
