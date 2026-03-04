@@ -1,42 +1,81 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import jwt_decode from "jwt-decode";
 import axios from "axios";
 import { baseURL } from "../../constants";
+import { useSnackbar } from "notistack";
 
-import { FiMinus, FiPlus } from "react-icons/fi";
-import { TfiArrowsHorizontal } from "react-icons/tfi";
-import { IoIosExpand } from "react-icons/io";
+import { TbMinus, TbPlus , TbArrowBigLeft , TbArrowAutofitContent, AiOutlineFullscreen} from "../../icons/Icons.jsx";
+
 import { IconArrowLeft } from "@tabler/icons-react";
 
 import DashboardEmbed from "./DashboardEmbed";
 import AiChatPanel from "./AiChatPanel";
 
-export default function ViewDashboardRefactored() {
+export default function ViewDashboard() {
+    const { enqueueSnackbar } = useSnackbar();
     const navigate = useNavigate();
     const { id, dashboardPlatform } = useParams();
 
     const token = localStorage.getItem("auth");
-    const decoded = token ? jwt_decode(token) : null;
+    const decoded = useMemo(() => (token ? jwt_decode(token) : null), [token]);
     const role = decoded?.role;
 
     const [dashboardName, setDashboardName] = useState("");
-    const [zoomLevel, setZoomLevel] = useState(1);
+    const [loadingDashboardName, setLoadingDashboardName] = useState(true);
 
-    // fetch dashboard name (same as your existing logic)
+    // --- Zoom state (UI only) ---
+    const [zoomPct, setZoomPct] = useState(100);
+    const MIN_ZOOM = 50;
+    const MAX_ZOOM = 200;
+    const STEP = 10;
+
+    const embedRef = useRef(null);
+
+    const handleEmbedError = useCallback(
+        (msg) => {
+            enqueueSnackbar(msg || "Something went wrong. Please try again later.", {
+                variant: "error",
+            });
+        },
+        [enqueueSnackbar]
+    );
+
+    useEffect(() => {
+        embedRef.current?.setZoom?.(zoomPct);
+    }, [zoomPct]);
+
+    const handleZoomIn = useCallback(() => {
+        setZoomPct((z) => Math.min(MAX_ZOOM, z + STEP));
+    }, []);
+
+    const handleZoomOut = useCallback(() => {
+        setZoomPct((z) => Math.max(MIN_ZOOM, z - STEP));
+    }, []);
+
+    const handleZoomReset = useCallback(() => setZoomPct(100), []);
+
+    const toggleFullscreen = useCallback(() => {
+        embedRef.current?.toggleFullscreen?.();
+    }, []);
+
     useEffect(() => {
         if (!id) return;
+        setLoadingDashboardName(true);
         (async () => {
             try {
                 const { data } = await axios.get(`${baseURL}/getDashboardName`, {
                     params: { dashboardId: id },
+                    headers: token ? { accessToken: token } : undefined,
                 });
                 setDashboardName(data?.[0]?.dashboardName || "");
             } catch (e) {
                 console.error("Error fetching dashboard name:", e);
+            } finally {
+                setLoadingDashboardName(false);
             }
         })();
-    }, [id]);
+    }, [id, token]);
 
     const handleRoleNavigate = useCallback(() => {
         if (role === 1) navigate("/dashboard/settings/dashboards");
@@ -44,110 +83,123 @@ export default function ViewDashboardRefactored() {
         else navigate("/dashboard/settings/dashboards");
     }, [role, navigate]);
 
-    const zoomIn = () => setZoomLevel((z) => Math.min(z + 0.1, 2));
-    const zoomOut = () => setZoomLevel((z) => Math.max(z - 0.1, 0.5));
-    const resetZoom = () => setZoomLevel(1);
-
-    // Fullscreen logic (same targeting logic as before)
-    const toggleFullscreen = () => {
-        let el = null;
-        if (dashboardPlatform === "0") el = document.getElementById("iframe1");
-        else if (dashboardPlatform === "1")
-            el = document.querySelector(".powerbi-embed iframe");
-        else if (dashboardPlatform === "2") el = document.getElementById("tableauViz");
-
-        if (!el) return;
-        if (!document.fullscreenElement) el.requestFullscreen().catch(console.error);
-        else document.exitFullscreen().catch(console.error);
-    };
-
-    // You can wire this into your existing panel open logic later
-    const openAiPanel = () => {
-        console.log("Open AI panel (button-only component right now)");
-    };
-
     return (
-        <div className="flex flex-col h-full relative">
-            {/* Header */}
-            <div className="bg-white border-b border-gray-200 px-6 py-4 flex-shrink-0 relative z-40">
-                <div className="flex items-center justify-between">
-                    {/* Left */}
-                    <div className="flex items-center space-x-4">
-                        <button
-                            className="flex items-center text-gray-600 hover:text-gray-800"
-                            onClick={handleRoleNavigate}
-                            aria-label="Go back"
-                        >
-                            <IconArrowLeft size={20} className="mr-1" />
-                        </button>
+        // ✅ AiChatPanel now owns the side panel and controls the layout width
+        <AiChatPanel dashboardId={id} token={token}>
+            {({ openButton }) => (
+                <div className="flex h-full w-full min-h-0">
+                    {/* Main column */}
+                    <div className="flex flex-col flex-1 min-w-0 min-h-0">
+                        <header className="bg-white border-b border-slate-200 shadow-sm shrink-0">
+                            <div className="px-4 py-3">
+                                <div className="flex items-center justify-between gap-6">
+                                    {/* Left */}
+                                    <div className="flex items-center gap-4 min-w-0 flex-1">
+                                        <button
+                                            onClick={handleRoleNavigate}
+                                            className="group flex items-center justify-center w-9 h-9 rounded-lg
+                        border border-slate-200 bg-white 
+                        hover:bg-[var(--brand-button-bg-hover-one)]
+                        transition-all duration-200 shrink-0"
+                                            aria-label="Go back"
+                                        >
+                                            <TbArrowBigLeft
+                                                size={18}
+                                                className="text-slate-600 group-hover:text-[var(--brand-button-text-hover-one)] transition-colors"
+                                            />
+                                        </button>
 
-                        <div className="h-7 w-px bg-gray-300" />
+                                        <div className="h-8 w-px bg-slate-200" />
 
-                        <div className="flex items-center space-x-2 text-gray-600 text-sm">
-                            <span>
-                                {dashboardName || (
-                                    <span className="italic text-gray-400">Loading Dashboard Name</span>
-                                )}
-                            </span>
-                        </div>
-                    </div>
+                                        <div className="min-w-0 flex-1">
+                                            {loadingDashboardName ? (
+                                                <>
+                                                    <div className="h-3 w-28 bg-slate-100 rounded animate-pulse" />
+                                                    <div className="h-4 w-40 bg-slate-100 rounded animate-pulse mt-1" />
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <h2 className="text-xs text-slate-500">Dashboard Name</h2>
+                                                    <p className="text-base font-semibold text-slate-900 truncate mt-0.5">
+                                                        {dashboardName || "-"}
+                                                    </p>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
 
-                    {/* Right */}
-                    <div className="flex items-center space-x-3">
-                        {/* Zoom */}
-                        <div className="flex items-center bg-gray-50 border border-gray-200 rounded-lg p-1">
-                            <button
-                                onClick={zoomOut}
-                                className="p-2 hover:bg-white hover:shadow-sm rounded-md transition-all duration-150"
-                            >
-                                <FiMinus className="text-gray-600 w-4 h-4" />
-                            </button>
+                                    {/* Right */}
+                                    <div className="flex items-center gap-3 shrink-0">
+                                        <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg overflow-hidden">
+                                            <button
+                                                onClick={handleZoomOut}
+                                                className="p-2.5 hover:bg-[var(--brand-button-bg-hover-one)] transition-colors border-r border-slate-200"
+                                                title="Zoom Out"
+                                                aria-label="Zoom Out"
+                                            >
+                                                <TbMinus className="w-4 h-4 text-slate-600 hover:text-[var(--brand-button-text-hover-one)]" />
+                                            </button>
 
-                            <div className="px-3 py-2 text-sm font-medium text-gray-700 min-w-[60px] text-center">
-                                {Math.round(zoomLevel * 100)}%
+                                            <div className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white min-w-[65px] text-center border-r border-slate-200">
+                                                {zoomPct}%
+                                            </div>
+
+                                            <button
+                                                onClick={handleZoomIn}
+                                                className="p-2.5 hover:bg-[var(--brand-button-bg-hover-one)] transition-colors"
+                                                title="Zoom In"
+                                                aria-label="Zoom In"
+                                            >
+                                                <TbPlus className="w-4 h-4 text-slate-600 hover:text-[var(--brand-button-text-hover-one)]" />
+                                            </button>
+                                        </div>
+
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                onClick={handleZoomReset}
+                                                className="group p-2.5 rounded-lg border border-slate-200 bg-white 
+                          hover:bg-[var(--brand-button-bg-hover-one)]
+                          transition-all duration-200"
+                                                title="Fit to Screen (100%)"
+                                                aria-label="Fit to Screen"
+                                            >
+                                                <TbArrowAutofitContent className="w-4 h-4 text-slate-600 group-hover:text-[var(--brand-button-text-hover-one)] transition-colors" />
+                                            </button>
+
+                                            <button
+                                                onClick={toggleFullscreen}
+                                                className="group p-2.5 rounded-lg border border-slate-200 bg-white 
+                          hover:bg-[var(--brand-button-bg-hover-one)]
+                          transition-all duration-200"
+                                                title="Toggle Fullscreen"
+                                                aria-label="Toggle Fullscreen"
+                                            >
+                                                <AiOutlineFullscreen className="w-4 h-4 text-slate-600 group-hover:text-[var(--brand-button-text-hover-one)] transition-colors" />
+                                            </button>
+                                        </div>
+
+                                        <div className="h-8 w-px bg-slate-200" />
+
+                                        {/* ✅ This is the AI button (AIInteractButton) provided by AiChatPanel */}
+                                        {openButton}
+                                    </div>
+                                </div>
                             </div>
+                        </header>
 
-                            <button
-                                onClick={zoomIn}
-                                className="p-2 hover:bg-white hover:shadow-sm rounded-md transition-all duration-150"
-                            >
-                                <FiPlus className="text-gray-600 w-4 h-4" />
-                            </button>
+                        <div className="flex-1 min-h-0 min-w-0">
+                            <DashboardEmbed
+                                ref={embedRef}
+                                dashboardId={id}
+                                dashboardPlatform={dashboardPlatform}
+                                token={token}
+                                decoded={decoded}
+                                onError={handleEmbedError}
+                            />
                         </div>
-
-                        {/* Reset + Fullscreen */}
-                        <div className="flex items-center space-x-2">
-                            <button
-                                onClick={resetZoom}
-                                className="p-2.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all duration-150 group"
-                                title="Reset Zoom"
-                            >
-                                <TfiArrowsHorizontal className="text-gray-600 group-hover:text-gray-800 w-4 h-4" />
-                            </button>
-
-                            <button
-                                onClick={toggleFullscreen}
-                                className="p-2.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all duration-150 group"
-                                title="Toggle Fullscreen"
-                            >
-                                <IoIosExpand className="text-gray-600 group-hover:text-gray-800 w-4 h-4" />
-                            </button>
-                        </div>
-
-                        {/* AI Button only */}
-                        <AiChatPanel dashboardId={id} token={token} onOpen={openAiPanel} />
                     </div>
                 </div>
-            </div>
-
-            {/* Embed Body */}
-            <DashboardEmbed
-                dashboardId={id}
-                dashboardPlatform={dashboardPlatform}
-                token={token}
-                decoded={decoded}
-                zoomLevel={zoomLevel}
-            />
-        </div>
+            )}
+        </AiChatPanel>
     );
 }

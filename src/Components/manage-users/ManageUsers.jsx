@@ -15,7 +15,7 @@ import toast from "react-hot-toast";
 import * as XLSX from "xlsx";
 import { useNavigate } from "react-router-dom";
 import { FiTrash2 } from "react-icons/fi";
-import { useTheme } from "../../ThemeContext.jsx"; // Import useTheme
+
 import { Switch } from "@mui/material";
 
 const StyledDataGrid = styled(DataGrid)({
@@ -32,7 +32,6 @@ const StyledDataGrid = styled(DataGrid)({
 });
 
 const ManageUsers = () => {
-  const { selectedColor } = useTheme();
 
   const navigate = useNavigate();
   const [users, setUsers] = useState([]);
@@ -710,7 +709,7 @@ const ManageUsers = () => {
           )}
           <button
             type="button"
-            className={`inline-flex justify-center items-center rounded bg-white px-3 py-2 mb-1 text-xs font-semibold text-${selectedColor}-500 border border-${selectedColor}-500 shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-500 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
+            className={`inline-flex justify-center items-center rounded bg-white px-3 py-2 mb-1 text-xs font-semibold text-blue-500 border border-blue-500 shadow-sm transition duration-300 ease-in-out hover:bg-blue-500 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600`}
             onClick={handleShowBulkImport}
           >
             <FiDownload className="w-4 h-4 mx-1" />
@@ -718,7 +717,7 @@ const ManageUsers = () => {
           </button>
           <button
             type="button"
-            className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-3 py-2 mb-1 text-xs font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
+            className={`inline-flex justify-center items-center rounded bg-blue-500 px-3 py-2 mb-1 text-xs font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600`}
             onClick={handleShowAddUser} // ---------- Add User Event Binding
           >
             <IoIosAdd className="w-5 h-5 mx-1" />
@@ -788,7 +787,7 @@ const ManageUsers = () => {
                       name="firstName"
                       onChange={handleChangeFirstName}
                       value={firstName}
-                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-blue-400 focus:ring-blue-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
                       placeholder="Enter first name"
                       id="firstName"
                     />
@@ -806,7 +805,7 @@ const ManageUsers = () => {
                       name="lastName"
                       onChange={handleChangeLastName}
                       value={lastName}
-                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-blue-400 focus:ring-blue-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
                       placeholder="Enter last name"
                       id="lastName"
                     />
@@ -824,7 +823,7 @@ const ManageUsers = () => {
                       name="jobTitle"
                       onChange={handleChangeJobTitle}
                       value={jobTitle}
-                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-blue-400 focus:ring-blue-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
                       placeholder="Enter job title"
                       id="jobTitle"
                     />
@@ -837,7 +836,7 @@ const ManageUsers = () => {
                       Role <span className="text-red-500 font-bold">*</span>
                     </label>
                     <select
-                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-blue-400 focus:ring-blue-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
                       aria-label="Default select example"
                       onChange={handleChangeRole}
                       value={role}
@@ -861,7 +860,7 @@ const ManageUsers = () => {
                       name="email"
                       onChange={handleChangeEmail}
                       value={email}
-                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-blue-400 focus:ring-blue-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
                       placeholder="Enter email"
                       id="email"
                     />
@@ -878,7 +877,7 @@ const ManageUsers = () => {
                       name="phone"
                       onChange={handleChangePhone}
                       value={phone}
-                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-blue-400 focus:ring-blue-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
                       placeholder="Enter contact number"
                       id="phone"
                     />
@@ -892,7 +891,7 @@ const ManageUsers = () => {
                       name="department"
                       onChange={handleChangeDepartment}
                       value={department}
-                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-blue-400 focus:ring-blue-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
                       placeholder="Enter department"
                       id="department"
                     />
@@ -906,7 +905,7 @@ const ManageUsers = () => {
                       name="location"
                       onChange={handleChangeLocation}
                       value={location}
-                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-${selectedColor}-400 focus:ring-${selectedColor}-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
+                      className={`block w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-200 rounded focus:border-blue-400 focus:ring-blue-300 focus:ring-opacity-40 focus:outline-none focus:ring`}
                       placeholder="Enter location"
                       id="location"
                     />
@@ -920,7 +919,7 @@ const ManageUsers = () => {
                     Cancel
                   </button>
                   <button
-                    className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
+                    className={`inline-flex justify-center items-center rounded bg-blue-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600`}
                     onClick={handleSaveInfo}
                   >
                     Save
@@ -966,7 +965,7 @@ const ManageUsers = () => {
                   Download Template
                 </label>
                 <button
-                  className={`bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-medium py-2 px-4 rounded text-sm`}
+                  className={`bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded text-sm`}
                   onClick={handleExport}
                 >
                   Download
@@ -982,13 +981,13 @@ const ManageUsers = () => {
                   Upload an excel sheet
                 </label>
                 <div
-                  className={`mt-1 flex justify-between items-center px-4 py-2 bg-${selectedColor}-50 rounded-md`}
+                  className={`mt-1 flex justify-between items-center px-4 py-2 bg-blue-50 rounded-md`}
                 >
                   <span className="text-sm text-gray-500">
                     {excel ? excel.name : "No file chosen"}
                   </span>
                   <label
-                    className={`cursor-pointer bg-${selectedColor}-500 hover:bg-${selectedColor}-600 text-white font-medium py-1 px-3 rounded text-sm`}
+                    className={`cursor-pointer bg-blue-500 hover:bg-blue-600 text-white font-medium py-1 px-3 rounded text-sm`}
                   >
                     Choose file
                     <input
@@ -1031,7 +1030,7 @@ const ManageUsers = () => {
                 Cancel
               </button>
               <button
-                className={`inline-flex justify-center items-center rounded bg-${selectedColor}-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-${selectedColor}-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-${selectedColor}-600`}
+                className={`inline-flex justify-center items-center rounded bg-blue-500 px-8 py-2 mb-1 leading-5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-in-out hover:bg-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600`}
                 onClick={handleBulkImport}
               >
                 Save

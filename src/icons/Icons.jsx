@@ -38,7 +38,34 @@ import {
     TbPlugConnected,
     TbFilter,
     TbSparkles,
-    TbTypography, TbPhoto, TbMapPin
+    TbTypography, TbPhoto, TbMapPin, TbArrowBigLeft,
+    TbArrowAutofitContent,
+    TbBookmarks,
+    TbMicrophone,
+    TbLoader2,
+    TbPlayerPause,
+    TbPlayerPlay,
+    TbBulb,
+    TbCopy,
+    TbDeviceFloppy,
+    TbDownload,
+    TbPencil,
+    TbRefresh,
+    TbSql,
+    TbTable,
+    TbArrowsSort,
+    TbChevronUp,
+    TbCode,
+    TbBrain,
+    TbServer,
+    TbAlertCircle,
+    TbAlertTriangle,
+    TbChartPie,
+    TbUpload,
+    TbArrowLeft,
+    TbFileImport,
+    TbLock,
+    TbSettingsAutomation
 
 
 
@@ -51,6 +78,10 @@ import { LiaProjectDiagramSolid } from "react-icons/lia";
 import { HiOutlineWrenchScrewdriver } from "react-icons/hi2";
 
 import { GrDocumentCsv } from "react-icons/gr";
+
+import { AiOutlineFullscreen } from "react-icons/ai";
+
+import { RiSendPlaneFill } from "react-icons/ri";
 
 
 export {
@@ -97,7 +128,35 @@ export {
     TbFilter,
     TbSparkles,
     TbTypography, TbPhoto, TbMapPin,
-    GrDocumentCsv
-
-
+    GrDocumentCsv,
+    TbArrowBigLeft,
+    TbArrowAutofitContent,
+    AiOutlineFullscreen,
+    TbBookmarks,
+    TbMicrophone,
+    RiSendPlaneFill,
+    TbLoader2,
+    TbPlayerPause,
+    TbPlayerPlay,
+    TbBulb,
+    TbCopy,
+    TbDeviceFloppy,
+    TbDownload,
+    TbPencil,
+    TbRefresh,
+    TbSql,
+    TbTable,
+    TbArrowsSort,
+    TbChevronUp,
+    TbCode,
+    TbBrain,
+    TbServer,
+    TbAlertCircle,
+    TbAlertTriangle,
+    TbChartPie,
+    TbUpload,
+    TbArrowLeft,
+    TbFileImport,
+    TbLock,
+    TbSettingsAutomation
 };

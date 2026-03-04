@@ -1,46 +1,112 @@
-import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import React, {
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    useCallback,
+    forwardRef,
+    useImperativeHandle,
+    memo,
+} from "react";
 import axios from "axios";
 import { baseURL } from "../../constants";
 import LoaderDashboard from "../../utils/LoaderDashboard";
 import { PowerBIEmbed } from "powerbi-client-react";
 import { models } from "powerbi-client";
 
-/**
- * Dashboard platforms:
- * "0" => Domo (iframe blob)
- * "1" => Power BI (powerbi-client-react)
- * "2" => Tableau (tableau-viz web component)
- *
- * Props:
- * - dashboardId: string
- * - dashboardPlatform: "0" | "1" | "2"
- * - token: string (auth)
- * - decoded: object (jwt decoded; must include adminId, organisationId)
- * - zoomLevel: number
- * - onLoadingChange?: (boolean) => void
- */
-export default function DashboardEmbed({
-    dashboardId,
+const EmbedContent = memo(function EmbedContent({
     dashboardPlatform,
-    token,
-    decoded,
-    zoomLevel = 1,
-    onLoadingChange,
+    domoSrc,
+    iframeRef,
+    powerbiConfig,
+    embedLink,
+    embedToken,
 }) {
+    if (dashboardPlatform === "0") {
+        // ✅ IMPORTANT: src comes from state, not hardcoded "", so React won't wipe it
+        return (
+            <iframe
+                ref={iframeRef}
+                id="iframe1"
+                src={domoSrc || undefined}
+                className="w-full h-full"
+                title="Domo Dashboard"
+            />
+        );
+    }
+
+    if (dashboardPlatform === "1") {
+        return (
+            <div className="w-full h-full">
+                <PowerBIEmbed
+                    cssClassName="powerbi-embed w-full h-full"
+                    embedConfig={powerbiConfig}
+                />
+            </div>
+        );
+    }
+
+    if (dashboardPlatform === "2") {
+        return (
+            <tableau-viz
+                id="tableauViz"
+                src={embedLink}
+                token={embedToken}
+                className="w-full h-full"
+            />
+        );
+    }
+
+    return null;
+});
+
+const DashboardEmbed = forwardRef(function DashboardEmbed(
+    { dashboardId, dashboardPlatform, token, decoded, onLoadingChange, onError },
+    ref
+) {
+    const containerRef = useRef(null);   // fullscreen target
+    const scrollRef = useRef(null);      // handles scroll/centering
+    const zoomLayerRef = useRef(null);   // the element we "zoom" visually
     const iframeRef = useRef(null);
-    const powerBIRef = useRef(null);
-    const containerRef = useRef(null);
 
     const [loading, setLoading] = useState(false);
 
-    // Power BI state
+    // Domo
+    const [domoSrc, setDomoSrc] = useState("");
+    const domoUrlRef = useRef(null);
+
+    // Power BI
     const [powerBiAccessToken, setPowerBiAccessToken] = useState("");
     const [powerBiEmbedUrl, setPowerBiEmbedUrl] = useState("");
     const [powerBiReportId, setPowerBiReportId] = useState("");
 
-    // Tableau state
+    // Tableau
     const [embedLink, setEmbedLink] = useState("");
     const [embedToken, setEmbedToken] = useState(null);
+
+    const notifyError = useCallback(
+        (err, fallbackMsg) => {
+            // default
+            let msg = fallbackMsg || "Something went wrong. Please try again later.";
+
+            // axios error
+            const status = err?.response?.status;
+            if (status === 404) msg = "Dashboard not found.";
+            else if (status === 401 || status === 403) msg = "You don’t have access to this dashboard.";
+            else if (status >= 500) msg = "Server error while loading dashboard. Please try again later.";
+
+            // fetch error (we pass {status, text})
+            if (err?.status) {
+                if (err.status === 404) msg = "Dashboard not found.";
+                else if (err.status === 401 || err.status === 403) msg = "You don’t have access to this dashboard.";
+                else if (err.status >= 500) msg = "Server error while loading dashboard. Please try again later.";
+                else if (err?.text) msg = err.text;
+            }
+
+            onError?.(msg);
+        },
+        [onError]
+    );
 
     const setLoadingSafe = useCallback(
         (v) => {
@@ -53,17 +119,21 @@ export default function DashboardEmbed({
     const logViewEvent = useCallback(async () => {
         if (!decoded?.adminId || !decoded?.organisationId) return;
         try {
-            await axios.post(`${baseURL}/logEvent`, {
-                eventType: "View Dashboard",
-                dashboardId,
-                userId: decoded.adminId,
-                organisationId: decoded.organisationId,
-            });
+            await axios.post(
+                `${baseURL}/logEvent`,
+                {
+                    eventType: "View Dashboard",
+                    dashboardId,
+                    userId: decoded.adminId,
+                    organisationId: decoded.organisationId,
+                },
+                token ? { headers: { accessToken: token } } : undefined
+            );
         } catch (e) {
             // non-blocking
             console.warn("logEvent failed:", e?.message || e);
         }
-    }, [decoded, dashboardId]);
+    }, [decoded, dashboardId, token]);
 
     const getDomoIframe = useCallback(async () => {
         try {
@@ -74,24 +144,37 @@ export default function DashboardEmbed({
                 headers: { accessToken: token },
             });
 
+            if (!res.ok) {
+                const text = await res.text().catch(() => "");
+                notifyError({ status: res.status, text }, "Failed to load dashboard.");
+                return;
+            }
+
             const blob = await res.blob();
             const urlObject = URL.createObjectURL(blob);
 
-            if (iframeRef.current) iframeRef.current.setAttribute("src", urlObject);
+            if (domoUrlRef.current) URL.revokeObjectURL(domoUrlRef.current);
+            domoUrlRef.current = urlObject;
 
+            setDomoSrc(urlObject);
             await logViewEvent();
         } catch (e) {
             console.error("Error fetching Domo dashboard:", e);
+            notifyError(e, "Failed to load dashboard.");
         } finally {
             setLoadingSafe(false);
         }
-    }, [dashboardId, token, logViewEvent, setLoadingSafe]);
+    }, [dashboardId, token, logViewEvent, setLoadingSafe, notifyError]);
+
 
     const getPowerBiToken = useCallback(async () => {
         try {
             setLoadingSafe(true);
 
-            const res = await axios.get(`${baseURL}/getEmbedToken/${dashboardId}`);
+            const res = await axios.get(`${baseURL}/getEmbedToken/${dashboardId}`, {
+                headers: token ? { accessToken: token } : undefined,
+            });
+
             setPowerBiAccessToken(res.data.accessToken);
             setPowerBiEmbedUrl(res.data.embedUrl?.[0]?.embedUrl || "");
             setPowerBiReportId(res.data.embedUrl?.[0]?.reportId || "");
@@ -99,28 +182,34 @@ export default function DashboardEmbed({
             await logViewEvent();
         } catch (e) {
             console.error("Error fetching Power BI token:", e);
+            notifyError(e, "Failed to load dashboard.");
         } finally {
             setLoadingSafe(false);
         }
-    }, [dashboardId, logViewEvent, setLoadingSafe]);
+    }, [dashboardId, token, logViewEvent, setLoadingSafe, notifyError]);
 
     const getTableauToken = useCallback(async () => {
         try {
             setLoadingSafe(true);
 
-            const res = await axios.get(`${baseURL}/getTableauToken/${dashboardId}`);
+            const res = await axios.get(`${baseURL}/getTableauToken/${dashboardId}`, {
+                headers: token ? { accessToken: token } : undefined,
+            });
+
             setEmbedToken(res.data.token);
             setEmbedLink(res.data.embedLink);
 
             await logViewEvent();
         } catch (e) {
             console.error("Error fetching Tableau token:", e);
+            notifyError(e, "Failed to load dashboard.");
         } finally {
             setLoadingSafe(false);
         }
-    }, [dashboardId, logViewEvent, setLoadingSafe]);
+    }, [dashboardId, token, logViewEvent, setLoadingSafe, notifyError]);
 
-    // Fetch embeds on platform/dashboard change
+
+    // Fetch embed only on id/platform changes (NOT on zoom/panel clicks)
     useEffect(() => {
         if (!dashboardId) return;
 
@@ -129,39 +218,17 @@ export default function DashboardEmbed({
         else if (dashboardPlatform === "2") getTableauToken();
     }, [dashboardId, dashboardPlatform, getDomoIframe, getPowerBiToken, getTableauToken]);
 
-    // Apply zoom transform to the actual embed element
+    // Cleanup blob on unmount
     useEffect(() => {
-        let el = null;
+        return () => {
+            if (domoUrlRef.current) {
+                URL.revokeObjectURL(domoUrlRef.current);
+                domoUrlRef.current = null;
+            }
+        };
+    }, []);
 
-        if (dashboardPlatform === "0") el = iframeRef.current;
-        else if (dashboardPlatform === "1") el = powerBIRef.current?.querySelector("iframe");
-        else if (dashboardPlatform === "2") el = document.getElementById("tableauViz");
-
-        if (!el) return;
-
-        el.style.transform = `scale(${zoomLevel})`;
-        el.style.transformOrigin = "0 0";
-        el.style.width = `${100 / zoomLevel}%`;
-        el.style.height = `${100 / zoomLevel}%`;
-    }, [zoomLevel, dashboardPlatform]);
-
-    // Expose a fullscreen helper by attaching it to containerRef (parent can call via ref if desired)
-    const requestFullscreen = useCallback(() => {
-        let el = null;
-
-        if (dashboardPlatform === "0") el = iframeRef.current;
-        else if (dashboardPlatform === "1") el = powerBIRef.current?.querySelector("iframe");
-        else if (dashboardPlatform === "2") el = document.getElementById("tableauViz");
-
-        if (!el) return;
-
-        if (!document.fullscreenElement) el.requestFullscreen().catch(console.error);
-        else document.exitFullscreen().catch(console.error);
-    }, [dashboardPlatform]);
-
-    // optional: attach to ref for parent usage (if they pass one)
-    // but keeping as internal return for now
-
+    // Stable PowerBI config (do NOT tie to zoom)
     const powerbiConfig = useMemo(
         () => ({
             type: "report",
@@ -174,38 +241,85 @@ export default function DashboardEmbed({
         [powerBiReportId, powerBiEmbedUrl, powerBiAccessToken]
     );
 
+    // ---- Imperative API: fullscreen + zoom (no rerender of embed content) ----
+    const applyZoom = useCallback((pct) => {
+        const z = Math.max(10, Math.min(500, Number(pct))) / 100;
+        const zoomLayer = zoomLayerRef.current;
+        const scroll = scrollRef.current;
+        if (!zoomLayer || !scroll) return;
+
+        const supportsZoom = typeof document !== "undefined" && "zoom" in zoomLayer.style;
+
+        // ✅ Center when zoom < 1 to avoid ugly big top-left gap
+        if (z < 1) {
+            scroll.style.display = "flex";
+            scroll.style.alignItems = "center";
+            scroll.style.justifyContent = "center";
+        } else {
+            scroll.style.display = "block";
+            scroll.style.alignItems = "";
+            scroll.style.justifyContent = "";
+        }
+
+        if (supportsZoom) {
+            zoomLayer.style.zoom = String(z);
+            zoomLayer.style.transform = "";
+            zoomLayer.style.transformOrigin = "";
+            zoomLayer.style.width = "100%";
+            zoomLayer.style.height = "100%";
+            return;
+        }
+
+        // Fallback (rare): transform scaling
+        zoomLayer.style.zoom = "";
+        zoomLayer.style.transform = `scale(${z})`;
+        zoomLayer.style.transformOrigin = "0 0";
+        zoomLayer.style.width = `${100 / z}%`;
+        zoomLayer.style.height = `${100 / z}%`;
+    }, []);
+
+    useImperativeHandle(ref, () => ({
+        toggleFullscreen: async () => {
+            const el = containerRef.current;
+            if (!el) return;
+
+            try {
+                if (!document.fullscreenElement) await el.requestFullscreen();
+                else await document.exitFullscreen();
+            } catch (e) {
+                console.error("Fullscreen toggle failed:", e);
+            }
+        },
+        setZoom: (pct) => applyZoom(pct),
+    }), [applyZoom]);
+
     return (
-        <div className="flex flex-col justify-center items-center h-full bg-white p-2 mt-4 py-8 px-10">
+        <div className="h-full w-full bg-white">
             {loading ? (
                 <div className="flex justify-center items-center w-full h-full">
                     <LoaderDashboard />
                     <span className="ml-2">Loading Dashboard</span>
                 </div>
             ) : (
-                <div
-                    ref={containerRef}
-                    className="w-full h-full max-w-full max-h-full overflow-hidden"
-                    data-request-fullscreen // just a marker
-                >
-                    {dashboardPlatform === "0" && (
-                        <iframe ref={iframeRef} id="iframe1" src="" className="w-full h-full" />
-                    )}
-
-                    {dashboardPlatform === "1" && (
-                        <div ref={powerBIRef} className="w-full h-full">
-                            <PowerBIEmbed cssClassName="powerbi-embed w-full h-full" embedConfig={powerbiConfig} />
+                <div ref={containerRef} className="w-full h-full overflow-hidden">
+                    {/* ✅ scroll area is inside embed container (never window) */}
+                    <div ref={scrollRef} className="w-full h-full overflow-auto">
+                        {/* ✅ zoom changes happen here WITHOUT react rerender */}
+                        <div ref={zoomLayerRef} className="w-full h-full">
+                            <EmbedContent
+                                dashboardPlatform={dashboardPlatform}
+                                domoSrc={domoSrc}
+                                iframeRef={iframeRef}
+                                powerbiConfig={powerbiConfig}
+                                embedLink={embedLink}
+                                embedToken={embedToken}
+                            />
                         </div>
-                    )}
-
-                    {dashboardPlatform === "2" && (
-                        <tableau-viz id="tableauViz" src={embedLink} token={embedToken} className="w-full h-full" />
-                    )}
+                    </div>
                 </div>
             )}
-
-            {/* Helper button is NOT rendered. Parent header should call fullscreen logic. */}
-            {/* If you want, we can expose requestFullscreen via forwardRef. */}
         </div>
     );
-}
+});
 
+export default memo(DashboardEmbed);

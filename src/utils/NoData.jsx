@@ -15,7 +15,7 @@ const NoData = ({ message = "No data available" }) => {
                 className="w-32 h-32 2xl:w-40 2xl:h-40 object-contain"
             />
             <span className="mt-4 text-base font-medium text-gray-600">
-               No {message} Found
+               No {message} found
             </span>
         </div>
     );

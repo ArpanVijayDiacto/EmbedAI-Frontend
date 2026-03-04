@@ -214,13 +214,13 @@ const Sidebar = ({ isCollapsed = false, onLogout }) => {
           category: "Management",
           items: [
             {
-              label: "Manage Users",
-              navigate: "/dashboard/settings/manage-users",
+              label: "Users",
+              navigate: "/dashboard/settings/users",
               icon: TbUser,
             },
             {
-              label: "Manage Groups",
-              navigate: "/dashboard/settings/manage-groups",
+              label: "Groups",
+              navigate: "/dashboard/settings/groups",
               icon: TbUsers,
             },
           ],

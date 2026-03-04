@@ -48,7 +48,7 @@ import {
     brand_button_text_hover_one,
 } from "../branding/Branding.jsx";
 
-const PreviewOne = ({ themeVars }) => {
+const PreviewOne = ({ themeVars, logoSrc }) => {
     const resolvedVars =
         themeVars ||
         ({
@@ -57,6 +57,8 @@ const PreviewOne = ({ themeVars }) => {
             "--brand-button-bg-hover-two": brand_button_bg_hover_two,
             "--brand-button-text-hover-one": brand_button_text_hover_one,
         });
+
+
 
     // Dummy dataset entries (UI-only)
     const dummyRows = [
@@ -122,7 +124,11 @@ const PreviewOne = ({ themeVars }) => {
                         <TbMenuDeep className="w-5 h-5" />
                     </button>
 
-                    <img src={CompanyLogo} alt="Company logo" className="h-7 w-auto" />
+                    <img
+                        src={logoSrc || CompanyLogo}
+                        alt="Company logo"
+                        className="h-7 w-auto"
+                    />
 
                     <div className="h-6 w-px bg-gray-300 mx-4 hidden sm:block" />
 
