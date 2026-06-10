@@ -9,6 +9,7 @@ import axios from "axios";
 import jwt_decode from "jwt-decode";
 import { baseURL } from "../../constants";
 import Select from "react-select";
+import { useSnackbar } from "notistack";
 
 /* icons (footer + header sections) */
 import {
@@ -308,6 +309,7 @@ const getOrgIdFromAuth = () => {
 };
 
 const Branding = () => {
+    const { enqueueSnackbar } = useSnackbar();
     // Saved theme (applied globally only after fetch/save)
     const [savedPrimary, setSavedPrimary] = useState(DEFAULT_BRAND_COLOR);
     const [savedFontFamily, setSavedFontFamily] = useState(BRAND_FONT_FALLBACK);
@@ -615,123 +617,238 @@ const Branding = () => {
     const effectiveLogoSrc = draftLogoPreviewUrl || savedLogoUrl || "";
 
     // Save draft to backend, then apply globally (color + font + chart)
+    // const handleSaveTheme = async () => {
+    //     const normalizedColor = normalizeHex(draftPrimary);
+    //     const colorToSave = isValidHex6(normalizedColor) ? normalizedColor : null;
+
+    //     const fontToSave =
+    //         typeof draftFontFamily === "string" && draftFontFamily.trim() !== ""
+    //             ? draftFontFamily.trim()
+    //             : null;
+
+    //     const navToSave =
+    //         isAdmin && typeof draftNavigation === "string" && draftNavigation.trim() !== ""
+    //             ? draftNavigation.trim()
+    //             : null;
+
+    //     // chart: either DEFAULT or valid hex
+    //     let chartToSave = null;
+    //     if (useDefaultChartColors) {
+    //         chartToSave = "DEFAULT";
+    //     } else {
+    //         const normalizedChart = normalizeHex(draftChartBase);
+    //         if (isValidHex6(normalizedChart)) {
+    //             chartToSave = normalizedChart;
+    //         } else {
+    //             // fallback: brand primary or savedPrimary
+    //             chartToSave = colorToSave || savedPrimary;
+    //         }
+    //     }
+
+    //     const org_id = getOrgIdFromAuth();
+    //     if (!org_id) {
+    //         console.error("No organization ID found");
+    //         return;
+    //     }
+
+    //     const shouldSaveTheme = !!(colorToSave || fontToSave || chartToSave || navToSave);
+    //     const shouldUploadLogo = logoAction === "UPLOAD" && !!draftLogoFile;
+    //     const shouldDeleteLogo = logoAction === "DELETE";
+
+    //     // If nothing to do, exit
+    //     if (!shouldSaveTheme && !shouldUploadLogo && !shouldDeleteLogo) return;
+
+    //     setSaving(true);
+
+    //     try {
+    //         // 1) Save theme first (existing behavior)
+    //         if (shouldSaveTheme) {
+    //             await axios.post(`${baseURL}/saveColorTheme`, {
+    //                 org_id: org_id,
+    //                 colors: colorToSave,
+    //                 brand_font_family: fontToSave,
+    //                 brand_chart_color: chartToSave, // "DEFAULT" or "#RRGGBB"
+    //                 brand_navigation: navToSave,
+    //             });
+
+    //             // Update saved state
+    //             if (colorToSave) setSavedPrimary(colorToSave);
+    //             if (fontToSave) setSavedFontFamily(fontToSave);
+    //             if (chartToSave) setSavedChartColor(chartToSave);
+    //             if (navToSave) setSavedNavigation(navToSave);
+
+    //             // Apply globally using next values
+    //             const nextPrimary = colorToSave || savedPrimary;
+    //             const nextFont = fontToSave || savedFontFamily;
+    //             applyBrandingToDocument(nextPrimary, nextFont);
+    //         }
+
+    //         // 2) Logo actions (part of the same Save button)
+    //         if (shouldDeleteLogo) {
+    //             setLogoDeleting(true);
+    //             await axios.post(`${baseURL}/deleteLandingPageImage`);
+
+    //             // clear saved + draft
+    //             setSavedLogoUrl("");
+    //             setDraftLogoFile(null);
+
+    //             if (draftLogoPreviewUrl) URL.revokeObjectURL(draftLogoPreviewUrl);
+    //             setDraftLogoPreviewUrl("");
+
+    //             setLogoAction("NONE");
+    //         }
+
+    //         if (shouldUploadLogo) {
+    //             setLogoUploading(true);
+
+    //             const fd = new FormData();
+    //             fd.append("image", draftLogoFile);
+    //             fd.append("orgId", org_id);
+
+    //             await axios.post(`${baseURL}/uploadLandingPageImage`, fd, {
+    //                 headers: { "Content-Type": "multipart/form-data" },
+    //             });
+
+    //             // refresh signed URL
+    //             try {
+    //                 const r = await axios.post(`${baseURL}/retrieveLandingPageImage`, {
+    //                     orgId: org_id,
+    //                 });
+    //                 setSavedLogoUrl(r?.data?.dataUrl || "");
+    //             } catch (e) {
+    //                 setSavedLogoUrl("");
+    //             }
+
+    //             // clear draft
+    //             setDraftLogoFile(null);
+    //             if (draftLogoPreviewUrl) URL.revokeObjectURL(draftLogoPreviewUrl);
+    //             setDraftLogoPreviewUrl("");
+
+    //             setLogoAction("NONE");
+    //         }
+    //     } catch (err) {
+    //         console.error("Failed to save branding/logo:", err);
+    //     } finally {
+    //         setSaving(false);
+    //         setLogoUploading(false);
+    //         setLogoDeleting(false);
+    //     }
+    // };
+
     const handleSaveTheme = async () => {
-        const normalizedColor = normalizeHex(draftPrimary);
-        const colorToSave = isValidHex6(normalizedColor) ? normalizedColor : null;
+    const normalizedColor = normalizeHex(draftPrimary);
+    const colorToSave = isValidHex6(normalizedColor) ? normalizedColor : null;
 
-        const fontToSave =
-            typeof draftFontFamily === "string" && draftFontFamily.trim() !== ""
-                ? draftFontFamily.trim()
-                : null;
+    const fontToSave =
+        typeof draftFontFamily === "string" && draftFontFamily.trim() !== ""
+            ? draftFontFamily.trim()
+            : null;
 
-        const navToSave =
-            isAdmin && typeof draftNavigation === "string" && draftNavigation.trim() !== ""
-                ? draftNavigation.trim()
-                : null;
+    const navToSave =
+        isAdmin && typeof draftNavigation === "string" && draftNavigation.trim() !== ""
+            ? draftNavigation.trim()
+            : null;
 
-        // chart: either DEFAULT or valid hex
-        let chartToSave = null;
-        if (useDefaultChartColors) {
-            chartToSave = "DEFAULT";
+    let chartToSave = null;
+    if (useDefaultChartColors) {
+        chartToSave = "DEFAULT";
+    } else {
+        const normalizedChart = normalizeHex(draftChartBase);
+        if (isValidHex6(normalizedChart)) {
+            chartToSave = normalizedChart;
         } else {
-            const normalizedChart = normalizeHex(draftChartBase);
-            if (isValidHex6(normalizedChart)) {
-                chartToSave = normalizedChart;
-            } else {
-                // fallback: brand primary or savedPrimary
-                chartToSave = colorToSave || savedPrimary;
-            }
+            chartToSave = colorToSave || savedPrimary;
+        }
+    }
+
+    const org_id = getOrgIdFromAuth();
+    if (!org_id) {
+        console.error("No organization ID found");
+        return;
+    }
+
+    const shouldSaveTheme = !!(colorToSave || fontToSave || chartToSave || navToSave);
+    const shouldUploadLogo = logoAction === "UPLOAD" && !!draftLogoFile;
+    const shouldDeleteLogo = logoAction === "DELETE";
+
+    if (!shouldSaveTheme && !shouldUploadLogo && !shouldDeleteLogo) return;
+
+    setSaving(true);
+
+    try {
+        if (shouldSaveTheme) {
+            await axios.post(`${baseURL}/saveColorTheme`, {
+                org_id: org_id,
+                colors: colorToSave,
+                brand_font_family: fontToSave,
+                brand_chart_color: chartToSave,
+                brand_navigation: navToSave,
+            });
+
+            if (colorToSave) setSavedPrimary(colorToSave);
+            if (fontToSave) setSavedFontFamily(fontToSave);
+            if (chartToSave) setSavedChartColor(chartToSave);
+            if (navToSave) setSavedNavigation(navToSave);
+
+            const nextPrimary = colorToSave || savedPrimary;
+            const nextFont = fontToSave || savedFontFamily;
+            applyBrandingToDocument(nextPrimary, nextFont);
         }
 
-        const org_id = getOrgIdFromAuth();
-        if (!org_id) {
-            console.error("No organization ID found");
-            return;
+        if (shouldDeleteLogo) {
+            setLogoDeleting(true);
+            await axios.post(`${baseURL}/deleteLandingPageImage`);
+
+            setSavedLogoUrl("");
+            setDraftLogoFile(null);
+
+            if (draftLogoPreviewUrl) URL.revokeObjectURL(draftLogoPreviewUrl);
+            setDraftLogoPreviewUrl("");
+
+            setLogoAction("NONE");
         }
 
-        const shouldSaveTheme = !!(colorToSave || fontToSave || chartToSave || navToSave);
-        const shouldUploadLogo = logoAction === "UPLOAD" && !!draftLogoFile;
-        const shouldDeleteLogo = logoAction === "DELETE";
+        if (shouldUploadLogo) {
+            setLogoUploading(true);
 
-        // If nothing to do, exit
-        if (!shouldSaveTheme && !shouldUploadLogo && !shouldDeleteLogo) return;
+            const fd = new FormData();
+            fd.append("image", draftLogoFile);
+            fd.append("orgId", org_id);
 
-        setSaving(true);
+            await axios.post(`${baseURL}/uploadLandingPageImage`, fd, {
+                headers: { "Content-Type": "multipart/form-data" },
+            });
 
-        try {
-            // 1) Save theme first (existing behavior)
-            if (shouldSaveTheme) {
-                await axios.post(`${baseURL}/saveColorTheme`, {
-                    org_id: org_id,
-                    colors: colorToSave,
-                    brand_font_family: fontToSave,
-                    brand_chart_color: chartToSave, // "DEFAULT" or "#RRGGBB"
-                    brand_navigation: navToSave,
+            try {
+                const r = await axios.post(`${baseURL}/retrieveLandingPageImage`, {
+                    orgId: org_id,
                 });
-
-                // Update saved state
-                if (colorToSave) setSavedPrimary(colorToSave);
-                if (fontToSave) setSavedFontFamily(fontToSave);
-                if (chartToSave) setSavedChartColor(chartToSave);
-                if (navToSave) setSavedNavigation(navToSave);
-
-                // Apply globally using next values
-                const nextPrimary = colorToSave || savedPrimary;
-                const nextFont = fontToSave || savedFontFamily;
-                applyBrandingToDocument(nextPrimary, nextFont);
-            }
-
-            // 2) Logo actions (part of the same Save button)
-            if (shouldDeleteLogo) {
-                setLogoDeleting(true);
-                await axios.post(`${baseURL}/deleteLandingPageImage`);
-
-                // clear saved + draft
+                setSavedLogoUrl(r?.data?.dataUrl || "");
+            } catch (e) {
                 setSavedLogoUrl("");
-                setDraftLogoFile(null);
-
-                if (draftLogoPreviewUrl) URL.revokeObjectURL(draftLogoPreviewUrl);
-                setDraftLogoPreviewUrl("");
-
-                setLogoAction("NONE");
             }
 
-            if (shouldUploadLogo) {
-                setLogoUploading(true);
+            setDraftLogoFile(null);
+            if (draftLogoPreviewUrl) URL.revokeObjectURL(draftLogoPreviewUrl);
+            setDraftLogoPreviewUrl("");
 
-                const fd = new FormData();
-                fd.append("image", draftLogoFile);
-                fd.append("orgId", org_id);
-
-                await axios.post(`${baseURL}/uploadLandingPageImage`, fd, {
-                    headers: { "Content-Type": "multipart/form-data" },
-                });
-
-                // refresh signed URL
-                try {
-                    const r = await axios.post(`${baseURL}/retrieveLandingPageImage`, {
-                        orgId: org_id,
-                    });
-                    setSavedLogoUrl(r?.data?.dataUrl || "");
-                } catch (e) {
-                    setSavedLogoUrl("");
-                }
-
-                // clear draft
-                setDraftLogoFile(null);
-                if (draftLogoPreviewUrl) URL.revokeObjectURL(draftLogoPreviewUrl);
-                setDraftLogoPreviewUrl("");
-
-                setLogoAction("NONE");
-            }
-        } catch (err) {
-            console.error("Failed to save branding/logo:", err);
-        } finally {
-            setSaving(false);
-            setLogoUploading(false);
-            setLogoDeleting(false);
+            setLogoAction("NONE");
         }
-    };
+
+        // ✅ Success toast
+        enqueueSnackbar("Saved.", { variant: "success" });
+
+    } catch (err) {
+        console.error("Failed to save branding/logo:", err);
+
+        // ❌ Error toast
+        enqueueSnackbar("Something went wrong. Please try again later.", { variant: "error" });
+    } finally {
+        setSaving(false);
+        setLogoUploading(false);
+        setLogoDeleting(false);
+    }
+};
 
     return (
         <div className="h-full min-h-0 w-full bg-slate-50 flex flex-col overflow-y-auto" style={savedVars}>

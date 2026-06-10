@@ -65,8 +65,8 @@ import {
     TbArrowLeft,
     TbFileImport,
     TbLock,
-    TbSettingsAutomation
-
+    TbSettingsAutomation,
+TbBrandGoogleAnalytics
 
 
 } from 'react-icons/tb';
@@ -158,5 +158,6 @@ export {
     TbArrowLeft,
     TbFileImport,
     TbLock,
-    TbSettingsAutomation
+    TbSettingsAutomation,
+    TbBrandGoogleAnalytics
 };

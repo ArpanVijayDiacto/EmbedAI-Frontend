@@ -36,6 +36,7 @@ import Assets from './Components/assets/Assets.jsx';
 import ViewDashboard from './Components/viewDashboard/ViewDashboard.jsx';
 import AdminUsers from './Components/adminUsers/AdminUsers.jsx';
 import AdminGroups from './Components/adminGroups/AdminGroups.jsx';
+import AnalyticalDashboard from './Components/analyticalDashboard/AnalyticalDashboard.jsx';
 
 
 const App = () => {
@@ -171,6 +172,11 @@ const App = () => {
 
               element={<ViewDashboard />}
             />
+            <Route
+              path="analytics"
+
+              element={<AnalyticalDashboard />}
+            />
             <Route path="about" element={<About />} />
             <Route path="user-assets" element={<UsersDashboardTab />} />
             <Route path="orgs" element={<OrgsList />} />
@@ -179,6 +185,9 @@ const App = () => {
               path="view-analytics-dashboard"
               element={<ViewAnalyticsDashboard />}
             />
+
+
+
             <Route
               path="settings/datasets/view/:id"
               element={<DatasetDetails />}

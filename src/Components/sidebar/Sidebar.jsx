@@ -17,6 +17,7 @@ import {
   TbChevronRight,
   TbLogout,
   LiaProjectDiagramSolid,
+  TbBrandGoogleAnalytics
 } from "../../icons/Icons.jsx";
 
 
@@ -150,6 +151,8 @@ const Sidebar = ({ isCollapsed = false, onLogout }) => {
       // ───── Configure parent (BI Platforms + Databases) ─────
       const configureChildren = [];
 
+
+
       if (!hideBiPlatforms) {
         configureChildren.push({
           label: "BI Platfroms",
@@ -206,6 +209,16 @@ const Sidebar = ({ isCollapsed = false, onLogout }) => {
       }
 
       return [
+        {
+          category: "Analytics",
+          items: [
+            {
+              label: "Analytics",
+              navigate: "/dashboard/analytics",
+              icon: TbBrandGoogleAnalytics,
+            },
+          ],
+        },
         {
           category: "Overview",
           items: overviewItems,
@@ -290,7 +303,7 @@ const Sidebar = ({ isCollapsed = false, onLogout }) => {
     <aside
       className={`${isCollapsed ? "w-16" : "w-52 2xl:w-56"
         } transition-all duration-300 border-r bg-white shadow-lg flex flex-col`}
-      
+
     >
       <nav
         className={`flex-1 flex flex-col pt-6 overflow-y-auto overflow-x-hidden scrollbar-hide ${isCollapsed ? "px-2" : "px-3 2xl:px-4"
@@ -358,8 +371,8 @@ const Sidebar = ({ isCollapsed = false, onLogout }) => {
                       >
                         <div
                           className={`flex items-center justify-center transition-all duration-200 ${parentActive
-                              ? "text-white"
-                              : "text-slate-600 group-hover:text-[var(--brand-button-text-hover-one)]"
+                            ? "text-white"
+                            : "text-slate-600 group-hover:text-[var(--brand-button-text-hover-one)]"
                             }`}
                         >
                           <Icon className="w-4 h-4 2xl:w-5 2xl:h-5" />
@@ -368,8 +381,8 @@ const Sidebar = ({ isCollapsed = false, onLogout }) => {
                         {!isCollapsed && (
                           <span
                             className={`ml-3 text-sm 2xl:text-sm font-medium transition-all duration-200 ${parentActive
-                                ? "text-white"
-                                : "text-slate-700 group-hover:text-[var(--brand-button-text-hover-one)]"
+                              ? "text-white"
+                              : "text-slate-700 group-hover:text-[var(--brand-button-text-hover-one)]"
                               }`}
                           >
                             {item.label}
@@ -379,8 +392,8 @@ const Sidebar = ({ isCollapsed = false, onLogout }) => {
                         {!isCollapsed && (
                           <span
                             className={`ml-auto ${parentActive
-                                ? "text-white"
-                                : "text-slate-400 group-hover:text-[var(--brand-button-text-hover-one)]"
+                              ? "text-white"
+                              : "text-slate-400 group-hover:text-[var(--brand-button-text-hover-one)]"
                               }`}
                           >
                             {isOpen ? (
@@ -422,22 +435,22 @@ const Sidebar = ({ isCollapsed = false, onLogout }) => {
                                     }`}
                                   style={
                                     childActive
-                                     ? { backgroundColor: "var(--brand-button-primary-bg)" }
+                                      ? { backgroundColor: "var(--brand-button-primary-bg)" }
                                       : undefined
                                   }
                                 >
                                   <div
                                     className={`flex items-center justify-center transition-all duration-200 ${childActive
-                                        ? "text-white"
-                                        : "text-slate-600 group-hover:text-[var(--brand-button-text-hover-one)]"
+                                      ? "text-white"
+                                      : "text-slate-600 group-hover:text-[var(--brand-button-text-hover-one)]"
                                       }`}
                                   >
                                     <ChildIcon className="w-3.5 h-3.5 2xl:w-4 2xl:h-4" />
                                   </div>
                                   <span
                                     className={`ml-3 text-xs 2xl:text-xs font-medium transition-all duration-200 ${childActive
-                                        ? "text-white"
-                                        : "text-slate-700 group-hover:text-[var(--brand-button-text-hover-one)]"
+                                      ? "text-white"
+                                      : "text-slate-700 group-hover:text-[var(--brand-button-text-hover-one)]"
                                       }`}
                                   >
                                     {child.label}
@@ -478,8 +491,8 @@ const Sidebar = ({ isCollapsed = false, onLogout }) => {
                   >
                     <div
                       className={`flex items-center justify-center transition-all duration-200 ${active
-                          ? "text-white"
-                          : "text-slate-600 group-hover:text-[var(--brand-button-text-hover-one)]"
+                        ? "text-white"
+                        : "text-slate-600 group-hover:text-[var(--brand-button-text-hover-one)]"
                         }`}
                     >
                       <Icon className="w-4 h-4 2xl:w-5 2xl:h-5" />
@@ -488,8 +501,8 @@ const Sidebar = ({ isCollapsed = false, onLogout }) => {
                     {!isCollapsed && (
                       <span
                         className={`ml-3 text-sm 2xl:text-sm font-medium transition-all duration-200 ${active
-                            ? "text-white"
-                            : "text-slate-700 group-hover:text-[var(--brand-button-text-hover-one)]"
+                          ? "text-white"
+                          : "text-slate-700 group-hover:text-[var(--brand-button-text-hover-one)]"
                           }`}
                       >
                         {item.label}
